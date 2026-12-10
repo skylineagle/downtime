@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Downtime — Option 4 · Timeline</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = { darkMode: 'class', theme: { extend: {
+  fontFamily: { sans: ['Geist','Inter','system-ui'], mono: ['Geist Mono','ui-monospace'] },
+  colors: {
+    bg: 'rgb(var(--bg) / <alpha-value>)', surface: 'rgb(var(--surface) / <alpha-value>)', line: 'rgb(var(--line) / <alpha-value>)',
+    ink: 'rgb(var(--ink) / <alpha-value>)', sub: 'rgb(var(--sub) / <alpha-value>)', brand: 'rgb(var(--brand) / <alpha-value>)'
+  } } } }
+</script>
+<style>
+  :root { --bg: 248 248 250; --surface: 255 255 255; --line: 228 228 234; --ink: 24 24 32; --sub: 113 113 130; --brand: 79 70 229; }
+  .dark { --bg: 12 12 16; --surface: 20 20 26; --line: 40 40 50; --ink: 236 236 242; --sub: 140 140 158; --brand: 129 140 248; }
+  .hatch { background-image: repeating-linear-gradient(135deg, currentColor 0 2px, transparent 2px 7px); }
+</style>
+</head>
+<body class="bg-bg text-ink font-sans text-[13px] antialiased">
+<div class="flex h-screen">
+  <!-- Rail -->
+  <nav class="w-14 shrink-0 border-r border-line bg-surface flex flex-col items-center py-3 gap-2">
+    <div class="h-8 w-8 rounded-lg bg-brand text-white grid place-items-center font-bold mb-3">D</div>
+    <a class="h-9 w-9 rounded-lg bg-brand/10 text-brand grid place-items-center" title="Timeline" href="#">▤</a>
+    <a class="h-9 w-9 rounded-lg text-sub hover:bg-bg grid place-items-center relative" title="Approvals" href="#">✓<span class="absolute top-1 right-1 h-2 w-2 rounded-full bg-amber-500"></span></a>
+    <a class="h-9 w-9 rounded-lg text-sub hover:bg-bg grid place-items-center" title="List" href="#">≡</a>
+    <a class="h-9 w-9 rounded-lg text-sub hover:bg-bg grid place-items-center" title="Groups" href="#">◎</a>
+    <a class="h-9 w-9 rounded-lg text-sub hover:bg-bg grid place-items-center" title="Reminders" href="#">⏰</a>
+    <button onclick="document.documentElement.classList.toggle('dark')" class="mt-auto h-9 w-9 rounded-lg text-sub hover:bg-bg">◐</button>
+    <div class="h-8 w-8 rounded-full bg-line grid place-items-center text-[10px] font-semibold">DL</div>
+  </nav>
+
+  <div class="flex-1 min-w-0 flex flex-col">
+    <!-- Toolbar -->
+    <header class="h-12 border-b border-line bg-surface flex items-center gap-3 px-4">
+      <h1 class="font-semibold">Schedule</h1>
+      <div class="flex rounded-md border border-line overflow-hidden text-xs">
+        <button class="px-2.5 py-1 text-sub">Day</button><button class="px-2.5 py-1 bg-bg font-medium border-x border-line">Week</button><button class="px-2.5 py-1 text-sub">Month</button>
+      </div>
+      <div class="flex items-center gap-1 text-xs"><button class="px-1.5 text-sub">‹</button><span class="font-medium">Dec 8 – Dec 14, 2026</span><button class="px-1.5 text-sub">›</button><button class="ml-1 rounded border border-line px-2 py-0.5">Today</button></div>
+      <div class="flex gap-1.5 ml-4 text-[11px]">
+        <span class="rounded border border-line px-1.5 py-0.5">group: <b>by system</b></span>
+        <span class="rounded border border-line px-1.5 py-0.5">tag: prod ×</span>
+        <span class="rounded border border-dashed border-line px-1.5 py-0.5 text-sub">+ filter</span>
+      </div>
+      <button class="ml-auto h-8 rounded-md bg-brand text-white px-3 text-xs font-medium">+ Schedule downtime</button>
+    </header>
+
+    <!-- Legend -->
+    <div class="flex items-center gap-4 px-4 py-1.5 border-b border-line text-[11px] text-sub bg-surface">
+      <span class="flex items-center gap-1.5"><span class="h-2.5 w-4 rounded-sm bg-amber-400/30 border border-amber-500 border-dashed"></span>Pending approval</span>
+      <span class="flex items-center gap-1.5"><span class="h-2.5 w-4 rounded-sm bg-emerald-500/80"></span>Approved</span>
+      <span class="flex items-center gap-1.5"><span class="h-2.5 w-4 rounded-sm bg-sky-500"></span>Started</span>
+      <span class="flex items-center gap-1.5"><span class="h-2.5 w-4 rounded-sm bg-zinc-400/50"></span>Finished</span>
+      <span class="flex items-center gap-1.5"><span class="h-2.5 w-4 rounded-sm text-violet-500/60 hatch border border-violet-500"></span>Postponed</span>
+      <span class="flex items-center gap-1.5"><span class="h-2.5 w-4 rounded-sm border border-rose-500 bg-rose-500/10"></span>Cancelled</span>
+      <span class="ml-auto">Severity: <span class="text-rose-500">▌crit</span> <span class="text-orange-500">▌high</span> <span class="text-yellow-500">▌med</span> <span class="text-zinc-400">▌low</span></span>
+    </div>
+
+    <div class="flex-1 min-h-0 flex">
+      <!-- Gantt -->
+      <div class="flex-1 min-w-0 overflow-auto">
+        <div class="grid grid-cols-[200px_repeat(7,minmax(0,1fr))] min-w-[900px] relative">
+          <!-- day header -->
+          <div class="sticky top-0 z-10 bg-surface border-b border-r border-line px-3 py-2 text-[11px] text-sub">System / site</div>
+          <div class="sticky top-0 z-10 bg-brand/5 border-b border-r border-line px-2 py-2 text-[11px]"><b class="text-brand">Mon 8</b> <span class="text-sub">today</span></div>
+          <div class="sticky top-0 z-10 bg-surface border-b border-r border-line px-2 py-2 text-[11px] text-sub">Tue 9</div>
+          <div class="sticky top-0 z-10 bg-surface border-b border-r border-line px-2 py-2 text-[11px] text-sub">Wed 10</div>
+          <div class="sticky top-0 z-10 bg-surface border-b border-r border-line px-2 py-2 text-[11px] text-sub">Thu 11</div>
+          <div class="sticky top-0 z-10 bg-surface border-b border-r border-line px-2 py-2 text-[11px] text-sub">Fri 12</div>
+          <div class="sticky top-0 z-10 bg-surface border-b border-r border-line px-2 py-2 text-[11px] text-sub">Sat 13</div>
+          <div class="sticky top-0 z-10 bg-surface border-b border-line px-2 py-2 text-[11px] text-sub">Sun 14</div>
+        </div>
+        <!-- rows: each row = relative container spanning 7 columns -->
+        <div class="min-w-[900px] text-[12px]">
+          <!-- helper: lanes use percentage positioning within 7-day track -->
+          <div class="grid grid-cols-[200px_1fr] border-b border-line h-14">
+            <div class="border-r border-line px-3 flex flex-col justify-center"><p class="font-medium">Core DB cluster</p><p class="text-[11px] text-sub">Datacenter A</p></div>
+            <div class="relative bg-[linear-gradient(90deg,rgb(var(--line))_1px,transparent_1px)] bg-[length:14.2857%_100%]">
+              <div class="absolute top-2 bottom-2 left-[38.1%] w-[2.4%] min-w-[150px] rounded-md border border-dashed border-amber-500 bg-amber-400/20 ring-2 ring-brand ring-offset-1 ring-offset-surface px-2 flex items-center gap-2 overflow-hidden">
+                <span class="h-full w-1 -ml-2 bg-rose-500 rounded-l-md"></span><span class="font-medium truncate">DB cluster patching</span><span class="font-mono text-[10px] text-amber-700 dark:text-amber-300">2/4</span>
+              </div>
+            </div>
+          </div>
+          <div class="grid grid-cols-[200px_1fr] border-b border-line h-14">
+            <div class="border-r border-line px-3 flex flex-col justify-center"><p class="font-medium">Billing API</p><p class="text-[11px] text-sub">Cloud · eu-1</p></div>
+            <div class="relative bg-[linear-gradient(90deg,rgb(var(--line))_1px,transparent_1px)] bg-[length:14.2857%_100%]">
+              <div class="absolute top-2 bottom-2 left-[38.1%] min-w-[150px] rounded-md border border-dashed border-amber-500 bg-amber-400/20 px-2 flex items-center gap-2 overflow-hidden"><span class="h-full w-1 -ml-2 bg-orange-500 rounded-l-md"></span><span class="truncate text-sub">↳ DB cluster patching</span></div>
+            </div>
+          </div>
+          <div class="grid grid-cols-[200px_1fr] border-b border-line h-14">
+            <div class="border-r border-line px-3 flex flex-col justify-center"><p class="font-medium">Site B radio link</p><p class="text-[11px] text-sub">Site B</p></div>
+            <div class="relative bg-[linear-gradient(90deg,rgb(var(--line))_1px,transparent_1px)] bg-[length:14.2857%_100%]">
+              <div class="absolute top-0 bottom-0 left-[11.3%] w-0.5 bg-rose-500 z-10"><span class="absolute -top-0 -left-1 h-2.5 w-2.5 rounded-full bg-rose-500"></span></div>
+              <div class="absolute top-2 bottom-2 left-[10.7%] min-w-[150px] rounded-md bg-sky-500 text-white px-2 flex items-center gap-2 overflow-hidden shadow"><span class="h-full w-1 -ml-2 bg-orange-500 rounded-l-md"></span><span class="font-medium truncate">Radio realignment</span><span class="text-[10px] opacity-80">● live</span></div>
+            </div>
+          </div>
+          <div class="grid grid-cols-[200px_1fr] border-b border-line h-14">
+            <div class="border-r border-line px-3 flex flex-col justify-center"><p class="font-medium">Edge firewall pair</p><p class="text-[11px] text-sub">Datacenter A</p></div>
+            <div class="relative bg-[linear-gradient(90deg,rgb(var(--line))_1px,transparent_1px)] bg-[length:14.2857%_100%]">
+              <div class="absolute top-2 bottom-2 left-[67.3%] min-w-[150px] rounded-md bg-emerald-500/85 text-white px-2 flex items-center gap-2 overflow-hidden"><span class="h-full w-1 -ml-2 bg-orange-500 rounded-l-md"></span><span class="font-medium truncate">Firewall firmware</span><span class="font-mono text-[10px]">2/2 ✓</span></div>
+            </div>
+          </div>
+          <div class="grid grid-cols-[200px_1fr] border-b border-line h-14">
+            <div class="border-r border-line px-3 flex flex-col justify-center"><p class="font-medium">Identity provider</p><p class="text-[11px] text-sub">Cloud · eu-1</p></div>
+            <div class="relative bg-[linear-gradient(90deg,rgb(var(--line))_1px,transparent_1px)] bg-[length:14.2857%_100%]">
+              <div class="absolute top-2 bottom-2 left-[88%] min-w-[110px] rounded-md border border-dashed border-amber-500 bg-amber-400/20 px-2 flex items-center gap-2 overflow-hidden"><span class="h-full w-1 -ml-2 bg-yellow-500 rounded-l-md"></span><span class="font-medium truncate">Cert rotation</span><span class="font-mono text-[10px] text-rose-500">1 ✗</span></div>
+            </div>
+          </div>
+          <div class="grid grid-cols-[200px_1fr] border-b border-line h-14">
+            <div class="border-r border-line px-3 flex flex-col justify-center"><p class="font-medium">SAN-02</p><p class="text-[11px] text-sub">Datacenter B</p></div>
+            <div class="relative bg-[linear-gradient(90deg,rgb(var(--line))_1px,transparent_1px)] bg-[length:14.2857%_100%]">
+              <div class="absolute top-2 bottom-2 left-[11.9%] min-w-[140px] rounded-md border border-violet-500 text-violet-500/40 hatch px-2 flex items-center overflow-hidden"><span class="font-medium truncate text-violet-700 dark:text-violet-300 bg-surface/80 px-1 rounded">Controller swap · postponed</span></div>
+            </div>
+          </div>
+          <div class="grid grid-cols-[200px_1fr] border-b border-line h-14">
+            <div class="border-r border-line px-3 flex flex-col justify-center"><p class="font-medium">Site C power</p><p class="text-[11px] text-sub">Site C</p></div>
+            <div class="relative bg-[linear-gradient(90deg,rgb(var(--line))_1px,transparent_1px)] bg-[length:14.2857%_100%]">
+              <div class="absolute top-2 bottom-2 left-[52%] min-w-[130px] rounded-md border border-rose-500 bg-rose-500/10 px-2 flex items-center overflow-hidden"><span class="truncate line-through text-rose-600 dark:text-rose-400">Generator test</span></div>
+            </div>
+          </div>
+          <div class="grid grid-cols-[200px_1fr] border-b border-line h-14">
+            <div class="border-r border-line px-3 flex flex-col justify-center"><p class="font-medium">SMTP relay</p><p class="text-[11px] text-sub">Datacenter A</p></div>
+            <div class="relative bg-[linear-gradient(90deg,rgb(var(--line))_1px,transparent_1px)] bg-[length:14.2857%_100%]">
+              <div class="absolute top-2 bottom-2 left-[1%] min-w-[130px] rounded-md bg-zinc-400/40 px-2 flex items-center overflow-hidden text-sub"><span class="truncate">Mail relay migration ✓</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Agenda under gantt -->
+        <div class="p-4 grid grid-cols-3 gap-3 min-w-[900px]">
+          <div class="rounded-lg border border-line bg-surface p-3"><p class="text-[11px] text-sub">Awaiting your approval</p><p class="font-medium mt-1">Identity provider cert rotation</p><div class="flex gap-1.5 mt-2"><button class="rounded bg-emerald-600 text-white px-2 py-1 text-xs">Approve</button><button class="rounded border border-line px-2 py-1 text-xs">Reject</button></div></div>
+          <div class="rounded-lg border border-line bg-surface p-3"><p class="text-[11px] text-sub">Conflicts</p><p class="font-medium mt-1">Billing API affected Wed 22:00</p><p class="text-xs text-sub">Overlaps with month-end batch freeze</p></div>
+          <div class="rounded-lg border border-line bg-surface p-3"><p class="text-[11px] text-sub">My reminders</p><div class="flex gap-1.5 mt-2 text-xs"><span class="rounded bg-brand/10 text-brand px-2 py-1 font-medium">24h ✓</span><span class="rounded bg-brand/10 text-brand px-2 py-1 font-medium">3h ✓</span><span class="rounded border border-line px-2 py-1 text-sub">30m</span><span class="rounded border border-dashed border-line px-2 py-1 text-sub">+</span></div></div>
+        </div>
+      </div>
+
+      <!-- Detail drawer -->
+      <aside class="w-[400px] shrink-0 border-l border-line bg-surface overflow-y-auto">
+        <div class="p-4 border-b border-line">
+          <div class="flex items-center gap-2 text-[11px]"><span class="rounded border border-dashed border-amber-500 bg-amber-400/15 text-amber-700 dark:text-amber-300 px-1.5 py-0.5 font-medium">Pending approval</span><span class="text-sub font-mono">DT-0142</span><span class="ml-auto text-sub">by Dana Levin</span></div>
+          <h2 class="text-base font-semibold mt-2">Core DB cluster patching</h2>
+          <!-- mini timeline -->
+          <div class="mt-3">
+            <div class="flex justify-between font-mono text-[10px] text-sub"><span>Wed 22:00</span><span>00:00</span><span>Thu 02:00</span></div>
+            <div class="relative h-2 rounded-full bg-line mt-1"><div class="absolute inset-y-0 left-0 right-0 rounded-full bg-amber-400/60"></div></div>
+            <p class="text-[11px] text-sub mt-1">4h · starts in 2d 2h · tags: <span class="text-ink">prod, database, security-patch</span></p>
+          </div>
+        </div>
+
+        <div class="p-4 border-b border-line">
+          <p class="text-[11px] font-medium text-sub uppercase tracking-wide mb-2">Affected · 3</p>
+          <table class="w-full text-xs">
+            <tr class="border-b border-line"><td class="py-1.5"><span class="inline-block h-2 w-2 rounded-sm bg-rose-500 mr-2"></span>Core DB cluster</td><td class="text-right font-medium text-rose-600 dark:text-rose-400">Critical</td></tr>
+            <tr class="border-b border-line"><td class="py-1.5"><span class="inline-block h-2 w-2 rounded-sm bg-orange-500 mr-2"></span>Billing API</td><td class="text-right font-medium text-orange-600 dark:text-orange-400">High</td></tr>
+            <tr><td class="py-1.5"><span class="inline-block h-2 w-2 rounded-sm bg-zinc-400 mr-2"></span>Reporting dashboards</td><td class="text-right text-sub">Low</td></tr>
+          </table>
+        </div>
+
+        <div class="p-4 border-b border-line">
+          <div class="flex items-center mb-2"><p class="text-[11px] font-medium text-sub uppercase tracking-wide">Approvals · 2/4</p><button class="ml-auto text-[11px] text-brand font-medium">Re-send pending (2)</button></div>
+          <div class="flex h-1.5 rounded-full overflow-hidden gap-0.5 mb-3"><span class="flex-1 bg-emerald-500"></span><span class="flex-1 bg-emerald-500"></span><span class="flex-1 bg-line"></span><span class="flex-1 bg-line"></span></div>
+          <div class="space-y-1 text-xs">
+            <div class="flex items-center gap-2 py-1"><span class="text-emerald-500">●</span>Omer Katz<span class="ml-auto text-sub">email · Dec 3</span></div>
+            <div class="flex items-center gap-2 py-1"><span class="text-emerald-500">●</span>Maya Cohen<span class="ml-auto text-sub">recorded · Dec 4</span></div>
+            <div class="group flex items-center gap-2 py-1 rounded hover:bg-bg -mx-1 px-1"><span class="text-amber-500">○</span>Avi Rosen<span class="text-sub">· 6d</span>
+              <span class="ml-auto flex gap-1"><button class="rounded border border-line px-1.5 py-0.5 text-[11px]">Re-send</button><button class="rounded border border-line px-1.5 py-0.5 text-[11px]">Record ▾</button></span></div>
+            <div class="flex items-center gap-2 py-1 -mx-1 px-1 rounded bg-bg"><span class="text-amber-500">○</span>Noa Ben-Ami<span class="text-sub">· 6d</span>
+              <span class="ml-auto flex rounded border border-line overflow-hidden text-[11px]"><button class="px-2 py-0.5 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">Yes</button><button class="px-2 py-0.5 border-l border-line">No</button></span></div>
+          </div>
+        </div>
+
+        <div class="p-4 border-b border-line">
+          <p class="text-[11px] font-medium text-sub uppercase tracking-wide mb-2">Inform · 8</p>
+          <div class="rounded-md border border-line p-1.5 flex flex-wrap gap-1 text-[11px]">
+            <span class="rounded bg-bg px-1.5 py-0.5">Lior Mizrahi ×</span><span class="rounded bg-bg px-1.5 py-0.5">Tamar Shalev ×</span><span class="rounded bg-brand/10 text-brand px-1.5 py-0.5 font-medium">NOC on-call · 6 ×</span>
+            <input class="flex-1 min-w-[80px] bg-transparent outline-none px-1" placeholder="Add…" />
+          </div>
+          <div class="flex flex-wrap gap-1 mt-2 text-[11px]"><span class="text-sub mr-1 self-center">Groups:</span><button class="rounded-full border border-line px-2 py-0.5 hover:border-brand hover:text-brand">+ DBA team</button><button class="rounded-full border border-line px-2 py-0.5 hover:border-brand hover:text-brand">+ Finance ops</button><button class="rounded-full border border-line px-2 py-0.5 hover:border-brand hover:text-brand">+ Site B crew</button></div>
+        </div>
+
+        <div class="p-4 flex gap-2">
+          <button class="flex-1 h-8 rounded-md bg-brand text-white text-xs font-medium">Edit</button>
+          <button class="h-8 rounded-md border border-line px-3 text-xs">Postpone</button>
+          <button class="h-8 rounded-md border border-line px-3 text-xs text-rose-600">Cancel</button>
+        </div>
+      </aside>
+    </div>
+  </div>
+</div>
+</body>
+</html>

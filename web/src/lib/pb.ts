@@ -1,0 +1,132 @@
+import PocketBase, { type RecordModel } from 'pocketbase'
+
+// Same origin: PocketBase serves the SPA in prod; Vite proxies /api in dev.
+export const pb = new PocketBase('/')
+pb.autoCancellation(false)
+
+export type Role = 'admin' | 'viewer' | 'user'
+export type Lang = 'en' | 'he'
+export type Status = 'draft' | 'pending' | 'approved' | 'attention' | 'started' | 'finished' | 'postponed' | 'cancelled'
+export type ParticipantState = 'pending' | 'approved' | 'rejected'
+
+export interface EmailPrefs {
+  start_finish?: boolean
+  changes?: boolean
+  approve_only?: boolean
+}
+
+export interface User extends RecordModel {
+  email: string
+  name: string
+  role: Role
+  source?: 'local' | 'directory' | 'ad'
+  department?: string
+  title?: string
+  language?: Lang | ''
+  reminder_offsets: number[] | null
+  email_prefs: EmailPrefs | null
+  password_set: boolean
+  disabled: boolean
+  last_seen?: string
+}
+
+export interface AppSettings extends RecordModel {
+  default_reminders: number[] | null
+  default_language: Lang
+  app_url: string
+  sender_name: string
+}
+export const SETTINGS_ID = 'app000000000000'
+
+export interface Severity extends RecordModel {
+  name_en: string
+  name_he?: string
+  color: string
+  order: number
+}
+export interface Tag extends RecordModel { name: string; color?: string }
+export interface Target extends RecordModel { name: string; kind?: 'service' | 'site' | 'system' }
+export interface Group extends RecordModel {
+  name: string
+  members: string[]
+  outlook_email?: string
+  outlook_dn?: string
+  synced_at?: string
+  expand?: { members?: User[] }
+}
+
+export interface Participant extends RecordModel {
+  downtime: string
+  user: string
+  kind: 'approve' | 'inform'
+  group_name?: string
+  state: ParticipantState | ''
+  via?: 'email' | 'app' | 'manual' | ''
+  recorded_by?: string
+  reason?: string
+  decided_at?: string
+  last_emailed?: string
+  expand?: { user?: User; recorded_by?: User }
+}
+
+export interface Affected extends RecordModel {
+  downtime: string
+  target: string
+  severity: string
+  note?: string
+  expand?: { target?: Target; severity?: Severity }
+}
+
+export interface Downtime extends RecordModel {
+  name: string
+  description?: string
+  start: string
+  end: string
+  status: Status
+  attention_reason?: 'declined' | 'unapproved' | ''
+  override?: boolean
+  creator: string
+  tags: string[]
+  expand?: {
+    creator?: User
+    tags?: Tag[]
+    downtime_participants_via_downtime?: Participant[]
+    downtime_affected_via_downtime?: Affected[]
+  }
+}
+
+export interface Activity extends RecordModel {
+  downtime: string
+  actor?: string
+  type: string
+  subject?: string
+  text?: string
+  data?: Record<string, unknown> | null
+  expand?: { actor?: User; subject?: User }
+}
+
+export const DOWNTIME_EXPAND =
+  'creator,tags,downtime_participants_via_downtime.user,downtime_participants_via_downtime.recorded_by,' +
+  'downtime_affected_via_downtime.target,downtime_affected_via_downtime.severity'
+
+export interface DirectoryPerson {
+  name: string
+  email: string
+  department?: string
+  title?: string
+  userId?: string
+  source: 'app' | 'directory'
+}
+
+export interface DirectoryGroup {
+  name: string
+  email: string
+  dn: string
+}
+
+export const participants = (d: Downtime) => d.expand?.downtime_participants_via_downtime ?? []
+export const affected = (d: Downtime) =>
+  [...(d.expand?.downtime_affected_via_downtime ?? [])].sort(
+    (a, b) => (b.expand?.severity?.order ?? 0) - (a.expand?.severity?.order ?? 0),
+  )
+export const approvers = (d: Downtime) => participants(d).filter((p) => p.kind === 'approve')

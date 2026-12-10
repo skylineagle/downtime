@@ -1,0 +1,19 @@
+.PHONY: dev dev-server dev-web build up
+
+# Server + web on your Tailscale IP (Ctrl+C stops both)
+dev:
+	./scripts/dev.sh
+
+# Run PocketBase with --automigrate: collection changes made in the dashboard (/_/)
+# are written to server/pb_migrations/*.js — commit those files.
+dev-server:
+	cd server && DIRECTORY_MOCK=true go run . serve --automigrate --dev
+
+dev-web:
+	cd web && bun run dev
+
+build:
+	docker compose build
+
+up:
+	docker compose up -d

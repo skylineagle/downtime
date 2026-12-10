@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Downtime — Option 2 · Ops Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = { darkMode: 'class', theme: { extend: {
+  fontFamily: { sans: ['IBM Plex Sans','system-ui'], mono: ['IBM Plex Mono','ui-monospace'] },
+  colors: {
+    bg: 'rgb(var(--bg) / <alpha-value>)', panel: 'rgb(var(--panel) / <alpha-value>)', line: 'rgb(var(--line) / <alpha-value>)',
+    ink: 'rgb(var(--ink) / <alpha-value>)', dim: 'rgb(var(--dim) / <alpha-value>)', sig: 'rgb(var(--sig) / <alpha-value>)'
+  } } } }
+</script>
+<style>
+  :root { --bg: 246 247 249; --panel: 255 255 255; --line: 220 224 230; --ink: 17 24 39; --dim: 100 110 125; --sig: 13 148 136; }
+  .dark { --bg: 9 11 14; --panel: 16 19 24; --line: 36 41 50; --ink: 226 232 240; --dim: 128 138 152; --sig: 45 212 191; }
+  .grid-bg { background-image: linear-gradient(rgb(var(--line)/.35) 1px, transparent 1px), linear-gradient(90deg, rgb(var(--line)/.35) 1px, transparent 1px); background-size: 24px 24px; }
+</style>
+</head>
+<body class="bg-bg text-ink font-sans text-[13px] antialiased">
+<!-- Top bar -->
+<header class="h-11 border-b border-line bg-panel flex items-center px-4 gap-6">
+  <div class="flex items-center gap-2 font-mono font-semibold tracking-wider text-sig">▣ DOWNTIME</div>
+  <nav class="flex gap-1 font-mono text-xs uppercase tracking-wide">
+    <a class="px-3 py-1.5 rounded bg-sig/10 text-sig border border-sig/30" href="#">Board</a>
+    <a class="px-3 py-1.5 rounded text-dim hover:text-ink" href="#">My queue <span class="ml-1 text-amber-400">2</span></a>
+    <a class="px-3 py-1.5 rounded text-dim hover:text-ink" href="#">Timeline</a>
+    <a class="px-3 py-1.5 rounded text-dim hover:text-ink" href="#">Groups</a>
+    <a class="px-3 py-1.5 rounded text-dim hover:text-ink" href="#">Audit</a>
+  </nav>
+  <div class="ml-auto flex items-center gap-4 font-mono text-xs text-dim">
+    <span>UTC 2026-12-08 19:46:12</span>
+    <span class="flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-emerald-400"></span>SMTP OK</span>
+    <button onclick="document.documentElement.classList.toggle('dark')" class="border border-line rounded px-2 py-1 hover:text-ink">◐</button>
+    <span class="text-ink">d.levin [ADM]</span>
+  </div>
+</header>
+
+<div class="flex h-[calc(100vh-44px)]">
+  <main class="flex-1 min-w-0 flex flex-col">
+    <!-- KPI strip -->
+    <div class="grid grid-cols-5 border-b border-line bg-panel font-mono">
+      <div class="px-4 py-3 border-r border-line"><p class="text-[10px] uppercase tracking-widest text-dim">Live</p><p class="text-2xl text-sky-400">01</p></div>
+      <div class="px-4 py-3 border-r border-line"><p class="text-[10px] uppercase tracking-widest text-dim">Pending appr.</p><p class="text-2xl text-amber-400">04</p></div>
+      <div class="px-4 py-3 border-r border-line"><p class="text-[10px] uppercase tracking-widest text-dim">Approved / 7d</p><p class="text-2xl text-emerald-400">06</p></div>
+      <div class="px-4 py-3 border-r border-line"><p class="text-[10px] uppercase tracking-widest text-dim">Critical items / 7d</p><p class="text-2xl text-rose-400">03</p></div>
+      <div class="px-4 py-3"><p class="text-[10px] uppercase tracking-widest text-dim">Next window</p><p class="text-2xl">T-02:14:00</p></div>
+    </div>
+
+    <!-- Filter bar -->
+    <div class="flex items-center gap-2 px-4 py-2 border-b border-line font-mono text-xs">
+      <span class="text-sig">&gt;</span>
+      <input class="flex-1 bg-transparent outline-none placeholder:text-dim" placeholder="filter: status:pending tag:prod severity>=high" value="status:!finished" />
+      <kbd class="border border-line rounded px-1.5 text-dim">⌘K</kbd>
+      <button class="ml-2 bg-sig text-black font-semibold rounded px-3 py-1.5">+ NEW</button>
+    </div>
+
+    <!-- Table -->
+    <div class="flex-1 overflow-auto grid-bg">
+      <table class="w-full font-mono text-xs">
+        <thead class="sticky top-0 bg-panel text-dim uppercase tracking-wider text-[10px]">
+          <tr class="border-b border-line text-left">
+            <th class="px-4 py-2 w-8"></th><th class="px-2 py-2">ID</th><th class="px-2 py-2">Name</th><th class="px-2 py-2">Sev</th><th class="px-2 py-2">Window (UTC)</th><th class="px-2 py-2">State</th><th class="px-2 py-2">Approvals</th><th class="px-2 py-2">Tags</th>
+          </tr>
+        </thead>
+        <tbody class="bg-panel/80">
+          <tr class="border-b border-line bg-sig/5 outline outline-1 outline-sig/40">
+            <td class="px-4 py-2.5"><span class="block h-6 w-1 bg-amber-400"></span></td>
+            <td class="px-2 text-dim">DT-0142</td>
+            <td class="px-2 font-sans text-[13px] font-medium">Core DB cluster patching</td>
+            <td class="px-2"><span class="text-rose-400">CRIT</span></td>
+            <td class="px-2">12-10 22:00 → 12-11 02:00</td>
+            <td class="px-2"><span class="border border-amber-400/40 text-amber-400 bg-amber-400/10 px-1.5 py-0.5 rounded-sm">PENDING</span></td>
+            <td class="px-2"><span class="text-emerald-400">■■</span><span class="text-dim">□□</span> 2/4</td>
+            <td class="px-2 text-dim">prod, db</td>
+          </tr>
+          <tr class="border-b border-line">
+            <td class="px-4 py-2.5"><span class="block h-6 w-1 bg-sky-400 animate-pulse"></span></td>
+            <td class="px-2 text-dim">DT-0139</td>
+            <td class="px-2 font-sans text-[13px] font-medium">Site B radio link realignment</td>
+            <td class="px-2"><span class="text-orange-400">HIGH</span></td>
+            <td class="px-2">12-08 18:00 → 12-08 20:30</td>
+            <td class="px-2"><span class="border border-sky-400/40 text-sky-400 bg-sky-400/10 px-1.5 py-0.5 rounded-sm">● STARTED</span></td>
+            <td class="px-2"><span class="text-emerald-400">■■■</span> 3/3</td>
+            <td class="px-2 text-dim">site-b, rf</td>
+          </tr>
+          <tr class="border-b border-line">
+            <td class="px-4 py-2.5"><span class="block h-6 w-1 bg-emerald-400"></span></td>
+            <td class="px-2 text-dim">DT-0144</td>
+            <td class="px-2 font-sans text-[13px] font-medium">Firewall firmware upgrade</td>
+            <td class="px-2"><span class="text-orange-400">HIGH</span></td>
+            <td class="px-2">12-12 23:00 → 12-13 01:00</td>
+            <td class="px-2"><span class="border border-emerald-400/40 text-emerald-400 bg-emerald-400/10 px-1.5 py-0.5 rounded-sm">APPROVED</span></td>
+            <td class="px-2"><span class="text-emerald-400">■■</span> 2/2</td>
+            <td class="px-2 text-dim">net, security</td>
+          </tr>
+          <tr class="border-b border-line">
+            <td class="px-4 py-2.5"><span class="block h-6 w-1 bg-amber-400"></span></td>
+            <td class="px-2 text-dim">DT-0145</td>
+            <td class="px-2 font-sans text-[13px] font-medium">Identity provider cert rotation</td>
+            <td class="px-2"><span class="text-yellow-300">MED</span></td>
+            <td class="px-2">12-14 05:00 → 12-14 05:30</td>
+            <td class="px-2"><span class="border border-amber-400/40 text-amber-400 bg-amber-400/10 px-1.5 py-0.5 rounded-sm">PENDING</span></td>
+            <td class="px-2"><span class="text-rose-400">■</span><span class="text-dim">□□</span> 0/3 · 1 rej</td>
+            <td class="px-2 text-dim">auth</td>
+          </tr>
+          <tr class="border-b border-line">
+            <td class="px-4 py-2.5"><span class="block h-6 w-1 bg-violet-400"></span></td>
+            <td class="px-2 text-dim">DT-0137</td>
+            <td class="px-2 font-sans text-[13px] font-medium">Storage array controller swap</td>
+            <td class="px-2"><span class="text-orange-400">HIGH</span></td>
+            <td class="px-2 text-dim">TBD (was 12-08 20:00)</td>
+            <td class="px-2"><span class="border border-violet-400/40 text-violet-400 bg-violet-400/10 px-1.5 py-0.5 rounded-sm">POSTPONED</span></td>
+            <td class="px-2"><span class="text-emerald-400">■</span><span class="text-dim">□□</span> 1/3</td>
+            <td class="px-2 text-dim">storage</td>
+          </tr>
+          <tr class="border-b border-line opacity-60">
+            <td class="px-4 py-2.5"><span class="block h-6 w-1 bg-slate-500"></span></td>
+            <td class="px-2 text-dim">DT-0131</td>
+            <td class="px-2 font-sans text-[13px]">Mail relay migration</td>
+            <td class="px-2 text-dim">LOW</td>
+            <td class="px-2">12-05 21:00 → 12-05 22:00</td>
+            <td class="px-2"><span class="border border-line text-dim px-1.5 py-0.5 rounded-sm">FINISHED</span></td>
+            <td class="px-2">2/2</td>
+            <td class="px-2 text-dim">mail</td>
+          </tr>
+          <tr class="border-b border-line opacity-60">
+            <td class="px-4 py-2.5"><span class="block h-6 w-1 bg-rose-500"></span></td>
+            <td class="px-2 text-dim">DT-0129</td>
+            <td class="px-2 font-sans text-[13px] line-through">Site C generator test</td>
+            <td class="px-2 text-dim">MED</td>
+            <td class="px-2">12-04 10:00 → 12-04 11:00</td>
+            <td class="px-2"><span class="border border-rose-400/40 text-rose-400 px-1.5 py-0.5 rounded-sm">CANCELLED</span></td>
+            <td class="px-2 text-dim">—</td>
+            <td class="px-2 text-dim">site-c, power</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+
+  <!-- Inspector -->
+  <aside class="w-[460px] shrink-0 border-l border-line bg-panel overflow-y-auto">
+    <div class="px-5 py-4 border-b border-line">
+      <div class="flex items-center justify-between font-mono text-xs text-dim"><span>DT-0142 · INSPECTOR</span><span>[ESC]</span></div>
+      <h2 class="text-lg font-semibold mt-2">Core DB cluster patching</h2>
+      <div class="mt-3 grid grid-cols-3 gap-px bg-line border border-line font-mono text-xs">
+        <div class="bg-panel p-2"><p class="text-dim text-[10px]">START</p>12-10 22:00</div>
+        <div class="bg-panel p-2"><p class="text-dim text-[10px]">END</p>12-11 02:00</div>
+        <div class="bg-panel p-2"><p class="text-dim text-[10px]">DURATION</p>4h 00m</div>
+      </div>
+      <p class="mt-3 font-mono text-[11px] text-dim">created_by=d.levin · tags=[prod, db, security-patch]</p>
+    </div>
+
+    <section class="px-5 py-4 border-b border-line">
+      <h3 class="font-mono text-[10px] uppercase tracking-widest text-dim mb-2">Affected items [3]</h3>
+      <div class="space-y-1 font-mono text-xs">
+        <div class="flex items-center gap-2 border border-line px-2 py-1.5"><span class="w-12 text-center bg-rose-500/15 text-rose-400">CRIT</span><span class="font-sans text-[13px]">Core DB cluster</span><span class="ml-auto text-dim">db-prod-01..03</span></div>
+        <div class="flex items-center gap-2 border border-line px-2 py-1.5"><span class="w-12 text-center bg-orange-500/15 text-orange-400">HIGH</span><span class="font-sans text-[13px]">Billing API</span><span class="ml-auto text-dim">read-only</span></div>
+        <div class="flex items-center gap-2 border border-line px-2 py-1.5"><span class="w-12 text-center bg-yellow-500/15 text-yellow-300">LOW</span><span class="font-sans text-[13px]">Reporting dashboards</span><span class="ml-auto text-dim">stale data</span></div>
+      </div>
+    </section>
+
+    <section class="px-5 py-4 border-b border-line">
+      <div class="flex items-center justify-between mb-2">
+        <h3 class="font-mono text-[10px] uppercase tracking-widest text-dim">Approvers [2/4]</h3>
+        <button class="font-mono text-[10px] uppercase text-sig border border-sig/40 px-2 py-1 hover:bg-sig/10">↻ Re-send all pending</button>
+      </div>
+      <div class="space-y-1 font-mono text-xs">
+        <div class="flex items-center gap-2 border-l-2 border-emerald-400 bg-emerald-400/5 px-2 py-2"><span class="text-emerald-400 w-4">✓</span><span class="font-sans text-[13px]">Omer Katz</span><span class="ml-auto text-dim">email · 12-03 09:12</span></div>
+        <div class="flex items-center gap-2 border-l-2 border-emerald-400 bg-emerald-400/5 px-2 py-2"><span class="text-emerald-400 w-4">✓</span><span class="font-sans text-[13px]">Maya Cohen</span><span class="ml-auto text-dim">manual by d.levin</span></div>
+        <div class="border-l-2 border-amber-400 bg-amber-400/5 px-2 py-2">
+          <div class="flex items-center gap-2"><span class="text-amber-400 w-4">…</span><span class="font-sans text-[13px]">Avi Rosen</span><span class="ml-auto text-dim">sent 6d ago ×1</span></div>
+          <div class="flex gap-1 mt-1.5 pl-6"><button class="border border-line px-2 py-1 hover:border-sig hover:text-sig">RE-SEND</button><button class="border border-line px-2 py-1 hover:border-emerald-400 hover:text-emerald-400">REC YES</button><button class="border border-line px-2 py-1 hover:border-rose-400 hover:text-rose-400">REC NO</button></div>
+        </div>
+        <div class="border-l-2 border-amber-400 bg-amber-400/5 px-2 py-2">
+          <div class="flex items-center gap-2"><span class="text-amber-400 w-4">…</span><span class="font-sans text-[13px]">Noa Ben-Ami</span><span class="ml-auto text-dim">sent 6d ago ×2</span></div>
+          <div class="flex gap-1 mt-1.5 pl-6"><button class="border border-line px-2 py-1 hover:border-sig hover:text-sig">RE-SEND</button><button class="border border-line px-2 py-1 hover:border-emerald-400 hover:text-emerald-400">REC YES</button><button class="border border-line px-2 py-1 hover:border-rose-400 hover:text-rose-400">REC NO</button></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="px-5 py-4 border-b border-line">
+      <h3 class="font-mono text-[10px] uppercase tracking-widest text-dim mb-2">Inform [8]</h3>
+      <div class="flex flex-wrap gap-1 font-mono text-xs">
+        <span class="border border-line px-2 py-1">l.mizrahi ×</span>
+        <span class="border border-line px-2 py-1">t.shalev ×</span>
+        <span class="border border-sig/40 text-sig px-2 py-1">@noc-oncall (6) ×</span>
+      </div>
+      <div class="mt-2 flex items-center gap-2 border border-line px-2 py-1.5 font-mono text-xs">
+        <span class="text-sig">@</span><input class="flex-1 bg-transparent outline-none" value="dba" />
+      </div>
+      <div class="border border-t-0 border-line font-mono text-xs">
+        <div class="flex justify-between px-2 py-1.5 bg-sig/10"><span>@dba-team</span><span class="text-dim">4 members · ⏎ add</span></div>
+        <div class="flex justify-between px-2 py-1.5 text-dim"><span>@dba-oncall</span><span>2 members</span></div>
+      </div>
+    </section>
+
+    <section class="px-5 py-4 font-mono text-[11px] text-dim">
+      <h3 class="text-[10px] uppercase tracking-widest mb-2">Log</h3>
+      <p>12-06 08:00 reminder → n.ben-ami</p>
+      <p>12-04 14:21 d.levin recorded YES for m.cohen (phone)</p>
+      <p>12-03 09:12 o.katz approved via email</p>
+      <p>12-02 16:40 d.levin created; notified 4 approvers, 8 inform</p>
+    </section>
+
+    <div class="sticky bottom-0 bg-panel border-t border-line p-3 flex gap-2 font-mono text-xs">
+      <button class="flex-1 bg-sig text-black font-semibold py-2">EDIT</button>
+      <button class="border border-line px-3">POSTPONE</button>
+      <button class="border border-rose-400/40 text-rose-400 px-3">CANCEL</button>
+    </div>
+  </aside>
+</div>
+</body>
+</html>
