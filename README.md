@@ -53,9 +53,17 @@ make dev
 - An **SMTP relay** that accepts mail from the host. Usually this is Exchange / Outlook, details below.
 - Network access from the host to: the domain controller (636 for LDAPS, or 389 with StartTLS) and the mail server (25 or 587).
 
-### 2. Build the image (airgapped networks)
+### 2. Get the image (airgapped networks)
 
-Build where internet is available, then copy the image across:
+Every push to `main` publishes `ghcr.io/skylineagle/downtime:latest` (amd64 + arm64). Tags like `v1.2.0` also publish `:1.2.0`. To use it, pull where internet is available and copy it across:
+
+```sh
+docker pull ghcr.io/skylineagle/downtime:latest
+docker tag ghcr.io/skylineagle/downtime:latest downtime:latest
+docker save downtime:latest | gzip > downtime.tar.gz
+```
+
+Or build it yourself:
 
 ```sh
 docker compose build                                  # builds downtime:latest
