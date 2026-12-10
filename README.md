@@ -1,5 +1,170 @@
 <img src="assets/icon.svg" width="64" height="64" alt="">
 
-# downtime
+# Downtime
 
-Created in [T3 Code](https://t3.codes).
+Plan, approve and announce downtime for services, sites and systems. Self-hosted, works airgapped.
+
+## How it fits together
+
+One container, one data volume:
+
+- **server/**: PocketBase with a thin Go wrapper. It provides the database (SQLite), auth, realtime, the admin dashboard (`/_/`), and the custom logic:
+  - Go (`directory.go`, `routes.go`) handles **LDAP only**: AD people search and "Windows" login. PocketBase's JS runtime has no raw TCP/TLS sockets, so no LDAP client can run there.
+  - `pb_hooks/approvals.pb.js`: approve links, in-app decisions, recording answers given by phone, re-send, auto-creating users, setting a password
+  - `pb_hooks/notifications.pb.js`: invite emails over SMTP, auto-approve once everyone says yes, a cron job every minute that moves approved → started → finished and sends personal reminders
+  - `pb_migrations/`: the schema, as versioned JS migrations
+- **web/**: Vite + React + shadcn/ui single-page app. It's built into `server/pb_public` and served by PocketBase from the same origin.
+
+Login options: Windows (AD) password, an emailed one-time code, or a local password that people can set after their first login.
+Approve links contain a single-use token. Opening the link only shows the request; the decision is a button press on that page, so mail scanners can't approve by accident.
+
+## Development
+
+Requires Go 1.27+, Bun and Docker (for the mail catcher). One command starts everything on your Tailscale IP:
+
+```sh
+make dev
+```
+
+| What | Where | Login |
+|---|---|---|
+| App | `http://<tailscale-ip>:5173` | any mock user, password `password` |
+| Mailbox (every email sent) | `http://<tailscale-ip>:8025` | – |
+| PocketBase dashboard | `http://<tailscale-ip>:5173/_/` | `admin@dev.local` / `devpassword123` |
+
+- The mock directory stands in for AD/Outlook. Users: `nperetz`, `dlevi`, `okatz`, `ymizrahi`, `mcohen`, `afriedman` (all `@corp.local`). Groups: "IT Infra Managers", "Network Team".
+- Noa Peretz is made an app admin. To pick someone else: `DEV_ADMIN_EMAIL=dana.levi@corp.local make dev`.
+- SMTP, the superuser and the app URL are set up by `server/dev.go` from `DEV_*` variables. These are dev only; production never sets them.
+- Localhost only, without Tailscale: `make dev-server` and `make dev-web`.
+
+### Schema changes and migrations
+
+- The dev server runs with `--automigrate`. Any collection change made in the dashboard is written as a new file in `server/pb_migrations/`. **Commit those files.**
+- In production, pending migrations are **applied automatically on startup**. To apply them by hand: `./downtime migrate up`. To roll back the last one: `./downtime migrate down 1`.
+- You can also write migrations by hand: `go run . migrate create "add_x"`.
+
+## Deploying to production
+
+### 1. What you need
+
+- A Linux host with Docker that your users can reach (for example `downtime.corp.local`).
+- A **DNS name** and, ideally, a **TLS certificate** from your internal CA (see step 4).
+- An **AD service account** with read access to users and groups. A normal domain user is enough; it only binds and searches.
+- An **SMTP relay** that accepts mail from the host. Usually this is Exchange / Outlook, details below.
+- Network access from the host to: the domain controller (636 for LDAPS, or 389 with StartTLS) and the mail server (25 or 587).
+
+### 2. Build the image (airgapped networks)
+
+Build where internet is available, then copy the image across:
+
+```sh
+docker compose build                                  # builds downtime:latest
+docker save downtime:latest | gzip > downtime.tar.gz
+# on the airgapped host:
+docker load < downtime.tar.gz
+```
+
+The image needs no internet at runtime: fonts and all assets are bundled, and nothing calls an outside service.
+
+### 3. Configure `.env`
+
+Copy the project's `docker-compose.yml` and `.env.example` to the host, then:
+
+```sh
+cp .env.example .env
+```
+
+| Variable | Required | What it is |
+|---|---|---|
+| `APP_URL` | yes | Public URL users open, e.g. `https://downtime.corp.local`. Used in email links (approve buttons, reminders). Only read on first start; change it later in the app under Settings → App defaults. |
+| `PORT` | no | Host port to publish (default `8090`). |
+| `TZ` | yes | Time zone for emails, reminders and the calendar, e.g. `Asia/Jerusalem`. |
+| `LDAP_URL` | yes | `ldaps://dc01.corp.local:636`, or `ldap://dc01.corp.local:389` with `LDAP_STARTTLS=true`. Leave empty to turn off AD (people search and Windows login). |
+| `LDAP_BASE_DN` | yes | Where to search, e.g. `DC=corp,DC=local`. |
+| `LDAP_BIND_DN` | yes | The service account's DN. |
+| `LDAP_BIND_PASSWORD` | yes | The service account's password. |
+| `LDAP_CA_FILE` | if needed | Your internal root CA in PEM format, so LDAPS certificates verify. Mount it in `docker-compose.yml` (the line is there, commented out). |
+| `LDAP_STARTTLS` | no | `true` when using `ldap://…:389`. |
+| `LDAP_USER_FILTER` | no | Which AD objects count as people. The default is enabled users that have an email address. |
+| `LDAP_INSECURE_SKIP_VERIFY` | no | `true` skips certificate checks. Testing only. |
+
+Never set `DIRECTORY_MOCK` or any `DEV_*` variable in production.
+
+### 4. Start it and put HTTPS in front
+
+```sh
+docker compose up -d
+docker compose logs -f downtime     # wait for "Server started"
+```
+
+The container serves plain HTTP on port 8090. Put your usual reverse proxy (IIS ARR, nginx, Traefik…) in front of it with your internal certificate, and forward everything to `http://<host>:8090`. The proxy must:
+- allow **Server-Sent Events** for `/api/realtime` (turn off response buffering, e.g. nginx `proxy_buffering off;`), so the app updates live;
+- pass `Host` and `X-Forwarded-*` headers;
+- allow uploads of at least a few MB.
+
+Then set `APP_URL` (or Settings → App defaults → App URL) to the HTTPS address.
+
+### 5. First-time setup in the dashboard
+
+Open `https://<host>/_/`. The first visit asks you to create a **superuser**. This account is for the dashboard only, not for the app; keep it to a few IT admins.
+
+Then go through these settings:
+
+1. **Settings → Mail settings**: SMTP (next section). Send yourself a test email with the button there.
+2. **Settings → Application**: set the app name and URL. PocketBase uses these in its own emails, such as the sign-in code.
+3. **Settings → Backups**: turn on scheduled backups (next sections).
+
+### 6. Outlook / Exchange mail (SMTP)
+
+The app sends every email (invites with calendar attachments, approval requests, reminders, cancellations, sign-in codes) through **one SMTP connection**, set in **Dashboard → Settings → Mail settings**:
+
+| Field | Value |
+|---|---|
+| Sender name | Shown as the "from" name, e.g. `Downtime`. The app's own sender name (Settings → App defaults) is shown in the email body. |
+| Sender address | A real mailbox or shared mailbox, e.g. `downtime@corp.local`. Replies go here, so a shared mailbox someone reads is best. |
+| Use SMTP | on |
+| Host / Port | See the options below. |
+| Username / Password | Only if your option needs it. |
+| TLS | `Auto (StartTLS)` for 587, or none for an internal port-25 relay. |
+
+Pick **one** of these with your Exchange admin:
+
+- **On-prem Exchange anonymous relay (most common in airgapped networks).** Ask the Exchange admin to add the Docker host's IP to a *Receive Connector* that allows anonymous relay to internal addresses. Then set host = the Exchange server, port `25`, no username, no TLS (or StartTLS if the connector supports it). The sender address must be allowed by the connector, usually any `@corp.local` address.
+- **On-prem Exchange with a service mailbox.** Create a mailbox, e.g. `svc-downtime`. Set host = Exchange server, port `587`, StartTLS, username = `CORP\svc-downtime` or its UPN, and its password. The sender address must be that mailbox, or one it has *Send As* rights on.
+- **Exchange Online / Microsoft 365** (only if the network can reach it). Host `smtp.office365.com`, port `587`, StartTLS, with a licensed mailbox's username and password. *SMTP AUTH* must be enabled for that mailbox. Microsoft is phasing out basic auth for SMTP, so a relay connector is the long-term choice.
+
+Checks after setup:
+- **Test email** (button in Mail settings) arrives.
+- Plan a test downtime with yourself as approver. The invite arrives with an **`invite.ics`** attachment. Opening it adds the downtime to your Outlook calendar, and later changes or cancellations update that same calendar entry.
+- If mail lands in Junk, ask the Exchange admin to allow the sender address, or add it to safe senders through policy.
+- If emails don't arrive, check `docker compose logs downtime` for SMTP errors. Most problems are a relay connector that doesn't include the host IP, or a sender address the account may not send as.
+
+### 7. Active Directory and Outlook groups
+
+- **People search and Windows login** use the `LDAP_*` settings. Anyone in AD who matches `LDAP_USER_FILTER` can sign in with their Windows username (or `user@domain`) and password. An app account is created on first sign-in, with role `user`.
+- **Outlook distribution groups**: in the app, an admin opens **Groups → Link Outlook group**, searches by name, and links it. Members are read from AD, nested groups included, and re-synced every hour, so Outlook group changes show up automatically. Only mail-enabled AD groups (with an email address) are listed.
+- To check the bind account, from a machine with OpenLDAP tools:
+  `ldapsearch -H ldaps://dc01.corp.local -D "<LDAP_BIND_DN>" -w '<password>' -b "DC=corp,DC=local" "(mail=someone@corp.local)" cn mail`
+
+### 8. Sign-in methods
+
+- **Windows (AD)**: needs the LDAP settings.
+- **Emailed code**: works for anyone with an app account, and needs SMTP.
+- **Password**: people can set one under Settings after their first sign-in.
+
+### 9. Admins, roles and defaults
+
+- **Make the first admin:** sign in to the app once, then in the dashboard go to **Collections → users**, open your record and set `role` to `admin`. After that, admins manage roles in the app's **Users** page.
+- Roles: **admin** (plans and manages downtimes, groups, users and defaults), **viewer** (sees everything, changes nothing), **user** (sees and answers the downtimes they're on).
+- Admins set app-wide defaults in the app under **Settings → App defaults**: reminder times, default language (English or Hebrew), app URL and sender name. Severity levels live in the **severities** collection in the dashboard.
+
+### 10. Backups, updates and monitoring
+
+- **Backups:** Dashboard → Settings → Backups can run on a schedule and keep the last N copies inside the data volume. Copy them off the host too, or back up the `pb_data` Docker volume directly. A backup holds everything: database, settings and uploads.
+- **Updating:** build and load the new image, then `docker compose up -d`. Schema migrations run automatically on start, so take a backup first.
+- **Health check:** `GET /api/health` returns 200 (the container has a built-in Docker health check).
+- **Logs:** `docker compose logs downtime`, or Dashboard → Logs for requests and errors.
+
+## Design references
+
+`designs/prototype.html` is the clickable prototype of the real screens, with review notes. Earlier style mockups are in `designs/option-*.html`. Option 3 ("Warm & Friendly") is the chosen style.

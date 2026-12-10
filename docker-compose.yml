@@ -1,0 +1,26 @@
+services:
+  downtime:
+    build: .
+    image: downtime:latest
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8090}:8090"
+    env_file: .env
+    environment:
+      TZ: ${TZ:-UTC}
+    volumes:
+      - pb_data:/app/pb_data
+      # Optional: internal CA for LDAPS, mounted read-only
+      # - ./certs/corp-ca.pem:/app/certs/corp-ca.pem:ro
+
+  # Development only: catches all outgoing mail at http://localhost:8025.
+  # Start with: docker compose --profile dev up
+  mailpit:
+    profiles: [dev]
+    image: axllent/mailpit:v1.27
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+
+volumes:
+  pb_data:

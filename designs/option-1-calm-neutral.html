@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Downtime — Option 1 · Calm Neutral</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = {
+  darkMode: 'class',
+  theme: { extend: {
+    fontFamily: { sans: ['Inter','ui-sans-serif','system-ui'], mono: ['JetBrains Mono','ui-monospace'] },
+    colors: {
+      border: 'hsl(var(--border))', background: 'hsl(var(--background))', foreground: 'hsl(var(--foreground))',
+      muted: { DEFAULT: 'hsl(var(--muted))', foreground: 'hsl(var(--muted-foreground))' },
+      card: 'hsl(var(--card))', primary: { DEFAULT: 'hsl(var(--primary))', foreground: 'hsl(var(--primary-foreground))' },
+      accent: 'hsl(var(--accent))'
+    }
+  } }
+}
+</script>
+<style>
+  :root { --background: 0 0% 100%; --foreground: 222 47% 11%; --card: 0 0% 100%; --muted: 210 40% 96.1%; --muted-foreground: 215 16% 47%; --border: 214 32% 91%; --primary: 221 83% 53%; --primary-foreground: 0 0% 100%; --accent: 210 40% 98%; }
+  .dark { --background: 222 47% 7%; --foreground: 210 40% 98%; --card: 222 40% 10%; --muted: 217 33% 15%; --muted-foreground: 215 20% 65%; --border: 217 33% 18%; --primary: 217 91% 60%; --primary-foreground: 222 47% 11%; --accent: 217 33% 13%; }
+  body { font-feature-settings: "cv11","ss01"; }
+</style>
+</head>
+<body class="bg-background text-foreground font-sans antialiased">
+<div class="flex min-h-screen">
+  <!-- Sidebar -->
+  <aside class="w-60 shrink-0 border-r border-border bg-accent flex flex-col">
+    <div class="h-14 flex items-center gap-2 px-5 border-b border-border">
+      <div class="h-7 w-7 rounded-md bg-primary text-primary-foreground grid place-items-center text-xs font-bold">D</div>
+      <span class="font-semibold tracking-tight">Downtime</span>
+    </div>
+    <nav class="p-3 space-y-0.5 text-sm">
+      <a class="flex items-center gap-2.5 rounded-md px-3 py-2 bg-background border border-border font-medium shadow-sm" href="#"><span class="h-1.5 w-1.5 rounded-full bg-primary"></span>All downtimes</a>
+      <a class="flex items-center justify-between rounded-md px-3 py-2 text-muted-foreground hover:bg-muted" href="#"><span>Awaiting my approval</span><span class="text-xs rounded-full bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300 px-2">2</span></a>
+      <a class="flex items-center rounded-md px-3 py-2 text-muted-foreground hover:bg-muted" href="#">My downtimes</a>
+      <a class="flex items-center rounded-md px-3 py-2 text-muted-foreground hover:bg-muted" href="#">Calendar</a>
+      <p class="px-3 pt-5 pb-1 text-[11px] uppercase tracking-wider text-muted-foreground">Admin</p>
+      <a class="flex items-center rounded-md px-3 py-2 text-muted-foreground hover:bg-muted" href="#">User groups</a>
+      <a class="flex items-center rounded-md px-3 py-2 text-muted-foreground hover:bg-muted" href="#">Systems &amp; sites</a>
+      <a class="flex items-center rounded-md px-3 py-2 text-muted-foreground hover:bg-muted" href="#">Settings</a>
+    </nav>
+    <div class="mt-auto p-3 border-t border-border">
+      <div class="rounded-lg border border-border bg-background p-3 text-xs">
+        <p class="font-medium mb-2">My reminders</p>
+        <div class="flex gap-1.5">
+          <span class="rounded-md bg-primary/10 text-primary px-2 py-1 font-medium">24h</span>
+          <span class="rounded-md bg-primary/10 text-primary px-2 py-1 font-medium">3h</span>
+          <span class="rounded-md border border-dashed border-border px-2 py-1 text-muted-foreground">30m</span>
+          <span class="rounded-md border border-dashed border-border px-2 py-1 text-muted-foreground">+</span>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 mt-3 px-1">
+        <div class="h-8 w-8 rounded-full bg-muted grid place-items-center text-xs font-semibold">DL</div>
+        <div class="text-xs leading-tight"><p class="font-medium">Dana Levin</p><p class="text-muted-foreground">Admin</p></div>
+        <button onclick="document.documentElement.classList.toggle('dark')" class="ml-auto rounded-md border border-border px-2 py-1 text-xs text-muted-foreground hover:bg-muted">Theme</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main class="flex-1 min-w-0 flex">
+    <section class="flex-1 min-w-0">
+      <header class="h-14 border-b border-border flex items-center gap-3 px-6">
+        <h1 class="text-base font-semibold">All downtimes</h1>
+        <div class="ml-4 flex-1 max-w-sm">
+          <input class="w-full h-9 rounded-md border border-border bg-background px-3 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30" placeholder="Search name, system, tag…" />
+        </div>
+        <button class="ml-auto h-9 rounded-md bg-primary text-primary-foreground px-4 text-sm font-medium shadow-sm hover:opacity-90">+ New downtime</button>
+      </header>
+
+      <div class="p-6 space-y-5">
+        <!-- Stats -->
+        <div class="grid grid-cols-4 gap-4">
+          <div class="rounded-lg border border-border bg-card p-4"><p class="text-xs text-muted-foreground">Pending approval</p><p class="text-2xl font-semibold mt-1">4</p></div>
+          <div class="rounded-lg border border-border bg-card p-4"><p class="text-xs text-muted-foreground">Scheduled this week</p><p class="text-2xl font-semibold mt-1">7</p></div>
+          <div class="rounded-lg border border-border bg-card p-4"><p class="text-xs text-muted-foreground">In progress now</p><p class="text-2xl font-semibold mt-1 text-sky-600 dark:text-sky-400">1</p></div>
+          <div class="rounded-lg border border-border bg-card p-4"><p class="text-xs text-muted-foreground">Next starts in</p><p class="text-2xl font-semibold mt-1">2h 14m</p></div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="flex items-center gap-1 text-sm">
+          <button class="rounded-md bg-muted px-3 py-1.5 font-medium">Upcoming</button>
+          <button class="rounded-md px-3 py-1.5 text-muted-foreground hover:bg-muted">Pending</button>
+          <button class="rounded-md px-3 py-1.5 text-muted-foreground hover:bg-muted">Active</button>
+          <button class="rounded-md px-3 py-1.5 text-muted-foreground hover:bg-muted">Past</button>
+          <div class="ml-auto flex gap-2">
+            <button class="h-8 rounded-md border border-border px-3 text-xs text-muted-foreground">Status ▾</button>
+            <button class="h-8 rounded-md border border-border px-3 text-xs text-muted-foreground">Tags ▾</button>
+          </div>
+        </div>
+
+        <!-- Table -->
+        <div class="rounded-lg border border-border bg-card overflow-hidden">
+          <table class="w-full text-sm">
+            <thead class="bg-accent text-muted-foreground text-xs">
+              <tr class="text-left">
+                <th class="px-4 py-2.5 font-medium">Downtime</th>
+                <th class="px-4 py-2.5 font-medium">Window</th>
+                <th class="px-4 py-2.5 font-medium">Status</th>
+                <th class="px-4 py-2.5 font-medium">Approvals</th>
+                <th class="px-4 py-2.5 font-medium">Owner</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-border">
+              <tr class="bg-primary/5">
+                <td class="px-4 py-3"><p class="font-medium">Core DB cluster patching</p><p class="text-xs text-muted-foreground">Core DB cluster · Billing API +1</p></td>
+                <td class="px-4 py-3 font-mono text-xs">Dec 10, 22:00 → 02:00</td>
+                <td class="px-4 py-3"><span class="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300 px-2 py-0.5 text-xs font-medium"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>Pending approval</span></td>
+                <td class="px-4 py-3"><div class="flex items-center gap-2"><div class="h-1.5 w-20 rounded-full bg-muted overflow-hidden"><div class="h-full w-1/2 bg-emerald-500"></div></div><span class="text-xs text-muted-foreground">2/4</span></div></td>
+                <td class="px-4 py-3 text-muted-foreground">Dana Levin</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3"><p class="font-medium">Site B radio link realignment</p><p class="text-xs text-muted-foreground">Site B radio link</p></td>
+                <td class="px-4 py-3 font-mono text-xs">Dec 09, 06:00 → 08:30</td>
+                <td class="px-4 py-3"><span class="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-300 px-2 py-0.5 text-xs font-medium"><span class="h-1.5 w-1.5 rounded-full bg-sky-500 animate-pulse"></span>Started</span></td>
+                <td class="px-4 py-3"><div class="flex items-center gap-2"><div class="h-1.5 w-20 rounded-full bg-muted overflow-hidden"><div class="h-full w-full bg-emerald-500"></div></div><span class="text-xs text-muted-foreground">3/3</span></div></td>
+                <td class="px-4 py-3 text-muted-foreground">Omer Katz</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3"><p class="font-medium">Firewall firmware upgrade</p><p class="text-xs text-muted-foreground">Edge firewall pair · VPN gateway</p></td>
+                <td class="px-4 py-3 font-mono text-xs">Dec 12, 23:00 → 01:00</td>
+                <td class="px-4 py-3"><span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300 px-2 py-0.5 text-xs font-medium"><span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>Approved</span></td>
+                <td class="px-4 py-3"><div class="flex items-center gap-2"><div class="h-1.5 w-20 rounded-full bg-muted overflow-hidden"><div class="h-full w-full bg-emerald-500"></div></div><span class="text-xs text-muted-foreground">2/2</span></div></td>
+                <td class="px-4 py-3 text-muted-foreground">Maya Cohen</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3"><p class="font-medium">Storage array controller swap</p><p class="text-xs text-muted-foreground">SAN-02 · Backup service</p></td>
+                <td class="px-4 py-3 font-mono text-xs line-through text-muted-foreground">Dec 08, 20:00</td>
+                <td class="px-4 py-3"><span class="inline-flex items-center gap-1.5 rounded-full border border-violet-200 bg-violet-50 text-violet-800 dark:border-violet-500/30 dark:bg-violet-500/10 dark:text-violet-300 px-2 py-0.5 text-xs font-medium"><span class="h-1.5 w-1.5 rounded-full bg-violet-500"></span>Postponed</span></td>
+                <td class="px-4 py-3"><div class="flex items-center gap-2"><div class="h-1.5 w-20 rounded-full bg-muted overflow-hidden"><div class="h-full w-1/3 bg-emerald-500"></div></div><span class="text-xs text-muted-foreground">1/3</span></div></td>
+                <td class="px-4 py-3 text-muted-foreground">Dana Levin</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3"><p class="font-medium">Mail relay migration</p><p class="text-xs text-muted-foreground">SMTP relay</p></td>
+                <td class="px-4 py-3 font-mono text-xs">Dec 05, 21:00 → 22:00</td>
+                <td class="px-4 py-3"><span class="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted text-muted-foreground px-2 py-0.5 text-xs font-medium"><span class="h-1.5 w-1.5 rounded-full bg-slate-400"></span>Finished</span></td>
+                <td class="px-4 py-3"><div class="flex items-center gap-2"><div class="h-1.5 w-20 rounded-full bg-muted overflow-hidden"><div class="h-full w-full bg-emerald-500"></div></div><span class="text-xs text-muted-foreground">2/2</span></div></td>
+                <td class="px-4 py-3 text-muted-foreground">Noa Ben-Ami</td>
+              </tr>
+              <tr>
+                <td class="px-4 py-3"><p class="font-medium text-muted-foreground">Site C generator test</p><p class="text-xs text-muted-foreground">Site C power</p></td>
+                <td class="px-4 py-3 font-mono text-xs text-muted-foreground">Dec 04, 10:00 → 11:00</td>
+                <td class="px-4 py-3"><span class="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300 px-2 py-0.5 text-xs font-medium"><span class="h-1.5 w-1.5 rounded-full bg-red-500"></span>Cancelled</span></td>
+                <td class="px-4 py-3 text-xs text-muted-foreground">—</td>
+                <td class="px-4 py-3 text-muted-foreground">Omer Katz</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Detail sheet -->
+    <aside class="w-[440px] shrink-0 border-l border-border bg-card overflow-y-auto">
+      <div class="p-6 border-b border-border">
+        <div class="flex items-start justify-between">
+          <span class="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300 px-2 py-0.5 text-xs font-medium"><span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>Pending approval</span>
+          <button class="text-muted-foreground text-lg leading-none">×</button>
+        </div>
+        <h2 class="text-lg font-semibold mt-3">Core DB cluster patching</h2>
+        <p class="text-sm text-muted-foreground mt-1">Created by Dana Levin · Dec 02</p>
+        <div class="mt-4 grid grid-cols-2 gap-3 text-sm">
+          <div class="rounded-md bg-muted p-3"><p class="text-xs text-muted-foreground">Starts</p><p class="font-medium">Wed, Dec 10 · 22:00</p></div>
+          <div class="rounded-md bg-muted p-3"><p class="text-xs text-muted-foreground">Ends</p><p class="font-medium">Thu, Dec 11 · 02:00</p></div>
+        </div>
+        <div class="flex flex-wrap gap-1.5 mt-4">
+          <span class="rounded-md border border-border px-2 py-0.5 text-xs">#database</span>
+          <span class="rounded-md border border-border px-2 py-0.5 text-xs">#security-patch</span>
+          <span class="rounded-md border border-border px-2 py-0.5 text-xs">#prod</span>
+        </div>
+      </div>
+
+      <div class="p-6 space-y-6">
+        <div>
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Affected items</h3>
+          <ul class="rounded-md border border-border divide-y divide-border text-sm">
+            <li class="flex items-center justify-between px-3 py-2.5"><span>Core DB cluster</span><span class="rounded px-1.5 py-0.5 text-xs font-medium bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300">Critical</span></li>
+            <li class="flex items-center justify-between px-3 py-2.5"><span>Billing API</span><span class="rounded px-1.5 py-0.5 text-xs font-medium bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300">High</span></li>
+            <li class="flex items-center justify-between px-3 py-2.5"><span>Reporting dashboards</span><span class="rounded px-1.5 py-0.5 text-xs font-medium bg-yellow-100 text-yellow-800 dark:bg-yellow-500/15 dark:text-yellow-300">Low</span></li>
+          </ul>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Approvers · 2 of 4</h3>
+            <button class="text-xs text-primary font-medium">Re-send to pending</button>
+          </div>
+          <ul class="space-y-2 text-sm">
+            <li class="flex items-center gap-3 rounded-md border border-border px-3 py-2.5"><div class="h-7 w-7 rounded-full bg-muted grid place-items-center text-[10px] font-semibold">OK</div><div class="flex-1"><p class="font-medium">Omer Katz</p><p class="text-xs text-muted-foreground">Approved via email · Dec 03</p></div><span class="text-emerald-600 dark:text-emerald-400 text-xs font-medium">✓ Approved</span></li>
+            <li class="flex items-center gap-3 rounded-md border border-border px-3 py-2.5"><div class="h-7 w-7 rounded-full bg-muted grid place-items-center text-[10px] font-semibold">MC</div><div class="flex-1"><p class="font-medium">Maya Cohen</p><p class="text-xs text-muted-foreground">Recorded by Dana (phone) · Dec 04</p></div><span class="text-emerald-600 dark:text-emerald-400 text-xs font-medium">✓ Approved</span></li>
+            <li class="rounded-md border border-border px-3 py-2.5">
+              <div class="flex items-center gap-3"><div class="h-7 w-7 rounded-full bg-muted grid place-items-center text-[10px] font-semibold">AR</div><div class="flex-1"><p class="font-medium">Avi Rosen</p><p class="text-xs text-muted-foreground">Emailed Dec 02 · no response</p></div><span class="text-amber-600 dark:text-amber-400 text-xs font-medium">Pending</span></div>
+              <div class="flex gap-2 mt-2 pl-10"><button class="h-7 rounded-md border border-border px-2.5 text-xs hover:bg-muted">↻ Re-send</button><button class="h-7 rounded-md border border-border px-2.5 text-xs hover:bg-muted">Record response…</button></div>
+            </li>
+            <li class="rounded-md border border-border px-3 py-2.5">
+              <div class="flex items-center gap-3"><div class="h-7 w-7 rounded-full bg-muted grid place-items-center text-[10px] font-semibold">NB</div><div class="flex-1"><p class="font-medium">Noa Ben-Ami</p><p class="text-xs text-muted-foreground">Emailed Dec 02 · reminded Dec 06</p></div><span class="text-amber-600 dark:text-amber-400 text-xs font-medium">Pending</span></div>
+              <div class="flex gap-2 mt-2 pl-10"><button class="h-7 rounded-md border border-border px-2.5 text-xs hover:bg-muted">↻ Re-send</button><button class="h-7 rounded-md border border-border px-2.5 text-xs hover:bg-muted">Record response…</button></div>
+            </li>
+          </ul>
+        </div>
+
+        <div>
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Inform list</h3>
+          <div class="flex flex-wrap gap-1.5">
+            <span class="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs">Lior Mizrahi <button class="text-muted-foreground">×</button></span>
+            <span class="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs">Tamar Shalev <button class="text-muted-foreground">×</button></span>
+            <span class="inline-flex items-center gap-1 rounded-full bg-primary/10 text-primary px-2.5 py-1 text-xs font-medium">NOC on-call (6) <button>×</button></span>
+          </div>
+          <div class="mt-3 rounded-md border border-dashed border-border p-3">
+            <p class="text-xs text-muted-foreground mb-2">Quick-add group</p>
+            <div class="flex flex-wrap gap-1.5">
+              <button class="rounded-md border border-border px-2 py-1 text-xs hover:bg-muted">+ DBA team (4)</button>
+              <button class="rounded-md border border-border px-2 py-1 text-xs hover:bg-muted">+ Finance ops (3)</button>
+              <button class="rounded-md border border-border px-2 py-1 text-xs hover:bg-muted">+ Site B crew (5)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sticky bottom-0 border-t border-border bg-card p-4 flex gap-2">
+        <button class="flex-1 h-9 rounded-md bg-primary text-primary-foreground text-sm font-medium">Edit downtime</button>
+        <button class="h-9 rounded-md border border-border px-3 text-sm">Postpone</button>
+        <button class="h-9 rounded-md border border-border px-3 text-sm text-red-600">Cancel</button>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<!-- Record response dialog preview -->
+<div class="fixed bottom-6 left-[264px] w-80 rounded-lg border border-border bg-card shadow-xl p-4">
+  <p class="text-sm font-semibold">Record response · Avi Rosen</p>
+  <p class="text-xs text-muted-foreground mt-1">Log an approval given outside the app.</p>
+  <div class="grid grid-cols-2 gap-2 mt-3">
+    <button class="h-9 rounded-md border-2 border-emerald-500 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-sm font-medium">Yes, approve</button>
+    <button class="h-9 rounded-md border border-border text-sm">No, reject</button>
+  </div>
+  <input class="mt-2 w-full h-9 rounded-md border border-border bg-background px-3 text-sm" placeholder="Note (e.g. confirmed by phone)" />
+</div>
+</body>
+</html>

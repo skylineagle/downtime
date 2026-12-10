@@ -1,0 +1,157 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
+import { errorText } from './errors'
+import { useI18n } from './i18n'
+import { useEffect } from 'react'
+import {
+  DOWNTIME_EXPAND, pb, SETTINGS_ID,
+  type Activity, type AppSettings, type Downtime, type Group, type Severity, type Tag, type Target, type User,
+} from './pb'
+
+/** Refetch whenever these collections change (PocketBase realtime). */
+export function useRealtime(collections: string[], keys: string[][]) {
+  const qc = useQueryClient()
+  const sig = collections.join(',') + '|' + JSON.stringify(keys)
+  useEffect(() => {
+    const unsubs = collections.map((c) =>
+      pb.collection(c).subscribe('*', () => keys.forEach((k) => qc.invalidateQueries({ queryKey: k }))),
+    )
+    return () => {
+      unsubs.forEach((u) => u.then((fn) => fn()).catch(() => {}))
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [qc, sig])
+}
+
+const DT_COLS = ['downtimes', 'downtime_participants', 'downtime_affected']
+
+export function useDowntimes() {
+  useRealtime(DT_COLS, [['downtimes']])
+  return useQuery({
+    queryKey: ['downtimes', 'list'],
+    queryFn: () => pb.collection('downtimes').getFullList<Downtime>({ sort: '-start', expand: DOWNTIME_EXPAND }),
+  })
+}
+
+export function useDowntime(id: string | undefined) {
+  useRealtime(DT_COLS, [['downtimes']])
+  return useQuery({
+    queryKey: ['downtimes', id],
+    enabled: !!id,
+    queryFn: () => pb.collection('downtimes').getOne<Downtime>(id!, { expand: DOWNTIME_EXPAND }),
+  })
+}
+
+export function useActivity(downtimeId: string | undefined) {
+  useRealtime(['activity'], [['activity', downtimeId ?? '']])
+  return useQuery({
+    queryKey: ['activity', downtimeId ?? ''],
+    enabled: !!downtimeId,
+    queryFn: () =>
+      pb.collection('activity').getFullList<Activity>({
+        filter: pb.filter('downtime = {:d}', { d: downtimeId }),
+        sort: '-created',
+        expand: 'actor,subject',
+      }),
+  })
+}
+
+export const useSeverities = () =>
+  useQuery({
+    queryKey: ['severities'],
+    staleTime: 60_000,
+    queryFn: () => pb.collection('severities').getFullList<Severity>({ sort: '-order' }),
+  })
+
+export const useTargets = () =>
+  useQuery({ queryKey: ['targets'], queryFn: () => pb.collection('targets').getFullList<Target>({ sort: 'name' }) })
+
+export const useTags = () =>
+  useQuery({ queryKey: ['tags'], queryFn: () => pb.collection('tags').getFullList<Tag>({ sort: 'name' }) })
+
+export function useGroups() {
+  useRealtime(['groups'], [['groups']])
+  return useQuery({
+    queryKey: ['groups'],
+    queryFn: () => pb.collection('groups').getFullList<Group>({ sort: 'name', expand: 'members' }),
+  })
+}
+
+export function useUsers(enabled = true) {
+  return useQuery({
+    queryKey: ['users'],
+    enabled,
+    queryFn: () => pb.collection('users').getFullList<User>({ sort: 'name' }),
+  })
+}
+
+export const useAppSettings = (enabled = true) =>
+  useQuery({
+    queryKey: ['app_settings'],
+    enabled,
+    staleTime: 60_000,
+    queryFn: () => pb.collection('app_settings').getOne<AppSettings>(SETTINGS_ID),
+  })
+
+/* ------------------------------------------------------------------ actions */
+
+export const decide = (participantId: string, decision: 'approved' | 'rejected') =>
+  pb.send(`/api/participants/${participantId}/decide`, { method: 'POST', body: { decision } })
+
+export const addReason = (participantId: string, reason: string) =>
+  pb.send(`/api/participants/${participantId}/reason`, { method: 'POST', body: { reason } })
+
+export const recordAnswer = (participantId: string, decision: 'approved' | 'rejected', how: string, note: string) =>
+  pb.send(`/api/participants/${participantId}/record`, { method: 'POST', body: { decision, how, note } })
+
+export const resend = (downtimeId: string, participantIds?: string[]) =>
+  pb.send<{ sent: number }>(`/api/downtimes/${downtimeId}/resend`, { method: 'POST', body: { participantIds } })
+
+export const reschedule = (downtimeId: string, body: { start?: string; end?: string; tbd?: boolean; reason?: string }) =>
+  pb.send(`/api/downtimes/${downtimeId}/reschedule`, { method: 'POST', body })
+
+export const resolve = (downtimeId: string, action: 'proceed' | 'cancel', reason?: string) =>
+  pb.send(`/api/downtimes/${downtimeId}/resolve`, { method: 'POST', body: { action, reason } })
+
+export interface Overlap {
+  id: string
+  name: string
+  start: string
+  end: string
+  status: string
+  target: string
+}
+
+export const fetchOverlaps = (targets: string[], start: string, end: string, exclude = '') =>
+  pb.send<Overlap[]>('/api/overlaps', { query: { targets: targets.join(','), start, end, exclude } })
+
+export interface GroupSuggestion {
+  groupId: string
+  name: string
+  kind: 'approve' | 'inform'
+  uses: number
+}
+
+export const fetchGroupSuggestions = (targets: string[]) =>
+  pb.send<GroupSuggestion[]>('/api/suggest/groups', { query: { targets: targets.join(',') } })
+
+/**
+ * Every write goes through here: a React Query mutation with a pending key
+ * (to know *which* button is busy), error toast, optional success toast and
+ * cache invalidation. `run(key, fn)` resolves to true on success.
+ */
+export function useAction(opts: { invalidate?: string[][] } = {}) {
+  const qc = useQueryClient()
+  const { t } = useI18n()
+  const m = useMutation({
+    mutationFn: ({ fn }: { key: string; fn: () => Promise<unknown>; ok?: string }) => fn(),
+    onSuccess: (_d, { ok }) => {
+      if (ok) toast.success(ok)
+      opts.invalidate?.forEach((k) => qc.invalidateQueries({ queryKey: k }))
+    },
+    onError: (e) => toast.error(errorText(e, t('common.error'))),
+  })
+  const run = (key: string, fn: () => Promise<unknown>, ok?: string) =>
+    m.mutateAsync({ key, fn, ok }).then(() => true, () => false)
+  return { run, busy: m.isPending ? m.variables?.key ?? null : null, pending: m.isPending }
+}

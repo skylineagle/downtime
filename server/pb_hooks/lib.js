@@ -1,0 +1,475 @@
+/// <reference path="../pb_data/types.d.ts" />
+// Shared helpers for the *.pb.js hooks. Each hook handler runs in its own
+// JS runtime, so load this with require() inside the handler.
+
+// ---------------------------------------------------------------- settings
+
+function settings() {
+  let r = null
+  try { r = $app.findRecordById("app_settings", "app000000000000") } catch (_) {}
+  const reminders = r ? JSON.parse(r.getString("default_reminders") || "null") : null
+  return {
+    reminders: Array.isArray(reminders) ? reminders : [1440, 180, 30],
+    language: (r && r.getString("default_language")) || "en",
+    appUrl: ((r && r.getString("app_url")) || $os.getenv("APP_URL") || "http://localhost:8090").replace(/\/+$/, ""),
+    senderName: (r && r.getString("sender_name")) || $app.settings().meta.senderName || "Downtime",
+  }
+}
+
+const userLang = (u) => u.getString("language") || settings().language
+
+function prefs(u) {
+  const p = JSON.parse(u.getString("email_prefs") || "null") || {}
+  return { start_finish: p.start_finish !== false, changes: p.changes !== false, approve_only: !!p.approve_only }
+}
+
+// ---------------------------------------------------------------- i18n (emails)
+
+const STR = {
+  en: {
+    hi: "Hi {name},",
+    approveBtn: "Review & approve",
+    approveNote: "The button opens a confirmation page. No login needed.",
+    footer: "Open Downtime to see details or change your reminder times.",
+    icsNote: "Open the attached invite to add it to your calendar.",
+    "invite.subject": "Approval needed: {dt}",
+    "invite.heading": "Your approval is needed",
+    "invite.intro": "{by} planned a downtime that needs your approval.",
+    "resend.subject": "Reminder – approval needed: {dt}",
+    "resend.heading": "Your approval is still needed",
+    "resend.intro": "this downtime is still waiting for your answer.",
+    "inform.subject": "Planned downtime: {dt}",
+    "inform.heading": "Planned downtime",
+    "inform.intro": "you're on the list to be kept informed about this downtime.",
+    "changed.subject": "Changed: {dt}",
+    "changed.heading": "A downtime was changed",
+    "changed.intro": "the time of a downtime you're listed on has changed.",
+    "rescheduled.subject": "Rescheduled: {dt}",
+    "rescheduled.heading": "A downtime was rescheduled",
+    "rescheduled.intro": "this downtime has a new date. {reason}",
+    "rescheduledApprove.intro": "this downtime has a new date and needs your approval again. {reason}",
+    "postponed.subject": "Postponed: {dt}",
+    "postponed.heading": "A downtime was postponed",
+    "postponed.intro": "this downtime was postponed. A new date will be sent when it is set. {reason}",
+    "cancelled.subject": "Cancelled: {dt}",
+    "cancelled.heading": "A downtime was cancelled",
+    "cancelled.intro": "this downtime will not happen.",
+    "removed.subject": "You're no longer on: {dt}",
+    "removed.heading": "You were removed from a downtime",
+    "removed.intro": "you no longer need to follow this downtime.",
+    "reminder.subject": "Starts in {lead}: {dt}",
+    "reminder.heading": "Starting in {lead}",
+    "reminder.intro": "a downtime you're listed on is coming up.",
+    "started.subject": "Started: {dt}",
+    "started.heading": "A downtime has started",
+    "started.intro": "this downtime is now in progress.",
+    "finished.subject": "Finished: {dt}",
+    "finished.heading": "A downtime has finished",
+    "finished.intro": "this downtime has ended.",
+    "declined.subject": "Declined – needs your decision: {dt}",
+    "declined.heading": "An approver declined",
+    "declined.intro": "{who} declined this downtime. Open it to go ahead anyway, reschedule, swap the approver or cancel.",
+    "declineReason.subject": "Decline reason: {dt}",
+    "declineReason.heading": "Reason for the decline",
+    "declineReason.intro": "{who} wrote: “{reason}”",
+    "unapproved.subject": "Not approved in time: {dt}",
+    "unapproved.heading": "Start time reached without full approval",
+    "unapproved.intro": "this downtime did not start because not all approvers approved. Open it to start it anyway, reschedule or cancel.",
+    tbd: "Date to be decided",
+    reasonPrefix: "Reason: ",
+    days: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+    months: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+    min: (n) => (n === 1 ? "1 minute" : `${n} minutes`), hour: (n) => (n === 1 ? "1 hour" : `${n} hours`), day: (n) => (n === 1 ? "1 day" : `${n} days`),
+  },
+  he: {
+    hi: "שלום {name},",
+    approveBtn: "צפייה ואישור",
+    approveNote: "הכפתור פותח עמוד אישור. לא צריך להתחבר.",
+    footer: "אפשר לפתוח את מערכת ההשבתות כדי לראות פרטים או לשנות זמני תזכורת.",
+    icsNote: "פתחו את ההזמנה המצורפת כדי להוסיף ללוח השנה.",
+    "invite.subject": "נדרש אישור: {dt}",
+    "invite.heading": "נדרש האישור שלך",
+    "invite.intro": "{by} תכנן/ה השבתה שדורשת את אישורך.",
+    "resend.subject": "תזכורת – נדרש אישור: {dt}",
+    "resend.heading": "האישור שלך עדיין נדרש",
+    "resend.intro": "ההשבתה הזו עדיין מחכה לתשובה שלך.",
+    "inform.subject": "השבתה מתוכננת: {dt}",
+    "inform.heading": "השבתה מתוכננת",
+    "inform.intro": "את/ה ברשימת המעודכנים על ההשבתה הזו.",
+    "changed.subject": "שינוי: {dt}",
+    "changed.heading": "השבתה עודכנה",
+    "changed.intro": "מועד ההשבתה שאת/ה רשום/ה אליה השתנה.",
+    "rescheduled.subject": "מועד חדש: {dt}",
+    "rescheduled.heading": "נקבע מועד חדש להשבתה",
+    "rescheduled.intro": "להשבתה נקבע מועד חדש. {reason}",
+    "rescheduledApprove.intro": "להשבתה נקבע מועד חדש והיא צריכה את אישורך שוב. {reason}",
+    "postponed.subject": "נדחתה: {dt}",
+    "postponed.heading": "השבתה נדחתה",
+    "postponed.intro": "ההשבתה נדחתה. מועד חדש יישלח כשייקבע. {reason}",
+    "cancelled.subject": "בוטלה: {dt}",
+    "cancelled.heading": "השבתה בוטלה",
+    "cancelled.intro": "ההשבתה הזו לא תתקיים.",
+    "removed.subject": "הוסרת מ: {dt}",
+    "removed.heading": "הוסרת מהשבתה",
+    "removed.intro": "את/ה כבר לא צריך/ה לעקוב אחרי ההשבתה הזו.",
+    "reminder.subject": "מתחילה בעוד {lead}: {dt}",
+    "reminder.heading": "מתחילה בעוד {lead}",
+    "reminder.intro": "השבתה שאת/ה רשום/ה אליה מתקרבת.",
+    "started.subject": "התחילה: {dt}",
+    "started.heading": "השבתה התחילה",
+    "started.intro": "ההשבתה מתבצעת עכשיו.",
+    "finished.subject": "הסתיימה: {dt}",
+    "finished.heading": "השבתה הסתיימה",
+    "finished.intro": "ההשבתה הסתיימה.",
+    "declined.subject": "נדחתה – נדרשת החלטה: {dt}",
+    "declined.heading": "מאשר/ת דחה/תה את ההשבתה",
+    "declined.intro": "{who} דחה/תה את ההשבתה. פתחו אותה כדי להמשיך בכל זאת, לקבוע מועד חדש, להחליף מאשר או לבטל.",
+    "declineReason.subject": "סיבת הדחייה: {dt}",
+    "declineReason.heading": "סיבת הדחייה",
+    "declineReason.intro": "{who} כתב/ה: “{reason}”",
+    "unapproved.subject": "לא אושרה בזמן: {dt}",
+    "unapproved.heading": "מועד ההתחלה הגיע בלי אישור מלא",
+    "unapproved.intro": "ההשבתה לא התחילה כי לא כל המאשרים אישרו. פתחו אותה כדי להתחיל בכל זאת, לקבוע מועד חדש או לבטל.",
+    tbd: "המועד ייקבע בהמשך",
+    reasonPrefix: "סיבה: ",
+    days: ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"],
+    months: ["ינו׳", "פבר׳", "מרץ", "אפר׳", "מאי", "יוני", "יולי", "אוג׳", "ספט׳", "אוק׳", "נוב׳", "דצמ׳"],
+    min: (n) => (n === 1 ? "דקה" : `${n} דקות`), hour: (n) => (n === 1 ? "שעה" : n === 2 ? "שעתיים" : `${n} שעות`), day: (n) => (n === 1 ? "יום" : n === 2 ? "יומיים" : `${n} ימים`),
+  },
+}
+
+function t(lang, key, vars) {
+  const s = (STR[lang] && STR[lang][key]) || STR.en[key] || key
+  return String(s).replace(/\{(\w+)\}/g, (_, k) => (vars && vars[k] != null ? vars[k] : ""))
+}
+
+function leadLabel(m, lang) {
+  const L = STR[lang] || STR.en
+  if (m % 1440 === 0) return L.day(m / 1440)
+  if (m % 60 === 0) return L.hour(m / 60)
+  return L.min(m)
+}
+
+// ---------------------------------------------------------------- formatting
+
+const toDate = (s) => new Date(String(s).replace(" ", "T"))
+const pad = (n) => (n < 10 ? "0" : "") + n
+const icsDate = (x) => x.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "")
+
+// Formatted in the server's local time zone (set TZ on the container).
+function formatWhen(d, lang) {
+  if (!d.getString("start")) return t(lang, "tbd")
+  const L = STR[lang] || STR.en
+  const s = toDate(d.getString("start")), e = toDate(d.getString("end"))
+  const day = (x) => `${L.days[x.getDay()]} ${x.getDate()} ${L.months[x.getMonth()]} ${x.getFullYear()}`
+  const time = (x) => `${pad(x.getHours())}:${pad(x.getMinutes())}`
+  return day(s) === day(e) ? `${day(s)}, ${time(s)}–${time(e)}` : `${day(s)} ${time(s)} – ${day(e)} ${time(e)}`
+}
+
+const esc = (v) => String(v == null ? "" : v)
+  .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
+
+function affectedList(downtimeId, lang) {
+  const rows = $app.findRecordsByFilter("downtime_affected", "downtime = {:d}", "", 0, 0, { d: downtimeId })
+  return rows.map((r) => {
+    let target = "", severity = "", color = "", order = 0, severity_en = "", severity_he = ""
+    try { target = $app.findRecordById("targets", r.getString("target")).getString("name") } catch (_) {}
+    try {
+      const s = $app.findRecordById("severities", r.getString("severity"))
+      severity_en = s.getString("name_en")
+      severity_he = s.getString("name_he")
+      severity = (lang === "he" && severity_he) || severity_en
+      color = s.getString("color")
+      order = s.getInt("order")
+    } catch (_) {}
+    return { target, targetId: r.getString("target"), severity, severity_en, severity_he, color, order, note: r.getString("note") }
+  }).sort((a, b) => b.order - a.order)
+}
+
+function emailHtml(o, lang) {
+  const rtl = lang === "he"
+  const align = rtl ? "right" : "left"
+  const affected = (o.affected || []).map((a) =>
+    `<p style="margin:2px 0">&bull; ${esc(a.target)}: <b>${esc(a.severity)}</b></p>`).join("")
+  const button = o.approveUrl ? `
+<p style="margin:22px 0 8px"><a href="${esc(o.approveUrl)}" style="background:#c2571a;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:600;display:inline-block">${esc(t(lang, "approveBtn"))}</a></p>
+<p style="margin:0;font-size:12px;color:#8a8077">${esc(t(lang, "approveNote"))}</p>` : ""
+  const ics = o.ics ? `<p style="margin:14px 0 0;font-size:12px;color:#8a8077">📎 ${esc(t(lang, "icsNote"))}</p>` : ""
+  const link = o.link || settings().appUrl
+  return `<!doctype html><html lang="${lang}" dir="${rtl ? "rtl" : "ltr"}"><body style="margin:0;background:#f7f3ee;font-family:Segoe UI,Arial,sans-serif;color:#2b2622">
+<table width="100%" cellpadding="0" cellspacing="0" dir="${rtl ? "rtl" : "ltr"}"><tr><td align="center" style="padding:24px">
+<table width="560" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:14px;padding:28px;text-align:${align}"><tr><td style="text-align:${align}">
+<p style="margin:0 0 4px;color:#c2571a;font-size:13px;font-weight:600">${esc(settings().senderName)}</p>
+<h1 style="margin:0 0 12px;font-size:20px">${esc(o.heading)}</h1>
+<p style="margin:0 0 16px;font-size:14px;line-height:1.5">${esc(t(lang, "hi", { name: o.person }))} ${esc(o.intro)}</p>
+<div style="background:#f7f3ee;border-radius:10px;padding:16px;font-size:14px">
+<p style="margin:0 0 6px;font-weight:600;font-size:16px">${esc(o.downtime)}</p>
+<p style="margin:0 0 10px;color:#6b625a">${esc(o.when)}</p>${affected}</div>${button}${ics}
+<p style="margin:22px 0 0;font-size:12px;color:#8a8077"><a href="${esc(link)}" style="color:#c2571a">${esc(t(lang, "footer"))}</a></p>
+</td></tr></table></td></tr></table></body></html>`
+}
+
+// ---------------------------------------------------------------- calendar invite
+
+const icsText = (s) => String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n")
+
+// method: REQUEST (new/changed) or CANCEL. Outlook matches updates by UID + SEQUENCE.
+function icsFor(d, u, method, lang) {
+  if (!d.getString("start")) return null
+  const meta = $app.settings().meta
+  const where = affectedList(d.id, lang).map((a) => `${a.target} (${a.severity})`).join(", ")
+  const lines = [
+    "BEGIN:VCALENDAR", "PRODID:-//Downtime//EN", "VERSION:2.0", "CALSCALE:GREGORIAN", `METHOD:${method}`,
+    "BEGIN:VEVENT",
+    `UID:${d.id}@downtime`,
+    `SEQUENCE:${d.getInt("ics_sequence")}`,
+    `DTSTAMP:${icsDate(new Date())}`,
+    `DTSTART:${icsDate(toDate(d.getString("start")))}`,
+    `DTEND:${icsDate(toDate(d.getString("end")))}`,
+    `SUMMARY:${icsText(d.getString("name"))}`,
+    `LOCATION:${icsText(where)}`,
+    `DESCRIPTION:${icsText(settings().appUrl + "/downtimes/" + d.id)}`,
+    `ORGANIZER;CN=${icsText(settings().senderName)}:mailto:${meta.senderAddress}`,
+    `ATTENDEE;CN=${icsText(u.getString("name"))};ROLE=REQ-PARTICIPANT;PARTSTAT=ACCEPTED;RSVP=FALSE:mailto:${u.email()}`,
+    `STATUS:${method === "CANCEL" ? "CANCELLED" : "CONFIRMED"}`,
+    "TRANSP:OPAQUE",
+    "END:VEVENT", "END:VCALENDAR",
+  ]
+  return lines.join("\r\n") + "\r\n"
+}
+
+// ---------------------------------------------------------------- sending
+
+function send(u, subject, html, ics) {
+  const meta = $app.settings().meta
+  const msg = {
+    from: { address: meta.senderAddress, name: settings().senderName },
+    to: [{ address: u.email(), name: u.getString("name") }],
+    subject,
+    html,
+  }
+  if (ics) msg.attachments = { "invite.ics": $textReader(ics) }
+  $app.newMailClient().send(new MailerMessage(msg))
+}
+
+function userById(id) {
+  try { return $app.findRecordById("users", id) } catch (_) { return null }
+}
+
+function creatorName(d) {
+  const c = userById(d.getString("creator"))
+  return c ? c.getString("name") : ""
+}
+
+// Email one person about a downtime. kind = invite | resend | changed | rescheduled | postponed |
+// cancelled | removed | reminder | started | finished. Returns true if sent.
+function notify(p, kind, extra) {
+  extra = extra || {}
+  const d = extra.downtime || $app.findRecordById("downtimes", p.getString("downtime"))
+  const u = extra.user || userById(p.getString("user"))
+  if (!u || u.getBool("disabled")) return false
+  const lang = userLang(u)
+  const isApprover = p.getString("kind") === "approve"
+  const pf = prefs(u)
+  if (["changed", "postponed", "cancelled"].indexOf(kind) >= 0 && !pf.changes && !isApprover) return false
+  if ((kind === "started" || kind === "finished") && !pf.start_finish) return false
+
+  const o = {
+    person: u.getString("name"), downtime: d.getString("name"), when: formatWhen(d, lang),
+    affected: affectedList(d.id, lang), link: settings().appUrl + "/downtimes/" + d.id,
+  }
+  const vars = {
+    dt: d.getString("name"), by: creatorName(d), lead: extra.lead ? leadLabel(extra.lead, lang) : "",
+    reason: extra.reason ? t(lang, "reasonPrefix") + extra.reason : "",
+  }
+  let key = kind
+  const needsAnswer = isApprover && p.getString("state") === "pending" &&
+    ["invite", "resend", "rescheduled"].indexOf(kind) >= 0 && d.getString("status") !== "draft"
+  if (kind === "invite" && !isApprover) key = "inform"
+  if (needsAnswer) {
+    const token = $security.randomString(40)
+    p.set("token_hash", $security.sha256(token))
+    o.approveUrl = settings().appUrl + "/approve/" + token
+  }
+  o.heading = t(lang, key + ".heading", vars)
+  o.intro = t(lang, (kind === "rescheduled" && needsAnswer ? "rescheduledApprove" : key) + ".intro", vars)
+  const subject = t(lang, key + ".subject", vars)
+
+  let ics = null
+  if (["invite", "changed", "rescheduled"].indexOf(kind) >= 0) {
+    ics = icsFor(d, u, "REQUEST", lang)
+    o.ics = !!ics
+  }
+  if (["cancelled", "removed", "postponed"].indexOf(kind) >= 0) ics = icsFor(extra.icsDowntime || d, u, "CANCEL", lang)
+
+  send(u, subject, emailHtml(o, lang), ics)
+  if (["invite", "resend", "rescheduled"].indexOf(kind) >= 0) {
+    p.set("last_emailed", new DateTime())
+    $app.unsafeWithoutHooks().saveNoValidate(p) // don't re-trigger update hooks
+  }
+  return true
+}
+
+// Email everyone on a downtime. Errors are logged, not thrown.
+function notifyAll(d, kind, extra) {
+  const ps = $app.findRecordsByFilter("downtime_participants", "downtime = {:d}", "", 0, 0, { d: d.id })
+  let n = 0
+  for (const p of ps) {
+    try { if (notify(p, kind, Object.assign({ downtime: d }, extra || {}))) n++ } catch (err) {
+      $app.logger().error("email failed", "kind", kind, "participant", p.id, "error", String(err))
+    }
+  }
+  return n
+}
+
+// Email all admins (declines, unapproved at start time).
+function notifyAdmins(d, kind, vars) {
+  const admins = $app.findRecordsByFilter("users", "role = 'admin' && disabled != true", "", 0, 0)
+  for (const u of admins) {
+    try {
+      const lang = userLang(u)
+      const v = Object.assign({ dt: d.getString("name") }, vars || {})
+      send(u, t(lang, kind + ".subject", v), emailHtml({
+        person: u.getString("name"), downtime: d.getString("name"), when: formatWhen(d, lang),
+        affected: affectedList(d.id, lang), heading: t(lang, kind + ".heading", v), intro: t(lang, kind + ".intro", v),
+        link: settings().appUrl + "/downtimes/" + d.id,
+      }, lang))
+    } catch (err) {
+      $app.logger().error("admin email failed", "kind", kind, "error", String(err))
+    }
+  }
+}
+
+// ---------------------------------------------------------------- activity log
+
+function log(downtimeId, type, actorId, subjectId, text, data) {
+  try {
+    const r = new Record($app.findCollectionByNameOrId("activity"))
+    r.set("downtime", downtimeId)
+    r.set("type", type)
+    r.set("actor", actorId || "")
+    r.set("subject", subjectId || "")
+    r.set("text", text || "")
+    if (data) r.set("data", data)
+    $app.save(r)
+  } catch (err) {
+    $app.logger().error("activity log failed", "type", type, "error", String(err))
+  }
+}
+
+// ---------------------------------------------------------------- status
+
+const OPEN = ["pending", "approved", "attention"]
+
+// Work out pending / approved / attention(declined) from the approvers' answers.
+function recomputeStatus(downtimeId) {
+  let d
+  try { d = $app.findRecordById("downtimes", downtimeId) } catch (_) { return }
+  const status = d.getString("status")
+  if (OPEN.indexOf(status) < 0) return
+  const approvers = $app.findRecordsByFilter("downtime_participants",
+    "downtime = {:d} && kind = 'approve'", "", 0, 0, { d: downtimeId })
+  const declined = approvers.some((a) => a.getString("state") === "rejected")
+  let next = status, reason = d.getString("attention_reason")
+  if (declined && !d.getBool("override")) {
+    next = "attention"; reason = "declined"
+  } else if (d.getBool("override") || approvers.every((a) => a.getString("state") === "approved")) {
+    next = "approved"; reason = ""
+  } else if (status === "approved" || (status === "attention" && reason === "declined")) {
+    next = "pending"; reason = "" // a new approver was added, or the decline was removed
+  }
+  if (next === status && reason === d.getString("attention_reason")) return
+  d.set("status", next)
+  d.set("attention_reason", reason)
+  $app.unsafeWithoutHooks().save(d)
+  if (next === "approved") log(d.id, "approved_all")
+}
+
+function setDecision(p, decision, via, recordedBy, reason) {
+  if (decision !== "approved" && decision !== "rejected") throw new BadRequestError("Decision must be approved or rejected.")
+  if (p.getString("kind") !== "approve") throw new BadRequestError("This person is informed only and has nothing to approve.")
+  const d = $app.findRecordById("downtimes", p.getString("downtime"))
+  const status = d.getString("status")
+  if (["finished", "cancelled", "draft"].indexOf(status) >= 0) throw new BadRequestError(`This downtime is ${status}.`)
+  const before = p.getString("state")
+  p.set("state", decision)
+  p.set("via", via)
+  p.set("recorded_by", recordedBy || "")
+  p.set("decided_at", new DateTime())
+  if (reason !== undefined) p.set("reason", reason || "")
+  $app.unsafeWithoutHooks().save(p)
+  log(d.id, recordedBy ? "recorded" : decision === "approved" ? "approved" : "declined",
+    recordedBy || p.getString("user"), p.getString("user"), reason || "", { decision, via })
+  recomputeStatus(d.id)
+  if (decision === "rejected" && before !== "rejected" && !d.getBool("override")) {
+    const who = userById(p.getString("user"))
+    notifyAdmins(d, "declined", { who: who ? who.getString("name") : "" })
+  }
+}
+
+// New date or TBD: approvals start over and reminders can fire again.
+function resetApprovals(d) {
+  const ps = $app.findRecordsByFilter("downtime_participants", "downtime = {:d}", "", 0, 0, { d: d.id })
+  for (const p of ps) {
+    if (p.getString("kind") === "approve") {
+      p.set("state", "pending"); p.set("via", ""); p.set("recorded_by", ""); p.set("decided_at", ""); p.set("reason", "")
+      p.set("token_hash", "")
+      $app.unsafeWithoutHooks().saveNoValidate(p)
+    }
+    const sent = $app.findRecordsByFilter("reminders_sent", "participant = {:p}", "", 0, 0, { p: p.id })
+    for (const r of sent) $app.delete(r)
+  }
+}
+
+function participantByToken(token) {
+  if (!token || token.length < 20) throw new NotFoundError("This link is invalid or has expired.")
+  try {
+    return $app.findFirstRecordByData("downtime_participants", "token_hash", $security.sha256(token))
+  } catch (_) {
+    throw new NotFoundError("This link is invalid or has expired.")
+  }
+}
+
+function approvalView(p) {
+  const d = $app.findRecordById("downtimes", p.getString("downtime"))
+  const u = userById(p.getString("user"))
+  const lang = u ? userLang(u) : settings().language
+  return {
+    state: p.getString("state"), kind: p.getString("kind"), reason: p.getString("reason"),
+    person: u ? u.getString("name") : "", language: lang, by: creatorName(d),
+    downtime: {
+      name: d.getString("name"), start: d.getString("start"), end: d.getString("end"),
+      status: d.getString("status"), description: d.getString("description"),
+    },
+    affected: affectedList(d.id, lang),
+  }
+}
+
+function findParticipant(id) {
+  try { return $app.findRecordById("downtime_participants", id) } catch (_) { throw new NotFoundError("") }
+}
+function findDowntime(id) {
+  try { return $app.findRecordById("downtimes", id) } catch (_) { throw new NotFoundError("") }
+}
+function adminOnly(e) {
+  if (!e.auth || e.auth.getString("role") !== "admin") throw new ForbiddenError("Admins only.")
+}
+
+function addReason(p, reason) {
+  reason = String(reason || "").trim().slice(0, 1000)
+  if (p.getString("state") !== "rejected") throw new BadRequestError("Only a decline can have a reason.")
+  if (!reason) return
+  p.set("reason", reason)
+  $app.unsafeWithoutHooks().save(p)
+  const d = $app.findRecordById("downtimes", p.getString("downtime"))
+  const u = userById(p.getString("user"))
+  log(d.id, "decline_reason", p.getString("user"), p.getString("user"), reason)
+  notifyAdmins(d, "declineReason", { who: u ? u.getString("name") : "", reason })
+}
+
+const isAdmin = (e) => !!e.auth && e.auth.getString("role") === "admin"
+
+module.exports = {
+  settings, prefs, toDate, notify, notifyAll, notifyAdmins, log, recomputeStatus, setDecision,
+  resetApprovals, participantByToken, findParticipant, findDowntime, adminOnly, addReason, approvalView, isAdmin, userById, OPEN,
+}

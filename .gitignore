@@ -1,0 +1,7 @@
+node_modules/
+web/dist/
+server/pb_public/
+server/pb_data/
+server/downtime
+*.local
+.env

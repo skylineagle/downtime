@@ -1,0 +1,750 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Downtime Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Rubik:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>
+tailwind.config = { darkMode: 'class', theme: { extend: {
+  fontFamily: { sans: ['Plus Jakarta Sans', 'Rubik', 'ui-sans-serif', 'system-ui'] },
+  colors: {
+    paper: 'var(--paper)', card: 'var(--card)', ink: 'var(--ink)', soft: 'var(--soft)', line: 'var(--line)',
+    muted: 'var(--muted)', brand: 'var(--brand)', brandfg: 'var(--brandfg)', tint: 'var(--tint)', tintfg: 'var(--tintfg)'
+  } } } }
+</script>
+<style>
+  :root { --paper:#faf7f2; --card:#fff; --ink:#292524; --soft:#78716c; --line:#ebe4d9; --muted:#f3ede4; --brand:#ea580c; --brandfg:#fff; --tint:#fdeee2; --tintfg:#9a3412; }
+  .dark { --paper:#1c1917; --card:#262220; --ink:#f5f0ea; --soft:#a8a29e; --line:#3a3430; --muted:#322d29; --brand:#fb923c; --brandfg:#1c1917; --tint:#3a2a1f; --tintfg:#fdba74; }
+  body { background: var(--paper); color: var(--ink); }
+  .screen { display: none; } .screen.on { display: block; }
+  .pin { display:inline-grid; place-items:center; width:20px; height:20px; border-radius:999px; background:#7c3aed; color:#fff; font-size:11px; font-weight:700; cursor:pointer; flex:none; box-shadow:0 0 0 3px rgba(124,58,237,.2); }
+  body.nopins .pin { display:none; }
+  .btn { display:inline-flex; align-items:center; gap:.4rem; border-radius:999px; padding:.55rem 1.1rem; font-weight:600; font-size:.875rem; }
+  .btn-brand { background:var(--brand); color:var(--brandfg); }
+  .btn-out { border:1px solid var(--line); background:var(--card); }
+  .btn-ghost { color:var(--soft); }
+  .input { width:100%; border:1px solid var(--line); background:var(--card); border-radius:.8rem; padding:.6rem .85rem; font-size:.9rem; }
+  .chip { display:inline-flex; align-items:center; gap:.4rem; border-radius:999px; padding:.15rem .65rem; font-size:.75rem; font-weight:600; white-space:nowrap; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:1.5rem; }
+  .lbl { font-size:.85rem; font-weight:600; display:block; margin-bottom:.4rem; }
+  .av { display:inline-grid; place-items:center; border-radius:999px; background:var(--tint); color:var(--tintfg); font-weight:700; flex:none; }
+  .dot { width:.5rem; height:.5rem; border-radius:999px; display:inline-block; }
+  .flash { animation: flash 1.2s ease; } @keyframes flash { 0%,100%{box-shadow:none} 30%{box-shadow:0 0 0 4px #7c3aed} }
+</style>
+</head>
+<body class="font-sans antialiased">
+
+<!-- ================= Prototype toolbar (not part of the app) ================= -->
+<div dir="ltr" class="sticky top-0 z-50 flex flex-wrap items-center gap-2 border-b border-violet-300 bg-violet-50 px-4 py-2 text-xs text-violet-900 dark:border-violet-900 dark:bg-violet-950 dark:text-violet-100">
+  <b class="me-1">PROTOTYPE</b>
+  <span>Screen:</span>
+  <select id="screenSel" class="rounded-md border border-violet-300 bg-white px-2 py-1 dark:bg-violet-900">
+    <option value="login">Login</option>
+    <option value="dash">Dashboard</option>
+    <option value="cal">Calendar view</option>
+    <option value="detail">Downtime detail</option>
+    <option value="form">Plan / edit downtime</option>
+    <option value="approve">Approve page (from email)</option>
+    <option value="email">Approval email</option>
+    <option value="settings">Settings & reminders</option>
+    <option value="groups">Groups</option>
+    <option value="users">Users (admin)</option>
+  </select>
+  <span class="ms-2">View as:</span>
+  <button data-role="admin" class="role rounded-md px-2 py-1">Admin</button>
+  <button data-role="viewer" class="role rounded-md px-2 py-1">Viewer</button>
+  <button data-role="user" class="role rounded-md px-2 py-1">Regular user</button>
+  <span class="ms-2">Language:</span>
+  <button id="langTgl" class="rounded-md border border-violet-300 px-2 py-1 font-semibold">EN / עברית</button>
+  <label class="ms-2 flex items-center gap-1"><input id="pinsTgl" type="checkbox" checked> Review pins</label>
+  <button id="themeTgl" class="ms-2 rounded-md border border-violet-300 px-2 py-1">Light / dark</button>
+  <button id="notesTgl" class="ms-auto rounded-md bg-violet-600 px-3 py-1 font-semibold text-white">Decisions (<span id="noteCount"></span>)</button>
+</div>
+
+<div class="flex">
+<div class="min-w-0 flex-1">
+
+<!-- ================= App header ================= -->
+<header id="appHeader" class="sticky top-[41px] z-30 border-b border-line bg-paper/90 backdrop-blur">
+  <div class="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4">
+    <a data-go="dash" class="flex cursor-pointer items-center gap-2 font-bold">
+      <span class="grid size-8 h-8 w-8 place-items-center rounded-xl bg-brand text-brandfg">
+        <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 10h18M12 14v3l2 1"/></svg>
+      </span><span data-i18n="app">Downtime</span>
+    </a>
+    <nav class="ms-4 hidden items-center gap-1 sm:flex">
+      <a data-go="dash" class="nav cursor-pointer rounded-full px-3.5 py-1.5 text-sm font-medium" data-i18n="nav.downtimes">Downtimes</a>
+      <a data-go="cal" class="nav cursor-pointer rounded-full px-3.5 py-1.5 text-sm font-medium" data-i18n="nav.calendar">Calendar</a>
+      <a data-go="groups" class="nav admin-only cursor-pointer rounded-full px-3.5 py-1.5 text-sm font-medium" data-i18n="nav.groups">Groups</a>
+      <a data-go="users" class="nav admin-only cursor-pointer rounded-full px-3.5 py-1.5 text-sm font-medium" data-i18n="nav.users">Users</a>
+    </nav>
+    <div class="ms-auto flex items-center gap-2">
+      <button data-go="form" class="btn btn-brand admin-only" data-i18n="plan">+ Plan a downtime</button>
+      <span class="viewer-only chip bg-sky-100 text-sky-900 dark:bg-sky-400/15 dark:text-sky-200" data-i18n="readonly">Viewer · read only</span>
+      <span class="pin" data-n="1">1</span>
+      <a data-go="settings" class="av h-9 w-9 cursor-pointer text-sm" title="Settings">NP</a>
+    </div>
+  </div>
+</header>
+
+<main class="mx-auto max-w-6xl px-4 py-8">
+
+<!-- ================= LOGIN ================= -->
+<section class="screen" id="s-login">
+  <div class="mx-auto max-w-sm py-6">
+    <div class="mb-8 text-center">
+      <span class="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-brand text-brandfg text-xl">⏱</span>
+      <h1 class="text-2xl font-bold">Welcome to Downtime</h1>
+      <p class="mt-1 text-sm text-soft">Sign in to see and approve planned downtimes.</p>
+    </div>
+    <div class="card p-6">
+      <div class="mb-5 grid grid-cols-3 rounded-full bg-muted p-1 text-sm font-semibold" id="loginTabs">
+        <button data-lt="ad" class="lt rounded-full py-1.5">Windows</button>
+        <button data-lt="code" class="lt rounded-full py-1.5">Email code</button>
+        <button data-lt="pw" class="lt rounded-full py-1.5">Password</button>
+      </div>
+      <div data-lp="ad" class="lp space-y-4">
+        <div><label class="lbl">Username</label><input class="input" placeholder="jdoe or CORP\jdoe"></div>
+        <div><label class="lbl">Windows password</label><input class="input" type="password" value="••••••••"></div>
+        <button data-go="dash" class="btn btn-brand w-full justify-center">Sign in</button>
+      </div>
+      <div data-lp="code" class="lp hidden space-y-4">
+        <div><label class="lbl">Work email</label><input class="input" value="omer.katz@corp.local"></div>
+        <button class="btn btn-brand w-full justify-center" onclick="this.closest('.lp').querySelector('.otp').classList.remove('hidden')">Email me a code</button>
+        <div class="otp hidden space-y-3">
+          <label class="lbl">6-digit code</label>
+          <input class="input text-center text-lg tracking-[.5em]" value="482913">
+          <button data-go="settings" data-welcome="1" class="btn btn-brand w-full justify-center">Verify</button>
+        </div>
+        <p class="text-center text-xs text-soft">First time here? Use this. You can set a password afterwards.</p>
+      </div>
+      <div data-lp="pw" class="lp hidden space-y-4">
+        <div><label class="lbl">Email</label><input class="input"></div>
+        <div><label class="lbl">Password</label><input class="input" type="password"></div>
+        <button data-go="dash" class="btn btn-brand w-full justify-center">Sign in</button>
+      </div>
+    </div>
+    <p class="mt-4 flex items-center justify-center gap-2 text-center text-xs text-soft"><span class="pin" data-n="2">2</span> Three ways in. Is that too many?</p>
+  </div>
+</section>
+
+<!-- ================= DASHBOARD ================= -->
+<section class="screen" id="s-dash">
+  <div class="space-y-8">
+    <div>
+      <h1 class="inline text-3xl font-extrabold tracking-tight" data-i18n="hello">Good morning, Noa</h1><span class="pin ms-2 align-middle" data-n="21">21</span>
+      <p class="mt-1 text-soft"><span class="admin-only viewer-only">1 in progress · 1 needs attention · 1 waiting for approvals</span><span class="user-only">1 waiting for <b>your</b> approval.</span></p>
+    </div>
+
+    <!-- admin attention strip -->
+    <div class="admin-only grid gap-3 sm:grid-cols-3">
+      <div class="card flex items-center gap-3 p-4"><span class="grid h-10 w-10 place-items-center rounded-2xl bg-orange-100 text-orange-700 dark:bg-orange-400/15 dark:text-orange-300">▶</span><div><div class="text-2xl font-bold">1</div><div class="text-xs text-soft">In progress now</div></div></div>
+      <div class="card flex items-center gap-3 p-4"><span class="grid h-10 w-10 place-items-center rounded-2xl bg-amber-100 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300">⏳</span><div><div class="text-2xl font-bold">3</div><div class="text-xs text-soft">Approvers not answered</div></div></div>
+      <div class="card flex items-center gap-3 border-red-200 p-4 dark:border-red-900"><span class="grid h-10 w-10 place-items-center rounded-2xl bg-red-100 text-red-700 dark:bg-red-400/15 dark:text-red-300">!</span><div class="flex-1"><div class="text-2xl font-bold">2</div><div class="text-xs text-soft" data-i18n="attn">Need attention</div></div><span class="pin" data-n="3">3</span></div>
+    </div>
+
+    <!-- needs attention (admins) -->
+    <section class="admin-only space-y-3">
+      <h2 class="text-sm font-semibold text-soft" data-i18n="attnTitle">Needs your decision</h2>
+      <div class="card border-red-200 px-6 py-5 dark:border-red-900">
+        <div class="flex flex-wrap items-center gap-2"><a data-go="detail" class="cursor-pointer font-semibold hover:underline">Site B radio link swap</a><span class="chip bg-red-100 text-red-800 dark:bg-red-400/15 dark:text-red-200">Needs attention</span></div>
+        <p class="mt-1 text-sm text-soft"><b class="text-ink">Dana Levi declined</b>: “Month-end billing run that night” · Sun 10 Jan, 20:00</p>
+        <div class="mt-3 flex flex-wrap gap-2">
+          <button class="btn btn-out px-3 py-1.5 text-xs">Go ahead anyway</button>
+          <button class="btn btn-out px-3 py-1.5 text-xs">Reschedule…</button>
+          <button class="btn btn-out px-3 py-1.5 text-xs">Swap approver…</button>
+          <button class="btn btn-ghost px-3 py-1.5 text-xs">Cancel downtime</button>
+        </div>
+      </div>
+      <div class="card border-red-200 px-6 py-5 dark:border-red-900">
+        <div class="flex flex-wrap items-center gap-2"><a data-go="detail" class="cursor-pointer font-semibold hover:underline">UPS battery test, Site A</a><span class="chip bg-red-100 text-red-800 dark:bg-red-400/15 dark:text-red-200">Not approved in time</span><span class="pin" data-n="13">13</span></div>
+        <p class="mt-1 text-sm text-soft">Start time 06:00 passed with 1 of 2 approvals. It has <b>not</b> started. Admins were emailed.</p>
+        <div class="mt-3 flex flex-wrap gap-2">
+          <button class="btn btn-out px-3 py-1.5 text-xs">Start now anyway</button>
+          <button class="btn btn-out px-3 py-1.5 text-xs">Reschedule…</button>
+          <button class="btn btn-ghost px-3 py-1.5 text-xs">Cancel downtime</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="user-only admin-only space-y-3">
+      <h2 class="text-sm font-semibold text-soft" data-i18n="yourApproval">Waiting for your approval</h2>
+      <div class="card flex flex-wrap items-center gap-4 border-orange-200 bg-tint/60 px-6 py-5 dark:border-orange-900">
+        <div class="min-w-0 flex-1">
+          <a data-go="detail" class="cursor-pointer font-semibold hover:underline">Site B radio link swap</a>
+          <p class="text-sm text-soft">Sun 10 Jan, 20:00–22:00 · requested by Dana Levi · <b class="text-ink">Site B radio link</b> full outage</p>
+        </div>
+        <button class="btn btn-out">Not this time</button>
+        <button class="btn btn-brand" onclick="this.closest('.card').innerHTML='<p class=&quot;py-1 font-semibold&quot;>✓ Approved, thank you!</p>'">Approve</button>
+      </div>
+    </section>
+
+    <section class="space-y-4">
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="flex rounded-full bg-muted p-1 text-sm font-semibold">
+          <button class="rounded-full bg-card px-4 py-1.5 shadow-sm" data-i18n="upcoming">Upcoming</button>
+          <button class="rounded-full px-4 py-1.5 text-soft">In progress <span class="ms-1 rounded-full bg-brand px-1.5 text-[10px] text-brandfg">1</span></button>
+          <button class="rounded-full px-4 py-1.5 text-soft">Past</button>
+          <button class="rounded-full px-4 py-1.5 text-soft">All</button>
+        </div>
+        <span class="pin" data-n="4">4</span>
+        <div class="ms-auto flex w-full items-center gap-2 sm:w-auto">
+          <select class="input w-auto py-2"><option>All systems</option><option>Core DB cluster</option><option>SAN-02</option></select>
+          <select class="input w-auto py-2"><option>All tags</option><option>network</option><option>monthly patch</option></select>
+          <input class="input w-full rounded-full py-2 sm:w-64" placeholder="🔍  Search name, system or tag">
+        </div>
+      </div>
+
+      <div class="grid gap-3" id="dtList"></div>
+    </section>
+  </div>
+</section>
+
+<!-- ================= CALENDAR ================= -->
+<section class="screen" id="s-cal">
+  <div class="mb-6 flex flex-wrap items-end gap-3">
+    <div class="flex-1"><h1 class="text-3xl font-extrabold tracking-tight">Calendar</h1><p class="mt-1 text-soft">Week of 4 – 10 January 2027 · times in Asia/Jerusalem</p></div>
+    <span class="pin" data-n="5">5</span>
+    <button class="btn btn-out">‹</button><button class="btn btn-out">Today</button><button class="btn btn-out">›</button>
+  </div>
+  <div class="card overflow-hidden">
+    <div class="grid grid-cols-[160px_repeat(7,1fr)] border-b border-line text-xs font-semibold text-soft">
+      <div class="p-3">System</div>
+      <div class="p-3">Mon 4</div><div class="p-3">Tue 5</div><div class="p-3">Wed 6</div><div class="p-3 text-brand">Thu 7 · today</div><div class="p-3">Fri 8</div><div class="p-3">Sat 9</div><div class="p-3">Sun 10</div>
+    </div>
+    <div id="calRows"></div>
+  </div>
+  <div class="mt-4 flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+    <span class="font-bold">⚠ Overlap</span>
+    <span class="flex-1"><b>Core DB cluster</b> is affected by two downtimes on Sun 10 Jan (20:00–22:00 and 21:00–23:30).</span>
+    <span class="pin" data-n="6">6</span>
+  </div>
+</section>
+
+<!-- ================= DETAIL ================= -->
+<section class="screen" id="s-detail">
+  <div class="space-y-6">
+    <a data-go="dash" class="cursor-pointer text-sm text-soft hover:text-ink">← All downtimes</a>
+    <div class="flex flex-wrap items-start gap-4">
+      <div class="min-w-0 flex-1">
+        <div class="flex flex-wrap items-center gap-3">
+          <h1 class="text-2xl font-extrabold tracking-tight">Core DB cluster patching</h1>
+          <span class="chip bg-amber-100 text-amber-900 dark:bg-amber-400/15 dark:text-amber-200">Waiting for approval</span>
+        </div>
+        <p class="mt-1 text-soft">Sun 10 Jan 2027, 20:00 – 22:00 (2h) · planned by Noa Peretz · starts in 3 days</p>
+        <div class="mt-3 flex flex-wrap gap-1.5"><span class="chip bg-muted text-ink">monthly patch</span><span class="chip bg-muted text-ink">database</span></div>
+      </div>
+      <div class="admin-only flex items-center gap-2">
+        <button data-go="form" class="btn btn-out">✎ Edit</button>
+        <div class="relative">
+          <button class="btn btn-out" onclick="this.nextElementSibling.classList.toggle('hidden')">More ▾</button>
+          <div class="absolute end-0 z-10 mt-2 hidden w-52 rounded-2xl border border-line bg-card p-1.5 text-sm shadow-lg">
+            <button onclick="openPp()" class="block w-full rounded-xl px-3 py-2 text-start hover:bg-muted">Postpone…</button>
+            <button data-go="form" class="block w-full rounded-xl px-3 py-2 text-start hover:bg-muted">Duplicate…</button>
+            <button class="block w-full rounded-xl px-3 py-2 text-start hover:bg-muted">Cancel downtime…</button>
+            <hr class="my-1 border-line">
+            <button class="block w-full rounded-xl px-3 py-2 text-start text-red-600 hover:bg-muted">Delete</button>
+          </div>
+        </div>
+        <span class="pin" data-n="7">7</span>
+      </div>
+    </div>
+
+    <div class="admin-only flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+      <b>⚠ Overlap</b><span class="flex-1"><b>Core DB cluster</b> is also affected by “Backup restore test” (21:00–23:30) the same night.</span>
+    </div>
+
+    <div class="user-only card flex flex-wrap items-center gap-4 border-orange-200 bg-tint/60 px-6 py-5 dark:border-orange-900">
+      <p class="flex-1 font-semibold">Can this downtime go ahead?</p>
+      <button class="btn btn-out">Not this time</button><button class="btn btn-brand">Approve</button>
+    </div>
+
+    <div class="grid gap-6 lg:grid-cols-[1fr_380px]">
+      <div class="space-y-6">
+        <div class="card p-6">
+          <h2 class="mb-3 font-bold">What's affected</h2>
+          <ul class="divide-y divide-line">
+            <li class="flex items-center gap-3 py-3"><div class="flex-1"><p class="font-medium">Core DB cluster <span class="ms-1 text-xs text-soft">system</span></p><p class="text-sm text-soft">Primary goes down; replica serves reads</p></div><span class="flex items-center gap-1.5 text-xs font-medium text-soft"><span class="dot bg-red-600"></span>Full outage</span></li>
+            <li class="flex items-center gap-3 py-3"><div class="flex-1"><p class="font-medium">Billing API <span class="ms-1 text-xs text-soft">service</span></p><p class="text-sm text-soft">Read-only during window</p></div><span class="flex items-center gap-1.5 text-xs font-medium text-soft"><span class="dot bg-amber-500"></span>Degraded</span></li>
+            <li class="flex items-center gap-3 py-3"><div class="flex-1"><p class="font-medium">Reporting <span class="ms-1 text-xs text-soft">service</span></p></div><span class="flex items-center gap-1.5 text-xs font-medium text-soft"><span class="dot bg-yellow-400"></span>Minor</span></li>
+          </ul>
+        </div>
+        <div class="card p-6">
+          <h2 class="mb-3 font-bold">Details</h2>
+          <p class="text-sm leading-relaxed">Apply the January security patches to db-01/db-02. Failover to db-02 at 20:05, patch db-01, fail back at ~21:15.<br><b>Rollback:</b> restore the snapshot taken at 19:45.<br><b>Contact during the window:</b> Omer, ext. 4412.</p>
+        </div>
+        <div class="card p-6">
+          <div class="mb-3 flex items-center gap-2"><h2 class="flex-1 font-bold">Activity</h2><span class="pin" data-n="8">8</span></div>
+          <ol class="space-y-3 text-sm">
+            <li class="flex gap-3"><span class="mt-1.5 dot bg-green-500"></span><div><b>Maya Cohen</b> approved by email <span class="text-soft">· 2h ago</span></div></li>
+            <li class="flex gap-3"><span class="mt-1.5 dot bg-violet-500"></span><div><b>Noa Peretz</b> recorded <b>Yossi Mizrahi</b>'s approval (by phone) <span class="text-soft">· 5h ago</span></div></li>
+            <li class="flex gap-3"><span class="mt-1.5 dot bg-stone-400"></span><div><b>Noa Peretz</b> changed the end time 21:30 → 22:00 <span class="text-soft">· yesterday</span></div></li>
+            <li class="flex gap-3"><span class="mt-1.5 dot bg-brand"></span><div><b>Noa Peretz</b> planned this downtime and emailed 6 people <span class="text-soft">· 2 days ago</span></div></li>
+          </ol>
+          <div class="mt-4 flex gap-2"><input class="input" placeholder="Add a comment…"><button class="btn btn-out">Post</button></div>
+        </div>
+      </div>
+
+      <div class="space-y-6">
+        <div class="card p-6">
+          <div class="mb-3 flex items-center gap-2">
+            <h2 class="flex-1 font-bold">Approvals <span class="font-normal text-soft">2/4</span></h2>
+            <button class="admin-only btn btn-out px-3 py-1.5 text-xs">✉ Remind all waiting</button>
+          </div>
+          <div class="space-y-1" id="approverList"></div>
+        </div>
+        <div class="card p-6">
+          <h2 class="mb-3 font-bold">Kept informed</h2>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="document.getElementById('crExp').classList.toggle('hidden')" class="flex items-center gap-2 rounded-full bg-muted py-1 ps-1 pe-3 text-sm"><span class="av h-6 w-6 text-[10px]">CR</span>Control Room shift <span class="text-xs text-soft">(8) ▸</span></button>
+            <span class="flex items-center gap-2 rounded-full bg-muted py-1 ps-1 pe-3 text-sm"><span class="av h-6 w-6 text-[10px]">AF</span>Avi Friedman</span>
+          </div>
+          <div id="crExp" class="mt-3 hidden rounded-2xl bg-muted/60 p-3 text-sm"><p class="mb-2 text-xs font-semibold text-soft">Control Room shift, as of when added</p><div class="flex flex-wrap gap-x-4 gap-y-1"><span>Noa Peretz</span><span>Amir Ben-David</span><span>Rina Shalom</span><span>Tal Gold</span><span>Shir Azulay</span><span>Ido Bar</span><span>Lior Sasson</span><span>Gal Ohana</span></div></div>
+          <p class="mt-3 flex items-center gap-2 text-xs text-soft"><span class="pin" data-n="9">9</span> Click the group to expand it, like an Outlook group.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- record dialog -->
+<div id="recordDlg" class="fixed inset-0 z-[60] hidden place-items-center bg-black/40 p-4">
+  <div class="card w-full max-w-md p-6">
+    <h3 class="text-lg font-bold">Record Omer Katz's answer</h3>
+    <p class="mt-1 text-sm text-soft">Use this when they answered by phone or in person. It shows as recorded by you.</p>
+    <label class="lbl mt-4">How did they tell you?</label>
+    <div class="flex gap-2 text-sm"><label class="flex items-center gap-1"><input type="radio" name="how" checked> Phone</label><label class="flex items-center gap-1"><input type="radio" name="how"> In person</label><label class="flex items-center gap-1"><input type="radio" name="how"> Other</label></div>
+    <label class="lbl mt-4">Note <span class="font-normal text-soft">(optional)</span></label>
+    <input class="input" placeholder="e.g. Called at 14:10, OK if done by 22:00">
+    <div class="mt-6 flex gap-2">
+      <button class="btn btn-out flex-1 justify-center" onclick="closeDlg()">They said no</button>
+      <button class="btn btn-brand flex-1 justify-center" onclick="closeDlg()">They approved</button>
+    </div>
+  </div>
+</div>
+
+<div id="ppDlg" class="fixed inset-0 z-[60] hidden place-items-center bg-black/40 p-4">
+  <div class="card w-full max-w-md p-6">
+    <h3 class="text-lg font-bold">Postpone “Core DB cluster patching”</h3>
+    <p class="mt-1 text-sm text-soft">Everyone listed gets an email with an updated calendar invite. Approvals reset, so approvers are asked again.</p>
+    <label class="mt-4 flex items-center gap-2 text-sm"><input type="radio" name="pp" checked> New date</label>
+    <div class="mt-2 grid grid-cols-2 gap-2 ps-6"><input class="input" value="Sun 17 Jan 2027, 20:00"><input class="input" value="22:00"></div>
+    <label class="mt-3 flex items-center gap-2 text-sm"><input type="radio" name="pp"> Date to be decided</label>
+    <label class="lbl mt-4">Reason <span class="font-normal text-soft">(goes in the email)</span></label>
+    <input class="input" placeholder="e.g. Vendor patch pulled">
+    <div class="mt-6 flex gap-2"><button class="btn btn-out flex-1 justify-center" onclick="closeDlg()">Back</button><button class="btn btn-brand flex-1 justify-center" onclick="closeDlg()">Postpone & email</button></div>
+  </div>
+</div>
+
+<!-- ================= FORM ================= -->
+<section class="screen" id="s-form">
+  <div class="mx-auto max-w-3xl space-y-6">
+    <a data-go="dash" class="cursor-pointer text-sm text-soft hover:text-ink">← Back</a>
+    <div>
+      <h1 class="text-3xl font-extrabold tracking-tight" data-i18n="planTitle">Plan a downtime</h1>
+      <p class="mt-1 text-soft">Approvers get an email with an approve button. Everyone listed gets reminders before it starts.</p>
+    </div>
+
+    <div class="card space-y-4 p-6">
+      <h2 class="font-bold" data-i18n="s1">1. What and when</h2>
+      <div><label class="lbl">Name</label><input class="input" value="Core DB cluster patching"><p class="mt-1 text-xs text-soft">Suggests names used before, e.g. “Core DB cluster patching (Dec)”.</p></div>
+      <div class="grid gap-4 sm:grid-cols-[1fr_1fr_auto]">
+        <div><label class="lbl">Starts</label><div class="flex gap-2"><input class="input" value="Sun 10 Jan 2027"><input class="input w-28" value="20:00"></div></div>
+        <div><label class="lbl">Ends</label><div class="flex gap-2"><input class="input" value="Sun 10 Jan 2027"><input class="input w-28" value="22:00"></div></div>
+        <div class="flex items-end pb-2 text-sm text-soft">= 2h</div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 text-xs"><span class="text-soft">Quick length:</span><button class="chip bg-muted">30m</button><button class="chip bg-muted">1h</button><button class="chip bg-tint text-tintfg">2h</button><button class="chip bg-muted">4h</button><button class="chip bg-muted">All night</button><span class="pin" data-n="10">10</span></div>
+      <div><label class="lbl">Details <span class="font-normal text-soft">(optional)</span></label><textarea class="input" rows="3" placeholder="What's being done, rollback plan, contact during the window…"></textarea></div>
+      <div><label class="lbl">Tags</label><div class="flex flex-wrap items-center gap-1.5"><span class="chip bg-muted py-1 text-sm font-medium">monthly patch ✕</span><span class="chip bg-muted py-1 text-sm font-medium">database ✕</span><button class="btn btn-ghost px-2 py-1 text-sm">+ Add tag</button></div></div>
+    </div>
+
+    <div class="card space-y-3 p-6">
+      <h2 class="font-bold" data-i18n="s2">2. What's affected</h2>
+      <p class="-mt-2 text-sm text-soft">Pick from systems used before, or type a new one.</p>
+      <div class="space-y-2 rounded-2xl bg-muted/60 p-3">
+        <div class="grid gap-2 sm:grid-cols-[1fr_170px_36px]">
+          <div class="relative">
+            <input class="input" value="Core D" id="targetInput">
+            <div class="absolute z-10 mt-1 w-full rounded-2xl border border-line bg-card p-1.5 text-sm shadow-lg">
+              <div class="px-3 py-1 text-xs font-semibold text-soft">Used before</div>
+              <div class="rounded-xl bg-muted px-3 py-2">Core DB cluster <span class="text-xs text-soft">· system · 14 downtimes</span></div>
+              <div class="rounded-xl px-3 py-2">Core DNS <span class="text-xs text-soft">· service · 3 downtimes</span></div>
+              <div class="rounded-xl px-3 py-2 text-brand">+ Add “Core D” as new</div>
+            </div>
+          </div>
+          <select class="input"><option>● Full outage</option><option>● Mostly down</option><option>● Degraded</option><option>● Minor</option><option>● No impact</option></select>
+          <button class="text-soft">🗑</button>
+        </div>
+        <input class="input" placeholder="Note (optional), e.g. failover to secondary">
+      </div>
+      <div class="h-28"></div>
+      <div class="flex items-center gap-2"><button class="btn btn-out">+ Add another</button><span class="pin" data-n="11">11</span><span class="text-xs text-soft">Severity levels come from the list admins edit in Settings.</span></div>
+      <div class="flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"><b>⚠</b><span class="flex-1"><b>Core DB cluster</b> is already in “Backup restore test”, Sun 10 Jan 21:00–23:30. You can still save.</span></div>
+    </div>
+
+    <div class="card space-y-5 p-6">
+      <h2 class="font-bold" data-i18n="s3">3. Who needs to know</h2>
+      <p class="-mt-3 text-sm text-soft">Search Outlook by name or email, or add a whole group. People new to the app get an account automatically.</p>
+      <div>
+        <div class="mb-4 flex flex-wrap items-center gap-2 rounded-2xl bg-tint/60 p-3 text-sm"><span class="pin" data-n="12">12</span><span>Usually on <b>Core DB cluster</b> downtimes:</span>
+          <button class="chip bg-card py-1 text-sm">+ DBA team <span class="text-soft">· approve</span></button>
+          <button class="chip bg-card py-1 text-sm">+ Control Room shift <span class="text-soft">· inform</span></button></div>
+        <label class="lbl">Needs to approve</label>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="flex items-center gap-2 rounded-full bg-muted py-1 ps-1 pe-2 text-sm"><span class="av h-6 w-6 text-[10px]">MC</span>Maya Cohen ✕</span>
+          <span class="flex items-center gap-2 rounded-full bg-muted py-1 ps-1 pe-2 text-sm"><span class="av h-6 w-6 text-[10px]">YM</span>Yossi Mizrahi ✕</span>
+          <span class="flex items-center gap-2 rounded-full bg-muted py-1 ps-1 pe-2 text-sm"><span class="av h-6 w-6 text-[10px]">OK</span>Omer Katz <b class="text-[10px] text-brand">NEW</b> ✕</span>
+          <div class="relative">
+            <input class="input w-56 rounded-full py-1.5" value="dan">
+            <div class="absolute z-10 mt-1 w-80 rounded-2xl border border-line bg-card p-1.5 text-sm shadow-lg">
+              <div class="px-3 py-1 text-xs font-semibold text-soft">From Outlook</div>
+              <div class="flex items-center gap-2 rounded-xl bg-muted px-3 py-2"><span class="av h-7 w-7 text-[10px]">DL</span><div><p class="font-medium">Dana Levi</p><p class="text-xs text-soft">dana.levi@corp.local · Network · Network Engineer</p></div></div>
+              <div class="flex items-center gap-2 rounded-xl px-3 py-2"><span class="av h-7 w-7 text-[10px]">DA</span><div><p class="font-medium">Daniel Amar <span class="text-[10px] font-semibold text-soft">NOT IN APP YET</span></p><p class="text-xs text-soft">daniel.amar@corp.local · Sites</p></div></div>
+              <div class="mt-1 border-t border-line px-3 py-1 pt-2 text-xs font-semibold text-soft">Groups</div>
+              <div class="rounded-xl px-3 py-2">👥 Network on-call <span class="text-xs text-soft">· 4 people</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="h-44"></div>
+      </div>
+      <div>
+        <label class="lbl">Keep informed</label>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="flex items-center gap-2 rounded-full bg-muted py-1 ps-1 pe-2 text-sm"><span class="av h-6 w-6 text-[10px]">CR</span>Control Room shift <span class="text-xs text-soft">(group · 8)</span> ✕</span>
+          <button class="btn btn-out px-3 py-1.5">+ Add person or group</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card flex items-center gap-3 p-5 text-sm">
+      <span class="text-xl">✉</span>
+      <p class="flex-1"><b>13 people</b> will get an email with a calendar invite: 3 to approve (1 new to the app), 10 kept informed (groups expanded). <a class="cursor-pointer underline">See list</a></p>
+      <span class="pin" data-n="14">14</span>
+    </div>
+
+    <div class="flex justify-end gap-3">
+      <button class="btn btn-ghost" data-i18n="draft">Save as draft (no emails)</button>
+      <button data-go="detail" class="btn btn-brand px-6 py-3" data-i18n="send">Plan downtime & send emails</button>
+    </div>
+  </div>
+</section>
+
+<!-- ================= APPROVE (public) ================= -->
+<section class="screen" id="s-approve">
+  <div class="mx-auto max-w-lg py-4">
+    <div class="mb-6 flex items-center justify-center gap-2 font-bold"><span class="grid h-8 w-8 place-items-center rounded-xl bg-brand text-brandfg">⏱</span>Downtime</div>
+    <div class="card space-y-5 p-7" id="approveCard">
+      <div><p class="text-sm text-soft">Hi Omer,</p><h1 class="mt-1 text-xl font-bold">Can this downtime go ahead?</h1><p class="mt-1 text-sm text-soft">Noa Peretz asked for your approval.</p></div>
+      <div class="space-y-3 rounded-2xl bg-muted p-4">
+        <div class="flex items-start justify-between gap-3"><p class="font-semibold">Core DB cluster patching</p><span class="chip bg-amber-100 text-amber-900 dark:bg-amber-400/15 dark:text-amber-200">Waiting for approval</span></div>
+        <p class="text-sm text-soft">Sun 10 Jan 2027, 20:00 – 22:00</p>
+        <ul class="space-y-1.5 border-t border-line pt-3 text-sm">
+          <li class="flex justify-between">Core DB cluster <span class="flex items-center gap-1.5 text-xs text-soft"><span class="dot bg-red-600"></span>Full outage</span></li>
+          <li class="flex justify-between">Billing API <span class="flex items-center gap-1.5 text-xs text-soft"><span class="dot bg-amber-500"></span>Degraded</span></li>
+          <li class="flex justify-between">Reporting <span class="flex items-center gap-1.5 text-xs text-soft"><span class="dot bg-yellow-400"></span>Minor</span></li>
+        </ul>
+      </div>
+      
+      <div id="approveBtns" class="grid grid-cols-2 gap-3">
+        <button class="btn btn-out justify-center py-3" onclick="approveDone(false)">Decline</button>
+        <button class="btn btn-brand justify-center py-3" onclick="approveDone(true)">Approve</button>
+      </div>
+      <p class="flex items-center gap-2 text-xs text-soft"><span class="pin" data-n="15">15</span> No login needed on this page.</p>
+    </div>
+    <p class="mt-4 text-center text-sm text-soft"><a data-go="login" class="cursor-pointer underline">Sign in</a> to see all your downtimes or change reminder times.</p>
+  </div>
+</section>
+
+<!-- ================= EMAIL ================= -->
+<section class="screen" id="s-email">
+  <div class="mx-auto max-w-2xl">
+    <div class="mb-3 rounded-t-xl border border-b-0 border-line bg-card px-4 py-2 text-xs text-soft">
+      <b class="text-ink">From:</b> Downtime &lt;downtime@corp.local&gt; · <b class="text-ink">To:</b> Omer Katz · <b class="text-ink">Subject:</b> Approval needed: Core DB cluster patching (Sun 10 Jan 20:00)
+    </div>
+    <div class="rounded-2xl bg-[#f7f3ee] p-6 text-[#2b2622]">
+      <div class="mx-auto max-w-[560px] rounded-2xl bg-white p-7">
+        <p class="text-[13px] font-semibold text-[#c2571a]">Downtime</p>
+        <h1 class="mb-3 text-xl font-bold">Your approval is needed</h1>
+        <p class="mb-4 text-sm leading-6">Hi Omer, Noa Peretz planned a downtime that needs your approval.</p>
+        <div class="rounded-xl bg-[#f7f3ee] p-4 text-sm">
+          <p class="mb-1 text-base font-semibold">Core DB cluster patching</p>
+          <p class="mb-3 text-[#6b625a]">Sun 10 Jan 2027, 20:00 – 22:00 (Asia/Jerusalem)</p>
+          <p>• Core DB cluster: <b>full outage</b></p><p>• Billing API: <b>degraded</b></p><p>• Reporting: <b>minor</b></p>
+        </div>
+        <p class="mt-6"><a data-go="approve" class="inline-block cursor-pointer rounded-xl bg-[#c2571a] px-6 py-3 font-semibold text-white">Review &amp; approve</a></p>
+        <p class="mt-2 text-xs text-[#8a8077]">Opens a confirmation page. No login needed.</p>
+        <p class="mt-6 text-xs text-[#8a8077]">Can't use the button? Reply to this email or call the control room, and they will record your answer.</p>
+        <p class="mt-2 text-xs text-[#8a8077]">📎 invite.ics: open it to add this downtime to your Outlook calendar. Changes and cancellations send an updated invite.</p>
+      </div>
+    </div>
+    <p class="mt-3 flex items-center gap-2 text-xs text-soft"><span class="pin" data-n="16">16</span> Hebrew users get this email in Hebrew, right to left. Also sent: changed, postponed, cancelled, and “needs attention” to admins.</p>
+  </div>
+</section>
+
+<!-- ================= SETTINGS ================= -->
+<section class="screen" id="s-settings">
+  <div class="mx-auto max-w-2xl space-y-6">
+    <div>
+      <h1 class="text-3xl font-extrabold tracking-tight" id="settingsTitle">Settings</h1>
+      <p id="welcomeLine" class="mt-1 hidden text-soft">Your account was set up for you. Choose a password if you'd like one, and pick when you want reminders.</p>
+    </div>
+    <div class="card space-y-4 p-6" id="pwCard">
+      <h2 class="font-bold">🔑 Set a password</h2>
+      <p class="-mt-2 text-sm text-soft">Optional. You can always sign in with your Windows account or an emailed code instead.</p>
+      <div class="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+        <div><label class="lbl">New password</label><input class="input" type="password"></div>
+        <div><label class="lbl">Repeat</label><input class="input" type="password"></div>
+        <button class="btn btn-brand">Save</button>
+      </div>
+    </div>
+    <div class="card space-y-5 p-6">
+      <h2 class="font-bold">🔔 Remind me before a downtime starts</h2>
+      <p class="-mt-3 text-sm text-soft">Applies to every downtime you're listed on. You're using the default times.</p>
+      <div class="flex flex-wrap gap-2" id="remChips"></div>
+      <div class="flex items-center gap-2"><input class="input w-24" placeholder="45"><select class="input w-32"><option>minutes</option><option>hours</option><option>days</option></select><button class="btn btn-out">Add custom</button></div>
+      <div class="space-y-2 border-t border-line pt-4 text-sm">
+        <label class="flex items-center gap-2"><input type="checkbox" checked> Also email me when a downtime <b>starts</b> and <b>finishes</b></label>
+        <label class="flex items-center gap-2"><input type="checkbox" checked> Email me when a downtime I'm on is <b>changed, postponed or cancelled</b></label>
+        <label class="flex items-center gap-2"><input type="checkbox"> Only remind me about downtimes I need to <b>approve</b></label>
+      </div>
+      <div class="flex items-center gap-2"><button class="btn btn-brand">Save reminders</button><span class="pin" data-n="17">17</span></div>
+    </div>
+    <div class="card space-y-3 p-6">
+      <h2 class="font-bold">🌐 Language</h2>
+      <div class="flex rounded-full bg-muted p-1 text-sm font-semibold w-fit"><button class="rounded-full bg-card px-4 py-1.5 shadow-sm" onclick="setLang('en')">English</button><button class="rounded-full px-4 py-1.5" onclick="setLang('he')">עברית</button></div>
+      <p class="text-xs text-soft">Also used for the emails you get.</p>
+    </div>
+    <div class="admin-only card space-y-3 p-6">
+      <div class="flex items-center gap-2"><h2 class="flex-1 font-bold">⚙ App defaults <span class="text-xs font-normal text-soft">(admins)</span></h2><span class="pin" data-n="18">18</span></div>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <div><label class="lbl">Default reminders</label><input class="input" value="24 hours, 3 hours, 30 min"></div>
+        <div><label class="lbl">Default language</label><select class="input"><option>עברית</option><option>English</option></select></div>
+        <div><label class="lbl">App address (used in email links)</label><input class="input" value="https://downtime.corp.local"></div>
+        <div><label class="lbl">Email “From” name</label><input class="input" value="Downtime"></div>
+      </div>
+      <p class="text-xs text-soft">Times follow the server's time zone (Asia/Jerusalem).</p>
+      <p class="text-xs text-soft">SMTP, LDAP and backups stay in the server config and the PocketBase dashboard.</p>
+    </div>
+    <div class="admin-only card space-y-3 p-6">
+      <div class="flex items-center gap-2"><h2 class="flex-1 font-bold">🎚 Severity levels <span class="text-xs font-normal text-soft">(admins)</span></h2></div>
+      <div class="divide-y divide-line text-sm">
+        <div class="flex items-center gap-3 py-2"><span class="text-soft">⋮⋮</span><span class="dot bg-red-600"></span><span class="flex-1">Full outage</span><span class="text-soft">השבתה מלאה</span><button class="text-soft">✎</button></div>
+        <div class="flex items-center gap-3 py-2"><span class="text-soft">⋮⋮</span><span class="dot bg-orange-600"></span><span class="flex-1">Mostly down</span><span class="text-soft">השבתה חלקית</span><button class="text-soft">✎</button></div>
+        <div class="flex items-center gap-3 py-2"><span class="text-soft">⋮⋮</span><span class="dot bg-amber-500"></span><span class="flex-1">Degraded</span><span class="text-soft">פגיעה בביצועים</span><button class="text-soft">✎</button></div>
+        <div class="flex items-center gap-3 py-2"><span class="text-soft">⋮⋮</span><span class="dot bg-yellow-400"></span><span class="flex-1">Minor</span><span class="text-soft">פגיעה קלה</span><button class="text-soft">✎</button></div>
+        <div class="flex items-center gap-3 py-2"><span class="text-soft">⋮⋮</span><span class="dot bg-stone-400"></span><span class="flex-1">No impact</span><span class="text-soft">ללא השפעה</span><button class="text-soft">✎</button></div>
+      </div>
+      <button class="btn btn-out">+ Add level</button>
+    </div>
+  </div>
+</section>
+
+<!-- ================= GROUPS ================= -->
+<section class="screen" id="s-groups">
+  <div class="space-y-6">
+    <div class="flex flex-wrap items-end gap-4">
+      <div class="flex-1"><h1 class="text-3xl font-extrabold tracking-tight">Groups</h1><p class="mt-1 text-soft">Add a whole team to a downtime in one click.</p></div>
+      <button class="btn btn-out">Link an Outlook group…</button><button class="btn btn-brand">+ New group</button>
+    </div>
+    <div class="grid gap-3 sm:grid-cols-2">
+      <div class="card space-y-3 p-6"><div class="flex items-center gap-2"><h3 class="flex-1 font-semibold">Control Room shift</h3><span class="text-xs text-soft">8 people · used 31×</span></div><div class="flex -space-x-2 rtl:space-x-reverse"><span class="av h-8 w-8 text-xs ring-2 ring-[var(--card)]">NP</span><span class="av h-8 w-8 text-xs ring-2 ring-[var(--card)]">AB</span><span class="av h-8 w-8 text-xs ring-2 ring-[var(--card)]">RS</span><span class="av h-8 w-8 text-xs ring-2 ring-[var(--card)]">+5</span></div><p class="text-sm text-soft">Noa Peretz, Amir Ben-David, Rina Shalom and 5 more</p></div>
+      <div class="card space-y-3 p-6"><div class="flex items-center gap-2"><h3 class="flex-1 font-semibold">Network on-call</h3><span class="text-xs text-soft">4 people · used 12×</span></div><div class="flex -space-x-2 rtl:space-x-reverse"><span class="av h-8 w-8 text-xs ring-2 ring-[var(--card)]">DL</span><span class="av h-8 w-8 text-xs ring-2 ring-[var(--card)]">AF</span><span class="av h-8 w-8 text-xs ring-2 ring-[var(--card)]">+2</span></div><p class="text-sm text-soft">Dana Levi, Avi Friedman and 2 more</p></div>
+      <div class="card space-y-3 border-dashed p-6"><div class="flex items-center gap-2"><h3 class="flex-1 font-semibold">IT Infra Managers <span class="chip ms-1 bg-sky-100 text-sky-900 dark:bg-sky-400/15 dark:text-sky-200">linked to Outlook</span></h3><span class="pin" data-n="19">19</span></div><p class="text-sm text-soft">Members come from the Outlook group <b>it-infra-managers@corp.local</b> and update automatically. Synced 10 min ago · 6 people.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= USERS ================= -->
+<section class="screen" id="s-users">
+  <div class="space-y-6">
+    <div class="flex flex-wrap items-end gap-4">
+      <div class="flex-1"><h1 class="text-3xl font-extrabold tracking-tight">Users</h1><p class="mt-1 text-soft">People are added automatically when you list them on a downtime.</p></div>
+      <span class="pin" data-n="20">20</span>
+      <select class="input w-auto"><option>All roles</option><option>Admin</option><option>Viewer</option><option>User</option></select><input class="input w-64 rounded-full" placeholder="🔍  Search people">
+    </div>
+    <div class="card overflow-hidden">
+      <table class="w-full text-sm">
+        <thead class="border-b border-line text-start text-xs text-soft"><tr><th class="p-4">Person</th><th class="p-4">Role</th><th class="p-4">Signs in with</th><th class="p-4">Last seen</th><th class="p-4"></th></tr></thead>
+        <tbody class="divide-y divide-line">
+          <tr><td class="p-4"><div class="flex items-center gap-3"><span class="av h-8 w-8 text-xs">NP</span><div><p class="font-medium">Noa Peretz</p><p class="text-xs text-soft">noa.peretz@corp.local · Control Room</p></div></div></td><td class="p-4"><span class="chip bg-tint text-tintfg">Admin</span></td><td class="p-4">Windows</td><td class="p-4 text-soft">now</td><td class="p-4 text-end"><button class="btn btn-ghost px-2 py-1">⋯</button></td></tr>
+          <tr><td class="p-4"><div class="flex items-center gap-3"><span class="av h-8 w-8 text-xs">MC</span><div><p class="font-medium">Maya Cohen</p><p class="text-xs text-soft">maya.cohen@corp.local · Security</p></div></div></td><td class="p-4"><span class="chip bg-muted">User</span></td><td class="p-4">Email code</td><td class="p-4 text-soft">2h ago</td><td class="p-4 text-end"><button class="btn btn-ghost px-2 py-1">⋯</button></td></tr>
+          <tr><td class="p-4"><div class="flex items-center gap-3"><span class="av h-8 w-8 text-xs">RS</span><div><p class="font-medium">Rina Shalom</p><p class="text-xs text-soft">rina.shalom@corp.local · Control Room</p></div></div></td><td class="p-4"><select class="input w-28 py-1 text-xs"><option>Viewer</option><option>User</option><option>Admin</option></select></td><td class="p-4">Windows</td><td class="p-4 text-soft">yesterday</td><td class="p-4 text-end"><button class="btn btn-ghost px-2 py-1">⋯</button></td></tr>
+          <tr><td class="p-4"><div class="flex items-center gap-3"><span class="av h-8 w-8 text-xs">OK</span><div><p class="font-medium">Omer Katz</p><p class="text-xs text-soft">omer.katz@corp.local · Infrastructure</p></div></div></td><td class="p-4"><span class="chip bg-muted">User</span></td><td class="p-4 text-soft">Never signed in</td><td class="p-4 text-soft">only by email</td><td class="p-4 text-end"><button class="btn btn-ghost px-2 py-1">⋯</button></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+</main>
+</div>
+
+<!-- ================= Review notes drawer ================= -->
+<aside id="notes" class="sticky top-[41px] hidden h-[calc(100vh-41px)] w-[380px] flex-none overflow-y-auto border-s border-violet-200 bg-violet-50/60 p-5 text-sm dark:border-violet-900 dark:bg-violet-950/40">
+  <h2 class="mb-1 text-base font-bold text-violet-900 dark:text-violet-100">Decisions</h2>
+  <p class="mb-4 text-xs text-violet-800/80 dark:text-violet-200/70">Click a number to jump to its spot on the page. These are the decisions from your review, shown on the screens they affect. <b>Agreed</b> = decided, <b>New</b> = added since.</p>
+  <ol id="notesList" class="space-y-3"></ol>
+</aside>
+</div>
+
+<script>
+const NOTES = {
+  1:  ['dash',   'Agreed',  'Three roles: <b>Admin</b> plans and manages, <b>Viewer</b> sees every downtime read-only (the control room shift), <b>User</b> sees and approves the ones they are listed on. Use "View as" in the purple bar.'],
+  2:  ['login',  'Agreed',  'Keep all three sign-in methods for now.'],
+  3:  ['dash',   'Agreed',  'A decline moves the downtime to <b>Needs attention</b> and emails the admins. An admin then picks: go ahead anyway, reschedule (approvals reset), swap the approver, or cancel.'],
+  4:  ['dash',   'Agreed',  'Filters by system and tag. "Past" includes cancelled, "Upcoming" includes postponed.'],
+  5:  ['cal',    'Agreed',  'Week calendar now. Syncing to Outlook calendars directly is planned for a later version.'],
+  6:  ['cal',    'Agreed',  'Overlap warnings on the calendar, on the downtime page and in the plan form. A warning only; saving is still allowed.'],
+  7:  ['detail', 'Agreed',  'Postpone asks for a new date (or "to be decided"), resets approvals and emails everyone with an updated invite. Duplicate opens the plan form pre-filled.'],
+  8:  ['detail', 'Agreed',  'Activity log and comments on every downtime.'],
+  9:  ['detail', 'Agreed',  'Groups are stored as the people in them when added. On screen a group shows as one chip you can expand, like in Outlook.'],
+  10: ['form',   'Agreed',  'Date picker, time field, quick lengths, and the length shown.'],
+  11: ['form',   'Agreed',  'Severity levels live in a PocketBase collection (name in English and Hebrew, color, order). Admins edit them in Settings; the form reads that list.'],
+  12: ['form',   'Agreed',  'After you pick a system, the form suggests the groups used on that system before, as approvers or as informed.'],
+  13: ['dash',   'Agreed',  'No approve-by deadline. If the start time arrives without full approval, the downtime does <b>not</b> start: it goes to Needs attention and the admins are emailed.'],
+  14: ['form',   'Agreed',  'Who-gets-emailed summary before saving, and Save as draft, which sends nothing.'],
+  15: ['approve','Agreed',  'Pressing Decline records it and tells the admins right away. The "why not?" box appears after, and is optional.'],
+  16: ['email',  'Agreed',  'An .ics invite is attached so the downtime goes into Outlook calendars. Changed, postponed and cancelled emails send an updated invite.'],
+  17: ['settings','Agreed', 'Custom reminder times and email preferences.'],
+  18: ['settings','Agreed', 'App defaults are edited by admins in the app. Times use the container time zone.'],
+  19: ['groups', 'Agreed',  'A group can be linked to an Outlook group (distribution list). Its members then come from Outlook and update on their own. Normal hand-made groups stay.'],
+  20: ['users',  'Agreed',  'Users page: change role (Admin / Viewer / User), see sign-in method and last seen, deactivate.'],
+  21: ['dash',   'New',     '<b>English and Hebrew.</b> Use the Language button in the purple bar: the layout flips right to left. Only the main labels are translated in this mock; the app translates everything, including emails.'],
+};
+const SAMPLE = [
+  { id:'detail', name:'Core DB cluster patching', when:'Sun 10 Jan, 20:00–22:00', rel:'in 3 days', status:['Waiting for approval','bg-amber-100 text-amber-900 dark:bg-amber-400/15 dark:text-amber-200'], aff:[['Core DB cluster','bg-red-600','Full outage'],['Billing API','bg-amber-500','Degraded'],['Reporting','bg-yellow-400','Minor']], ok:2, of:4, tags:['monthly patch','database'] },
+  { id:'detail', name:'Site B radio link swap', when:'Sun 10 Jan, 20:00–22:00', rel:'in 3 days', status:['Needs attention','bg-red-100 text-red-800 dark:bg-red-400/15 dark:text-red-200'], aff:[['Site B radio link','bg-red-600','Full outage']], ok:1, of:3, rejected:true, tags:['network','site b'] },
+  { id:'detail', name:'SAN-02 firmware upgrade', when:'Tue 12 Jan, 01:00–03:00', rel:'in 5 days', status:['Approved','bg-green-100 text-green-900 dark:bg-green-400/15 dark:text-green-200'], aff:[['SAN-02','bg-orange-600','Mostly down'],['Backup jobs','bg-amber-500','Degraded']], ok:2, of:2, tags:['storage'] },
+  { id:'detail', name:'Firewall rule cleanup', when:'Thu 14 Jan, 22:00 – Fri 15 Jan, 02:00', rel:'in 7 days', status:['Postponed','bg-sky-100 text-sky-900 dark:bg-sky-400/15 dark:text-sky-200'], aff:[['Perimeter FW','bg-yellow-400','Minor']], ok:0, of:2, tags:['network','security'] },
+];
+const APPROVERS = [
+  ['MC','Maya Cohen','Approved by email · 2h ago','ok'],
+  ['YM','Yossi Mizrahi','Approved · recorded by Noa (phone)','ok'],
+  ['OK','Omer Katz','Emailed 2 days ago · never signed in','wait'],
+  ['DL','Dana Levi','Declined: “Month-end billing run that night”','no'],
+];
+const CAL = [
+  ['Core DB cluster', [[6,0.83,0.09,'bg-amber-200 border-amber-400 border-dashed text-amber-900','Patching'],[6,0.87,0.1,'bg-red-200 border-red-400 text-red-900','Backup test']]],
+  ['Site B radio link', [[6,0.83,0.09,'bg-amber-200 border-amber-400 border-dashed text-amber-900','Link swap']]],
+  ['SAN-02', [[0.9999,0,0,'',''],[8,0.04,0.09,'bg-green-200 border-green-500 text-green-900','Firmware']]],
+  ['Billing API', [[3,0.3,0.3,'bg-orange-200 border-orange-500 text-orange-900','In progress']]],
+  ['Perimeter FW', []],
+];
+
+const $ = (s, r=document) => r.querySelector(s);
+const $$ = (s, r=document) => [...r.querySelectorAll(s)];
+let role = 'admin';
+
+function renderList() {
+  $('#dtList').innerHTML = SAMPLE.map(d => `
+    <a data-go="${d.id}" class="card block cursor-pointer px-6 py-5 transition hover:shadow-md">
+      <div class="flex flex-wrap items-center gap-2"><h3 class="font-semibold">${d.name}</h3><span class="chip ${d.status[1]}">${d.status[0]}</span>
+        ${d.rejected ? '<span class="chip bg-red-100 text-red-800 dark:bg-red-400/15 dark:text-red-200">1 declined</span>' : ''}</div>
+      <p class="mt-0.5 text-sm text-soft">${d.when} · starts ${d.rel}</p>
+      <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+        ${d.aff.map(a => `<span class="flex items-center gap-2 text-sm">${a[0]}<span class="flex items-center gap-1.5 text-xs font-medium text-soft"><span class="dot ${a[1]}"></span>${a[2]}</span></span>`).join('')}
+        <span class="ms-auto flex items-center gap-2"><span class="flex h-1.5 w-24 overflow-hidden rounded-full bg-muted"><span class="h-full rounded-full ${d.rejected?'bg-red-500':'bg-green-600'}" style="width:${d.ok/d.of*100}%"></span></span><span class="text-xs font-medium text-soft">${d.ok}/${d.of} approved</span></span>
+      </div>
+      <div class="mt-3 flex flex-wrap gap-1.5">${d.tags.map(t=>`<span class="chip bg-muted text-ink">${t}</span>`).join('')}</div>
+    </a>`).join('');
+}
+function renderApprovers() {
+  const icon = { ok:'<span class="text-green-600">✓</span>', wait:'<span class="text-amber-600">◷</span>', no:'<span class="text-red-600">✕</span>' };
+  $('#approverList').innerHTML = APPROVERS.map(a => `
+    <div class="flex items-center gap-3 rounded-2xl px-2 py-2 hover:bg-muted/60">
+      <span class="av h-8 w-8 text-xs">${a[0]}</span>
+      <div class="min-w-0 flex-1"><p class="truncate text-sm font-medium">${a[1]}</p><p class="truncate text-xs text-soft">${a[2]}</p></div>
+      ${icon[a[3]]}
+      ${a[3]==='wait' ? `<span class="admin-only flex gap-1"><button class="rounded-full border border-line px-2 py-0.5 text-xs">Send again</button><button onclick="openDlg()" class="rounded-full border border-line px-2 py-0.5 text-xs">Record</button></span>` : ''}
+    </div>`).join('');
+}
+function renderCal() {
+  $('#calRows').innerHTML = CAL.map(([name, bars]) => `
+    <div class="relative grid h-14 grid-cols-[160px_repeat(7,1fr)] border-b border-line last:border-0">
+      <div class="flex items-center p-3 text-sm font-medium">${name}</div>
+      ${Array.from({length:7},(_,i)=>`<div class="border-s border-line ${i===3?'bg-tint/40':''}"></div>`).join('')}
+      ${bars.filter(b=>b[3]).map(([day,start,len,cls,label]) => {
+        const left = `calc(160px + (100% - 160px) * ${(day + start)/7})`;
+        const width = `max(70px, calc((100% - 160px) * ${len/7}))`;
+        return `<a data-go="detail" class="absolute top-3 h-8 cursor-pointer truncate rounded-lg border px-2 text-xs font-semibold leading-8 ${cls}" style="inset-inline-start:${left};width:${width}">${label}</a>`;
+      }).join('')}
+      ${name==='Billing API'?'<div class="absolute bottom-0 top-0 w-0.5 bg-red-500" style="inset-inline-start:calc(160px + (100% - 160px) * 3.45/7)"></div>':''}
+    </div>`).join('');
+}
+function renderRem() {
+  const opts = [['1 week',0],['2 days',0],['24 hours',1],['8 hours',0],['3 hours',1],['1 hour',0],['30 min',1],['10 min',0]];
+  $('#remChips').innerHTML = opts.map(([l,on]) => `<button onclick="this.classList.toggle('bg-brand');this.classList.toggle('text-brandfg');this.classList.toggle('border-brand')" class="rounded-full border px-4 py-2 text-sm font-medium ${on?'bg-brand text-brandfg border-brand':'border-line bg-card text-soft'}">${l}</button>`).join('');
+}
+function renderNotes() {
+  const tagCls = { Agreed:'bg-green-100 text-green-900', New:'bg-sky-100 text-sky-900' };
+  $('#notesList').innerHTML = Object.entries(NOTES).map(([n,[scr,tag,txt]]) => `
+    <li class="flex gap-3 rounded-xl bg-white/70 p-3 dark:bg-black/20"><span class="pin" data-n="${n}">${n}</span>
+      <div><span class="chip ${tagCls[tag]} mb-1">${tag}</span> <span class="text-[11px] text-violet-700/70 dark:text-violet-300/70">${$('#screenSel option[value='+scr+']').textContent}</span><p class="text-[13px] leading-relaxed text-stone-700 dark:text-stone-200">${txt}</p></div></li>`).join('');
+  $('#noteCount').textContent = Object.keys(NOTES).length;
+}
+
+function show(id, opts={}) {
+  $$('.screen').forEach(s => s.classList.toggle('on', s.id === 's-'+id));
+  $('#screenSel').value = id;
+  const bare = ['login','approve','email'].includes(id);
+  $('#appHeader').classList.toggle('hidden', bare);
+  $$('.nav').forEach(n => { const on = n.dataset.go === id; n.classList.toggle('bg-tint', on); n.classList.toggle('text-tintfg', on); n.classList.toggle('text-soft', !on); });
+  if (id === 'settings') {
+    const w = !!opts.welcome;
+    $('#settingsTitle').textContent = w ? 'Welcome, Omer!' : 'Settings';
+    $('#welcomeLine').classList.toggle('hidden', !w);
+    $('#pwCard').classList.toggle('ring-2', w); $('#pwCard').classList.toggle('ring-orange-300', w);
+  }
+  try { history.replaceState(null, '', '#'+id); } catch {}
+  window.scrollTo(0,0);
+}
+function applyRole() {
+  $$('.admin-only,.user-only,.viewer-only').forEach(e => e.style.display = e.classList.contains(role+'-only') ? '' : 'none');
+  $$('.role').forEach(b => { const on = b.dataset.role===role; b.classList.toggle('bg-violet-600', on); b.classList.toggle('text-white', on); });
+}
+function openDlg(){ $('#recordDlg').style.display='grid'; }
+function openPp(){ $('#ppDlg').style.display='grid'; }
+function closeDlg(){ $('#recordDlg').style.display='none'; $('#ppDlg').style.display='none'; }
+const HE = { app:'השבתות', 'nav.downtimes':'השבתות', 'nav.calendar':'לוח שנה', 'nav.groups':'קבוצות', 'nav.users':'משתמשים', plan:'+ תכנון השבתה',
+  readonly:'צופה · קריאה בלבד', hello:'בוקר טוב, נועה', attn:'דורשות טיפול', attnTitle:'ממתין להחלטה שלך', yourApproval:'ממתין לאישור שלך', upcoming:'קרובות',
+  planTitle:'תכנון השבתה', s1:'1. מה ומתי', s2:'2. מה מושפע', s3:'3. מי צריך לדעת', draft:'שמירה כטיוטה (ללא מיילים)', send:'תכנון ושליחת מיילים' };
+let lang = 'en';
+function setLang(l) {
+  lang = l; document.documentElement.lang = l; document.documentElement.dir = l==='he' ? 'rtl' : 'ltr';
+  $$('[data-i18n]').forEach(e => { if (!e.dataset.en) e.dataset.en = e.textContent; e.textContent = l==='he' ? (HE[e.dataset.i18n] || e.dataset.en) : e.dataset.en; });
+}
+function approveDone(ok){
+  $('#approveCard').innerHTML = `<div class="py-6 text-center"><div class="mx-auto mb-3 grid h-14 w-14 place-items-center rounded-full ${ok?'bg-green-100 text-green-700':'bg-stone-200 text-stone-700'} text-2xl">${ok?'✓':'✕'}</div><h1 class="text-xl font-bold">${ok?'Thanks, you approved it.':'Got it, you declined.'}</h1><p class="mt-1 text-sm text-soft">${ok?'We\'ll remind you before it starts.':'The admins were told already. You can close this page.'}</p>${ok?'':`<div class="mt-5 space-y-2 text-start"><label class="lbl">Why not? <span class="font-normal text-soft">(optional, helps them reschedule)</span></label><textarea class="input" rows="2" placeholder="e.g. Month-end billing run that night"></textarea><button class="btn btn-out w-full justify-center" onclick="this.parentElement.innerHTML='<p class=&quot;text-center text-sm&quot;>✓ Reason added</p>'">Add reason</button></div>`}<button class="mt-4 text-sm underline" onclick="location.reload()">Changed your mind?</button></div>`;
+}
+
+document.addEventListener('click', e => {
+  const go = e.target.closest('[data-go]');
+  if (go) { e.preventDefault(); show(go.dataset.go, { welcome: go.dataset.welcome }); return; }
+  const pin = e.target.closest('.pin');
+  if (pin) {
+    const n = pin.dataset.n, inDrawer = pin.closest('#notes');
+    if (inDrawer) { show(NOTES[n][0]); const t = $(`main .pin[data-n="${n}"]`) || $(`header .pin[data-n="${n}"]`); if (t) { t.scrollIntoView({block:'center'}); t.parentElement.classList.add('flash'); setTimeout(()=>t.parentElement.classList.remove('flash'),1300);} }
+    else { $('#notes').classList.remove('hidden'); const li = $(`#notesList .pin[data-n="${n}"]`).closest('li'); li.scrollIntoView({block:'center'}); li.classList.add('flash'); setTimeout(()=>li.classList.remove('flash'),1300); }
+    return;
+  }
+  const lt = e.target.closest('.lt');
+  if (lt) { $$('.lt').forEach(b => b.classList.toggle('bg-card', b===lt)); $$('.lp').forEach(p => p.classList.toggle('hidden', p.dataset.lp !== lt.dataset.lt)); }
+  const r = e.target.closest('.role'); if (r) { role = r.dataset.role; applyRole(); }
+});
+$('#screenSel').onchange = e => show(e.target.value);
+$('#notesTgl').onclick = () => $('#notes').classList.toggle('hidden');
+$('#pinsTgl').onchange = e => document.body.classList.toggle('nopins', !e.target.checked);
+$('#langTgl').onclick = () => setLang(lang==='en' ? 'he' : 'en');
+$('#themeTgl').onclick = () => document.documentElement.classList.toggle('dark');
+$('#recordDlg').onclick = e => { if (['recordDlg','ppDlg'].includes(e.target.id)) closeDlg(); };
+
+renderList(); renderApprovers(); renderCal(); renderRem(); renderNotes();
+$$('.lt')[0].classList.add('bg-card');
+applyRole();
+show((location.hash||'#dash').slice(1) in NOTES ? 'dash' : ((location.hash||'#dash').slice(1)));
+</script>
+</body>
+</html>
