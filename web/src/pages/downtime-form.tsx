@@ -26,7 +26,10 @@ interface AffectedRow {
   note: string
 }
 
-const newRow = (severity = ''): AffectedRow => ({ key: crypto.randomUUID(), target: '', severity, note: '' })
+let uidSeq = 0
+// crypto.randomUUID only exists in secure contexts (HTTPS/localhost), not on plain http://<ip>
+const uid = () => `r${Date.now().toString(36)}${(uidSeq++).toString(36)}`
+const newRow = (severity = ''): AffectedRow => ({ key: uid(), target: '', severity, note: '' })
 
 async function upsertByName(collection: 'targets' | 'tags', names: string[], known: CatalogItem[]) {
   const ids = new Map(known.map((k) => [k.name.toLowerCase(), k.id]))
