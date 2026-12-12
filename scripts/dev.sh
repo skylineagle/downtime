@@ -37,6 +37,13 @@ echo "▶ PocketBase 127.0.0.1:8090"
   DEV_ADMIN_EMAIL="${DEV_ADMIN_EMAIL:-noa.peretz@corp.local}" \
   go run . serve --automigrate --dev --http=127.0.0.1:8090) &
 
+# The first Go build can take a minute; open the app only once its API answers.
+PB=$!
+until curl -fs -o /dev/null http://127.0.0.1:8090/api/health; do
+  kill -0 "$PB" 2>/dev/null || { echo "PocketBase failed to start" >&2; exit 1; }
+  sleep 0.5
+done
+
 echo "▶ Web        $URL   (dashboard: $URL/_/)"
 (cd web && { [[ -d node_modules ]] || bun install; } && bun run dev --host "$IP" --port 5173 --strictPort) &
 
