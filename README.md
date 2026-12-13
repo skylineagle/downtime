@@ -4,19 +4,31 @@
 
 Plan, approve and announce downtime for services, sites and systems. Self-hosted, works airgapped.
 
+[Watch the 27-second walkthrough](media/downtime-launch.mp4) · [Preview sign-in](designs/sign-in.png)
+
 ## How it fits together
 
 One container, one data volume:
 
 - **server/**: PocketBase with a thin Go wrapper. It provides the database (SQLite), auth, realtime, the admin dashboard (`/_/`), and the custom logic:
-  - Go (`directory.go`, `routes.go`) handles **LDAP only**: AD people search and "Windows" login. PocketBase's JS runtime has no raw TCP/TLS sockets, so no LDAP client can run there.
-  - `pb_hooks/approvals.pb.js`: approve links, in-app decisions, recording answers given by phone, re-send, auto-creating users, setting a password
+  - Go (`directory.go`, `routes.go`) handles AD people search, participant registration by email and "Windows" login. PocketBase's JS runtime has no raw TCP/TLS sockets, so no LDAP client can run there.
+  - `pb_hooks/approvals.pb.js`: approve links, in-app decisions, recording answers given by phone, re-send, setting a password
   - `pb_hooks/notifications.pb.js`: invite emails over SMTP, auto-approve once everyone says yes, a cron job every minute that moves approved → started → finished and sends personal reminders
   - `pb_migrations/`: the schema, as versioned JS migrations
 - **web/**: Vite + React + shadcn/ui single-page app. It's built into `server/pb_public` and served by PocketBase from the same origin.
 
 Login options: Windows (AD) password, an emailed one-time code, or a local password that people can set after their first login.
-Approve links contain a single-use token. Opening the link only shows the request; the decision is a button press on that page, so mail scanners can't approve by accident.
+Resending an approval request replaces its previous link. Approvers can change their answer using the current link. Opening the link only shows the request; the decision is a button press on that page, so mail scanners can't approve by accident.
+
+## Planning and closing a window
+
+Use **Details**, **Schedule**, **Impact** and **People** to create or copy a downtime. Schedule uses local time and supports exact entry, 15-minute adjustments and duration presets. Changing the start keeps the selected duration. You can move between steps and save a draft from any step. Editing an existing record keeps all fields on one page.
+
+The dashboard ring counts people who responded, including those who declined. Check the status badge to see whether the window is approved. Once a window finishes, an admin can save one handoff note in Activity. Everyone with access to that downtime can read the note. Use a comment for follow-up corrections.
+
+## Adding someone outside the directory
+
+As an admin, open **Add person or group** under **Needs to approve** or **Keep informed** and paste one email address. You can also type it and choose **Add by email**. The address appears immediately. Saving reuses a matching account or creates a regular user. Drafts send no invitations until published. Approvers can respond from their email, and either kind of participant can sign in with an emailed code. Check the address before publishing, since an external recipient will receive downtime details.
 
 ## Development
 
@@ -36,6 +48,23 @@ make dev
 - Noa Peretz is made an app admin. To pick someone else: `DEV_ADMIN_EMAIL=dana.levi@corp.local make dev`.
 - SMTP, the superuser and the app URL are set up by `server/dev.go` from `DEV_*` variables. These are dev only; production never sets them.
 - Localhost only, without Tailscale: `make dev-server` and `make dev-web`.
+
+### End-to-end tests
+
+With Go, Bun, Node.js and Bash installed, run the following from the repository root.
+
+```sh
+cd web
+bun install --frozen-lockfile
+bunx playwright install --with-deps chromium
+bun run e2e
+```
+
+Playwright builds the app into a temporary directory, runs a fresh PocketBase database with the mock directory and captures SMTP locally. Leave loopback ports 18090, 11025 and 18025 free. Each run starts from scratch. Use `bun run e2e downtime` to focus on planning, or replace `downtime` with `additional`, `groups`, `login`, `settings` or `smtp`. Failure traces in `web/test-results` can contain temporary sign-in and approval links.
+
+The Chromium suite covers admin planning and lifecycle actions, member and viewer permissions, email participation, directory groups, settings and sign-in. An isolated test hook runs the real scheduled job on demand. Live AD, external SMTP delivery and calendar clients require separate integration checks.
+
+Run `bun run e2e:coverage` from `web/` to produce browser, Go and custom route reports. See the [coverage matrix](web/e2e/COVERAGE.md) for what the tests verify and where the measurements stop. GitHub Actions retains the reports for seven days.
 
 ### Schema changes and migrations
 
@@ -118,7 +147,7 @@ Open `https://<host>/_/`. The first visit asks you to create a **superuser**. Th
 
 Then go through these settings:
 
-1. **Settings → Mail settings**: SMTP (next section). Send yourself a test email with the button there.
+1. **Settings → Mail settings**: configure SMTP (next section).
 2. **Settings → Application**: set the app name and URL. PocketBase uses these in its own emails, such as the sign-in code.
 3. **Settings → Backups**: turn on scheduled backups (next sections).
 
@@ -128,7 +157,7 @@ The app sends every email (invites with calendar attachments, approval requests,
 
 | Field | Value |
 |---|---|
-| Sender name | Shown as the "from" name, e.g. `Downtime`. The app's own sender name (Settings → App defaults) is shown in the email body. |
+| Sender name | Shown as the "from" name in PocketBase emails. Downtime notifications and SMTP test emails use the sender name from the app's Settings → App defaults when set. |
 | Sender address | A real mailbox or shared mailbox, e.g. `downtime@corp.local`. Replies go here, so a shared mailbox someone reads is best. |
 | Use SMTP | on |
 | Host / Port | See the options below. |
@@ -142,7 +171,7 @@ Pick **one** of these with your Exchange admin:
 - **Exchange Online / Microsoft 365** (only if the network can reach it). Host `smtp.office365.com`, port `587`, StartTLS, with a licensed mailbox's username and password. *SMTP AUTH* must be enabled for that mailbox. Microsoft is phasing out basic auth for SMTP, so a relay connector is the long-term choice.
 
 Checks after setup:
-- **Test email** (button in Mail settings) arrives.
+- Sign in to Downtime as an app admin, open **Settings → SMTP test**, and click **Send test email**. The app uses the configured relay and sends only to your account email. When the relay accepts the message, check your inbox.
 - Plan a test downtime with yourself as approver. The invite arrives with an **`invite.ics`** attachment. Opening it adds the downtime to your Outlook calendar, and later changes or cancellations update that same calendar entry.
 - If mail lands in Junk, ask the Exchange admin to allow the sender address, or add it to safe senders through policy.
 - If emails don't arrive, check `docker compose logs downtime` for SMTP errors. Most problems are a relay connector that doesn't include the host IP, or a sender address the account may not send as.
