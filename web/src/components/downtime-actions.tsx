@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useAction } from '@/lib/queries'
 import { Loader2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { toast } from 'sonner'
+import { toast } from '@yusufceng1z/ding-react'
 import { UserAvatar } from '@/components/bits'
 import { DateTimeField } from '@/components/date-time'
 import { PeopleSearch, ensureUsers, type PickedPerson } from '@/components/pickers'
@@ -157,7 +157,7 @@ export function SwapDialog({ d, open, onOpenChange }: { d: Downtime; open: boole
                 <UserAvatar name={to.name} className="size-6" /> {to.name}
               </span>
             )}
-            <PeopleSearch label={t('common.add')} taken={taken} withGroups={false} onPick={(p) => setTo(p[0] ?? null)} />
+            <PeopleSearch label={t('common.add')} taken={taken} withGroups={false} allowEmail onPick={(p) => setTo(p[0] ?? null)} />
           </div>
         </div>
         <DialogFooter>

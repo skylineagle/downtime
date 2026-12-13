@@ -1,9 +1,10 @@
+import { celebrate } from '@/lib/celebrate'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, ArrowLeft, Loader2, Mail, Plus, Sparkles, Trash2 } from 'lucide-react'
-import { AnimatePresence, motion } from 'motion/react'
-import { useMemo, useState, type FormEvent } from 'react'
+import { AlertTriangle, ArrowLeft, ArrowRight, Loader2, Mail, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
-import { toast } from 'sonner'
+import { toast } from '@yusufceng1z/ding-react'
 import { DateTimeField } from '@/components/date-time'
 import {
   CatalogCombobox, ensureUsers, PeopleChips, PeopleSearch, personFromUser, TagPicker, type CatalogItem, type PickedPerson,
@@ -16,7 +17,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { useFormat, useI18n } from '@/lib/i18n'
 import { affected, participants, pb, type Downtime } from '@/lib/pb'
 import { useAction, fetchGroupSuggestions, fetchOverlaps, useDowntime, useGroups, useSeverities, useTags, useTargets } from '@/lib/queries'
-import { cn } from '@/lib/utils'
+import { cn, normalizeEmail } from '@/lib/utils'
 
 interface AffectedRow {
   key: string
@@ -25,6 +26,8 @@ interface AffectedRow {
   severity: string // severity id
   note: string
 }
+
+const focusSteps = ['focus.details', 'focus.schedule', 'focus.impact', 'focus.people'] as const
 
 let uidSeq = 0
 // crypto.randomUUID only exists in secure contexts (HTTPS/localhost), not on plain http://<ip>
@@ -99,6 +102,18 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   const [approvers, setApprovers] = useState<PickedPerson[]>(() => pickPeople(existing, 'approve'))
   const [informed, setInformed] = useState<PickedPerson[]>(() => pickPeople(existing, 'inform'))
   const { run, busy: saving } = useAction()
+  const [step, setStep] = useState(0)
+  const [checked, setChecked] = useState<number[]>([])
+  const [missing, setMissing] = useState({ start: false, end: false })
+  const form = useRef<HTMLFormElement>(null)
+  const previousStep = useRef(step)
+  const stepHeading = useRef<HTMLHeadingElement>(null)
+  const reduceMotion = useReducedMotion()
+
+  useEffect(() => {
+    if (previousStep.current !== step) stepHeading.current?.focus({ preventScroll: true })
+    previousStep.current = step
+  }, [step])
 
   const updateRow = (key: string, patch: Partial<AffectedRow>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)))
 
@@ -123,15 +138,19 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   })
 
   // Someone in both lists only approves.
-  const approverEmails = new Set(approvers.map((p) => p.email))
-  const informedOnly = informed.filter((p) => !approverEmails.has(p.email))
-  const taken = new Set([...approverEmails, ...informedOnly.map((p) => p.email)])
+  const approverEmails = new Set(approvers.map((p) => normalizeEmail(p.email)))
+  const informedOnly = informed.filter((p) => !approverEmails.has(normalizeEmail(p.email)))
+  const taken = new Set([...approverEmails, ...informedOnly.map((p) => normalizeEmail(p.email))])
 
   const addTo = (list: 'approve' | 'inform', people: PickedPerson[]) => {
     const set = list === 'approve' ? setApprovers : setInformed
     set((cur) => {
-      const seen = new Set(cur.map((p) => p.email))
-      return [...cur, ...people.filter((p) => !seen.has(p.email))]
+      const byEmail = new Map(cur.map((p) => [normalizeEmail(p.email), p]))
+      for (const person of people) {
+        const key = normalizeEmail(person.email)
+        if (!byEmail.has(key)) byEmail.set(key, person)
+      }
+      return [...byEmail.values()]
     })
   }
 
@@ -139,12 +158,13 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
     const g = groups.find((x) => x.id === s.groupId)
     if (!g) return false
     const list = s.kind === 'approve' ? approvers : informed
-    return !(g.expand?.members ?? []).every((m) => list.some((p) => p.email === m.email))
+    return !(g.expand?.members ?? []).every((m) => list.some((p) => normalizeEmail(p.email) === normalizeEmail(m.email)))
   })
 
   const minutes = start && end ? Math.round((end.getTime() - start.getTime()) / 60000) : 0
   const quick = (m: number | 'night') => {
     if (!start) return
+    setMissing({ start: false, end: false })
     if (m === 'night') {
       const s = new Date(start)
       s.setHours(22, 0, 0, 0)
@@ -156,18 +176,48 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
     } else setEnd(new Date(start.getTime() + m * 60000))
   }
 
-  async function save(asDraft: boolean, e?: FormEvent) {
-    e?.preventDefault()
-    if (!name.trim()) return toast.error(t('form.needName'))
-    if (!start || !end || end <= start) return toast.error(t('form.needTimes'))
-    const filled = rows.filter((r) => r.target.trim())
-    if (filled.some((r) => !r.severity)) return toast.error(t('form.needSeverity'))
-    await run(asDraft ? 'draft' : 'send', async () => {
+  const filled = rows.filter((r) => r.target.trim())
+  const nameError = !name.trim() ? 'form.needName' : undefined
+  const scheduleError = !start || !end || missing.start || missing.end
+    ? 'form.missingTimes' : end <= start ? 'form.needTimes' : undefined
+  const needsTarget = (row: AffectedRow) => !!row.note.trim() && !row.target.trim()
+  const impactError = rows.some(needsTarget) ? 'form.needTarget'
+    : filled.some((r) => !r.severity) ? 'form.needSeverity' : undefined
+  const errors = [nameError, scheduleError, impactError]
+  const invalid = (index: number) => checked.includes(index) && !!errors[index]
+
+  function showError(index: number) {
+    setChecked((previous) => previous.includes(index) ? previous : [...previous, index])
+    if (!editing) setStep(index)
+    requestAnimationFrame(() => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus())
+  }
+
+  function advance() {
+    if (errors[step]) return showError(step)
+    setStep(step + 1)
+  }
+
+  async function save(asDraft: boolean) {
+    if (nameError) return showError(0)
+    if (scheduleError || !start || !end) return showError(1)
+    if (impactError) return showError(2)
+    // Keep fast saves quiet. For slower operations show completed stages, not a timer.
+    let progress = 0
+    let notification: ReturnType<typeof toast.loading> | undefined
+    const delay = window.setTimeout(() => {
+      notification = toast.loading(t('form.saving'), { description: name.trim(), progress })
+    }, 450)
+    const report = (stage: number) => {
+      progress = stage / 5
+      if (notification !== undefined) toast.update(notification, { progress })
+    }
+    const saved = await run(asDraft ? 'draft' : 'send', async () => {
       const [tIds, tagIds, userIds] = await Promise.all([
         upsertByName('targets', filled.map((r) => r.target.trim()), targets),
         upsertByName('tags', tagNames, tags),
         ensureUsers([...approvers, ...informedOnly]),
       ])
+      report(1)
       const body = {
         name: name.trim(),
         description,
@@ -180,6 +230,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
         ? await pb.collection('downtimes').update<Downtime>(id!, body)
         : await pb.collection('downtimes').create<Downtime>({ ...body, status: 'draft' })
 
+      report(2)
       const oldAff = editing ? affected(existing!) : []
       const keep = new Set(filled.map((r) => r.id).filter(Boolean))
       await Promise.all(oldAff.filter((a) => !keep.has(a.id)).map((a) => pb.collection('downtime_affected').delete(a.id)))
@@ -189,6 +240,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
         else await pb.collection('downtime_affected').create(data)
       }
 
+      report(3)
       // Participants: one row per person. A kind change is remove + add, so the right email goes out.
       const oldParts = editing ? participants(existing!) : []
       const wanted = new Map<string, { kind: 'approve' | 'inform'; group?: string }>()
@@ -206,12 +258,17 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
         await pb.collection('downtime_participants').create({ downtime: d.id, user, kind: w.kind, group_name: w.group ?? '' })
       }
 
+      report(4)
       if (isDraft && !asDraft) await pb.collection('downtimes').update(d.id, { status: 'pending' })
 
       await qc.invalidateQueries()
-      toast.success(editing ? t('common.saved') : asDraft ? t('form.drafted') : t('form.created'))
       navigate(`/downtimes/${d.id}`)
     })
+    window.clearTimeout(delay)
+    if (notification !== undefined) toast.dismiss(notification)
+    if (!saved) return
+    if (isDraft && !asDraft) celebrate('plan', t('stamp.plan'), name.trim())
+    else toast.success(editing ? t('common.saved') : t('form.drafted'))
   }
 
   const fresh = [...approvers, ...informedOnly].filter((p) => !p.userId).length
@@ -219,174 +276,279 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   const isDraft = !editing || existing?.status === 'draft'
   const targetName = (tid: string) => targets.find((x) => x.id === tid)?.name ?? ''
 
-  return (
-    <form onSubmit={(e) => save(false, e)} className="mx-auto max-w-3xl space-y-6">
-      <Link to={editing ? `/downtimes/${id}` : '/'} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4 rtl:rotate-180" /> {t('common.back')}
-      </Link>
-      <div>
-        <h1 className="text-3xl font-extrabold tracking-tight">{t(editing ? 'form.editTitle' : copyId ? 'form.copyTitle' : 'form.newTitle')}</h1>
-        <p className="mt-1 text-muted-foreground">{t('form.subtitle')}</p>
-      </div>
+  function submit(e: FormEvent) {
+    e.preventDefault()
+    if (saving) return
+    if (!editing && step < focusSteps.length - 1) advance()
+    else void save(false)
+  }
 
-      {/* 1. what and when */}
-      <section className="space-y-4 rounded-3xl border bg-card p-6">
-        <h2 className="font-bold">{t('form.s1')}</h2>
-        <div className="space-y-2">
-          <Label htmlFor="name">{t('form.name')}</Label>
-          <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder={t('form.namePh')} required />
+  function heading(index: number, editLabel: 'focus.schedule' | 'form.s1' | 'form.s2' | 'form.s3') {
+    return (
+      <h2 ref={editing ? undefined : stepHeading} tabIndex={editing ? undefined : -1} className={cn('font-bold', !editing && 'scroll-mt-24 text-xl')}>
+        {t(editing ? editLabel : focusSteps[index])}
+      </h2>
+    )
+  }
+
+  const details = (
+    <section className="space-y-4 rounded-3xl border bg-card p-4 sm:p-6">
+      {heading(0, 'form.s1')}
+      <div className="space-y-2">
+        <Label htmlFor="name">{t('form.name')}</Label>
+        <Input id="name" aria-invalid={invalid(0)} aria-describedby={invalid(0) ? 'name-error' : undefined} value={name} onChange={(e) => setName(e.target.value)} placeholder={t('form.namePh')} required />
+        {invalid(0) && <p id="name-error" role="alert" className="text-sm text-destructive">{t('form.needName')}</p>}
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="desc">
+          {t('form.details')} <span className="font-normal text-muted-foreground">{t('common.optional')}</span>
+        </Label>
+        <Textarea id="desc" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t('form.detailsPh')} />
+      </div>
+      <div className="space-y-2">
+        <Label>{t('form.tags')}</Label>
+        <TagPicker items={tags} value={tagNames} onChange={setTagNames} />
+      </div>
+    </section>
+  )
+
+  const schedule = (
+    <section className="space-y-4 rounded-3xl border bg-card p-4 sm:p-6">
+      <div className="flex items-center justify-between gap-2">
+        {heading(1, 'focus.schedule')}
+        <span className="text-xs text-muted-foreground">{Intl.DateTimeFormat().resolvedOptions().timeZone.replaceAll('_', ' ')}</span>
+      </div>
+      <div className="schedule-fields grid gap-3 sm:grid-cols-2">
+        <div className="min-w-0 space-y-2 rounded-2xl bg-muted/60 p-3">
+          <Label htmlFor="starts">{t('form.starts')}</Label>
+          <DateTimeField
+            id="starts" label={t('form.starts')} empty={missing.start}
+            onClear={() => setMissing({ ...missing, start: true })}
+            invalid={invalid(1) && (!start || missing.start)}
+            value={start}
+            onChange={(s) => {
+              setMissing({ start: false, end: false })
+              const len = start && end ? end.getTime() - start.getTime() : 2 * 3600_000
+              setStart(s)
+              setEnd(new Date(s.getTime() + Math.max(len, 15 * 60000)))
+            }}
+          />
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-            <Label>{t('form.starts')}</Label>
-            <DateTimeField
-              value={start}
-              onChange={(s) => {
-                const len = start && end ? end.getTime() - start.getTime() : 2 * 3600_000
-                setStart(s)
-                setEnd(new Date(s.getTime() + Math.max(len, 15 * 60000)))
-              }}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label>{t('form.ends')}</Label>
-            <DateTimeField value={end} onChange={setEnd} />
-          </div>
+        <div className="min-w-0 space-y-2 rounded-2xl bg-muted/60 p-3">
+          <Label htmlFor="ends">{t('form.ends')}</Label>
+          <DateTimeField id="ends" label={t('form.ends')} empty={missing.end}
+            onClear={() => setMissing({ ...missing, end: true })}
+            invalid={invalid(1) && (!end || missing.end || scheduleError === 'form.needTimes')}
+            value={end} onChange={(date) => { setMissing({ ...missing, end: false }); setEnd(date) }} />
         </div>
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-muted-foreground">{t('form.quick')}</span>
-          {[30, 60, 120, 240].map((m) => (
-            <button key={m} type="button" onClick={() => quick(m)} className={cn('rounded-full px-3 py-1 font-semibold transition', minutes === m ? 'bg-accent text-accent-foreground' : 'bg-muted hover:bg-secondary')}>
-              {f.duration(m)}
-            </button>
-          ))}
-          <button type="button" onClick={() => quick('night')} className="rounded-full bg-muted px-3 py-1 font-semibold hover:bg-secondary">
-            {t('form.allNight')}
+      </div>
+      <div className="duration-options flex flex-wrap items-center gap-2 text-xs">
+        <span className="font-semibold">{t('form.quick')}</span>
+        {!scheduleError && minutes > 0 && <span aria-live="polite" className="ms-auto text-sm font-bold text-accent-foreground">{t('form.length', { len: f.duration(minutes) })}</span>}
+        <div className="flex w-full flex-wrap gap-2">
+        {[30, 60, 120, 240].map((m) => (
+          <button key={m} type="button" aria-pressed={minutes === m && !scheduleError} onClick={() => quick(m)} className={cn('rounded-full px-3 py-2 font-semibold transition', minutes === m && !scheduleError ? 'bg-accent text-accent-foreground' : 'bg-muted hover:bg-secondary')}>
+            {f.duration(m)}
           </button>
-          {minutes > 0 && <span className="ms-auto text-sm text-muted-foreground">{t('form.length', { len: f.duration(minutes) })}</span>}
+        ))}
+        <button type="button" onClick={() => quick('night')} className="rounded-full bg-muted px-3 py-2 font-semibold hover:bg-secondary">
+          {t('form.allNight')}
+        </button>
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="desc">
-            {t('form.details')} <span className="font-normal text-muted-foreground">{t('common.optional')}</span>
-          </Label>
-          <Textarea id="desc" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t('form.detailsPh')} />
-        </div>
-        <div className="space-y-2">
-          <Label>{t('form.tags')}</Label>
-          <TagPicker items={tags} value={tagNames} onChange={setTagNames} />
-        </div>
-      </section>
+      </div>
+      {invalid(1) && scheduleError && <p role="alert" id="time-error" className="text-sm text-destructive">{t(scheduleError)}</p>}
+    </section>
+  )
 
-      {/* 2. affected */}
-      <section className="space-y-3 rounded-3xl border bg-card p-6">
-        <h2 className="font-bold">{t('form.s2')}</h2>
-        <p className="-mt-2 text-sm text-muted-foreground">{t('form.affectedHint')}</p>
-        <AnimatePresence initial={false}>
-          {rows.map((r) => (
-            <motion.div key={r.key} layout initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
-              <div className="space-y-2 rounded-2xl bg-muted/60 p-3">
-                <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_180px_36px]">
-                  <CatalogCombobox items={targets} value={r.target} onChange={(v) => updateRow(r.key, { target: v })} placeholder={t('form.systemPh')} />
-                  <Select value={r.severity} onValueChange={(v) => updateRow(r.key, { severity: v })}>
-                    <SelectTrigger className="w-full bg-card">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {severities.map((s) => (
-                        <SelectItem key={s.id} value={s.id}>
-                          <span className="size-2 rounded-full" style={{ background: s.color }} />
-                          {f.severity(s)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <Button type="button" variant="ghost" size="icon" aria-label={t('common.remove')} disabled={rows.length === 1} onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}>
-                    <Trash2 />
-                  </Button>
-                </div>
-                <Input className="bg-card" value={r.note} onChange={(e) => updateRow(r.key, { note: e.target.value })} placeholder={t('form.notePh')} />
+  const impact = (
+    <section className="space-y-3 rounded-3xl border bg-card p-4 sm:p-6">
+      {heading(2, 'form.s2')}
+      <p className="-mt-2 text-sm text-muted-foreground">{t('form.affectedHint')}</p>
+      <AnimatePresence initial={false}>
+        {rows.map((r) => (
+          <motion.div key={r.key} layout={!reduceMotion} initial={reduceMotion ? false : { opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={reduceMotion ? undefined : { opacity: 0, height: 0 }} className="overflow-hidden">
+            <div className="space-y-2 rounded-2xl bg-muted/60 p-3">
+              <div className="grid grid-cols-[minmax(0,1fr)_36px] gap-2 max-sm:[&>*:first-child]:col-span-2 sm:grid-cols-[minmax(0,1fr)_180px_36px]">
+                <CatalogCombobox errorId={invalid(2) && needsTarget(r) ? `target-error-${r.key}` : undefined} items={targets} value={r.target} onChange={(v) => updateRow(r.key, { target: v })} placeholder={t('form.systemPh')} />
+                <Select value={r.severity} onValueChange={(v) => updateRow(r.key, { severity: v })}>
+                  <SelectTrigger aria-label={t('form.severity')} aria-invalid={invalid(2) && !!r.target.trim() && !r.severity} aria-describedby={invalid(2) && !!r.target.trim() && !r.severity ? `severity-error-${r.key}` : undefined} className="w-full bg-card">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent position="popper" align="start" className="rounded-2xl p-1.5">
+                    {severities.map((s) => (
+                      <SelectItem className="min-h-9 rounded-xl ps-3 pe-9" key={s.id} value={s.id}>
+                        <span className="size-2 rounded-full" style={{ background: s.color }} />
+                        {f.severity(s)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button type="button" variant="ghost" size="icon" aria-label={t('common.remove')} disabled={rows.length === 1} onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}>
+                  <Trash2 />
+                </Button>
               </div>
-            </motion.div>
-          ))}
-        </AnimatePresence>
-        <div className="flex flex-wrap items-center gap-3">
-          <Button type="button" variant="outline" className="rounded-full" onClick={() => setRows((rs) => [...rs, newRow(defaultSeverity)])}>
-            <Plus /> {t('form.addAnother')}
-          </Button>
-          <span className="text-xs text-muted-foreground">{t('form.severityHint')}</span>
-        </div>
-        <AnimatePresence>
-          {overlaps.map((o) => (
-            <motion.div key={o.id + o.target} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
-              <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-              <span>{t('form.overlap', { target: targetName(o.target), name: o.name, when: f.range(o.start, o.end) })}</span>
-            </motion.div>
-          ))}
-        </AnimatePresence>
-      </section>
+              {invalid(2) && needsTarget(r) && <p id={`target-error-${r.key}`} role="alert" className="text-sm text-destructive">{t('form.needTarget')}</p>}
+              {invalid(2) && !!r.target.trim() && !r.severity && <p id={`severity-error-${r.key}`} role="alert" className="text-sm text-destructive">{t('form.needSeverity')}</p>}
+              <Input className="bg-card" value={r.note} onChange={(e) => updateRow(r.key, { note: e.target.value })} placeholder={t('form.notePh')} />
+            </div>
+          </motion.div>
+        ))}
+      </AnimatePresence>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="button" variant="outline" className="rounded-full" onClick={() => setRows((rs) => [...rs, newRow(defaultSeverity)])}>
+          <Plus /> {t('form.addAnother')}
+        </Button>
+        <span className="text-xs text-muted-foreground">{t('form.severityHint')}</span>
+      </div>
+      <AnimatePresence>
+        {overlaps.map((o) => (
+          <motion.div key={o.id + o.target} initial={reduceMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={reduceMotion ? undefined : { opacity: 0 }} className="flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+            <span>{t('form.overlap', { target: targetName(o.target), name: o.name, when: f.range(o.start, o.end) })}</span>
+          </motion.div>
+        ))}
+      </AnimatePresence>
+    </section>
+  )
 
-      {/* 3. people */}
-      <section className="space-y-5 rounded-3xl border bg-card p-6">
-        <h2 className="font-bold">{t('form.s3')}</h2>
-        <p className="-mt-3 text-sm text-muted-foreground">{t('form.peopleHint')}</p>
-        <AnimatePresence>
-          {visibleSuggestions.length > 0 && (
-            <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="flex flex-wrap items-center gap-2 rounded-2xl bg-accent/60 p-3 text-sm">
-              <Sparkles className="size-4 text-primary" />
-              <span>{t('form.suggest', { systems: rows.map((r) => r.target).filter(Boolean).join(', ') })}</span>
-              {visibleSuggestions.map((s) => {
-                const g = groups.find((x) => x.id === s.groupId)!
-                return (
-                  <button
-                    key={s.groupId + s.kind}
-                    type="button"
-                    className="rounded-full bg-card px-3 py-1 font-medium shadow-sm transition hover:shadow"
-                    onClick={() => addTo(s.kind, (g.expand?.members ?? []).map((u) => personFromUser(u, g.name)))}
-                  >
-                    + {g.name} <span className="text-muted-foreground">· {t(s.kind === 'approve' ? 'form.suggestApprove' : 'form.suggestInform')}</span>
-                  </button>
-                )
-              })}
-            </motion.div>
-          )}
-        </AnimatePresence>
-        <div className="space-y-2">
-          <Label>{t('form.approvers')}</Label>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <PeopleChips value={approvers} onChange={setApprovers} />
-            <PeopleSearch label={t('form.addPerson')} taken={taken} onPick={(p) => addTo('approve', p)} />
-          </div>
-        </div>
-        <div className="space-y-2">
-          <Label>{t('form.informed')}</Label>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <PeopleChips value={informedOnly} onChange={(v) => setInformed([...v, ...informed.filter((p) => approverEmails.has(p.email))])} />
-            <PeopleSearch label={t('form.addPerson')} taken={taken} onPick={(p) => addTo('inform', p)} />
-          </div>
-          {informed.length !== informedOnly.length && <p className="text-xs text-muted-foreground">{t('form.bothLists')}</p>}
-        </div>
-      </section>
+  const summary = (
+    <div className={cn('flex items-center gap-3 rounded-3xl border p-5 text-sm', editing ? 'bg-card' : 'rounded-none border-0 border-t p-0 pt-2 text-xs')}>
+      <Mail className="size-5 shrink-0 text-primary" />
+      <p className="flex-1">
+        {editing && existing?.status !== 'draft'
+          ? t('form.summaryEdit')
+          : total === 0
+            ? t('form.summaryNone')
+            : t('form.summary', { total: tn('common.people', total), approve: approvers.length, fresh, inform: informedOnly.length })}
+      </p>
+    </div>
+  )
 
-      <div className="flex items-center gap-3 rounded-3xl border bg-card p-5 text-sm">
-        <Mail className="size-5 shrink-0 text-primary" />
-        <p className="flex-1">
-          {editing && existing?.status !== 'draft'
-            ? t('form.summaryEdit')
-            : total === 0
-              ? t('form.summaryNone')
-              : t('form.summary', { total: tn('common.people', total), approve: approvers.length, fresh, inform: informedOnly.length })}
-        </p>
+  const people = (
+    <section className="space-y-3 rounded-3xl border bg-card p-4 sm:p-6">
+      {heading(3, 'form.s3')}
+      <p className="text-sm text-muted-foreground">{t('form.peopleHint')}</p>
+      <AnimatePresence>
+        {visibleSuggestions.length > 0 && (
+          <motion.div initial={reduceMotion ? false : { opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={reduceMotion ? undefined : { opacity: 0 }} className="flex flex-wrap items-center gap-2 rounded-2xl bg-accent/60 p-3 text-sm">
+            <Sparkles className="size-4 text-primary" />
+            <span>{t('form.suggest', { systems: rows.map((r) => r.target).filter(Boolean).join(', ') })}</span>
+            {visibleSuggestions.map((s) => {
+              const g = groups.find((x) => x.id === s.groupId)!
+              return (
+                <button
+                  key={s.groupId + s.kind}
+                  type="button"
+                  className="rounded-full bg-card px-3 py-1 font-medium shadow-sm transition hover:shadow"
+                  onClick={() => addTo(s.kind, (g.expand?.members ?? []).map((u) => personFromUser(u, g.name)))}
+                >
+                  + {g.name} <span className="text-muted-foreground">· {t(s.kind === 'approve' ? 'form.suggestApprove' : 'form.suggestInform')}</span>
+                </button>
+              )
+            })}
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <div className="space-y-2">
+        <Label>{t('form.approvers')}</Label>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <PeopleChips value={approvers} onChange={setApprovers} />
+          <PeopleSearch label={t('form.addPerson')} taken={taken} allowEmail onPick={(p) => addTo('approve', p)} />
+        </div>
+      </div>
+      <div className="space-y-2">
+        <Label>{t('form.informed')}</Label>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <PeopleChips value={informedOnly} onChange={(v) => setInformed([...v, ...informed.filter((p) => approverEmails.has(normalizeEmail(p.email)))])} />
+          <PeopleSearch label={t('form.addPerson')} taken={taken} allowEmail onPick={(p) => addTo('inform', p)} />
+        </div>
+        {informed.length !== informedOnly.length && <p className="text-xs text-muted-foreground">{t('form.bothLists')}</p>}
+      </div>
+      {!editing && (
+        <div className="space-y-1 rounded-2xl bg-accent/60 p-3">
+          <h3 className="font-bold wrap-anywhere">{name.trim() || t('form.needName')}</h3>
+          <p className="text-sm">{start && end && !scheduleError ? f.range(start.toISOString(), end.toISOString(), true) : t(scheduleError ?? 'form.needTimes')}</p>
+          {filled.length > 0 && <p className="text-sm wrap-anywhere">{filled.map(row => row.target).join(' · ')}</p>}
+          {summary}
+        </div>
+      )}
+    </section>
+  )
+
+  return (
+    <form ref={form} onSubmit={submit} noValidate className={cn('mx-auto max-w-3xl', editing ? 'space-y-6' : 'planner')}>
+      <div className={editing ? 'space-y-4' : 'flex items-center gap-4'}>
+        <h1 className="text-3xl font-extrabold tracking-tight">{t(editing ? 'form.editTitle' : copyId ? 'form.copyTitle' : 'form.newTitle')}</h1>
+        <Link to={editing ? `/downtimes/${id}` : '/'} className="ms-auto text-sm text-muted-foreground hover:text-foreground">
+          {t('common.cancel')}
+        </Link>
+        {editing && <p className="mt-1 text-muted-foreground">{t('form.subtitle')}</p>}
       </div>
 
-      <div className="flex flex-wrap justify-end gap-3">
-        {isDraft && (
-          <Button type="button" variant="ghost" className="rounded-full" disabled={!!saving} onClick={() => save(true)}>
-            {saving === 'draft' && <Loader2 className="animate-spin" />} {t('form.saveDraft')}
+      {editing ? (
+        <>
+          {details}
+          {schedule}
+          {impact}
+          {people}
+          {summary}
+        </>
+      ) : (
+        <>
+          <div className="space-y-3">
+            <ol className="grid grid-cols-4 gap-1 sm:gap-2">
+              {focusSteps.map((label, index) => (
+                <li key={label}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    aria-current={index === step ? 'step' : undefined}
+                    className={cn('h-auto w-full whitespace-normal rounded-xl px-1 py-2 text-xs sm:text-sm', invalid(index) && 'text-destructive ring-1 ring-destructive', index === step && 'border-primary bg-accent text-accent-foreground')}
+                    disabled={!!saving}
+                    onClick={() => setStep(index)}
+                  >
+                    {t(label)}
+                  </Button>
+                </li>
+              ))}
+            </ol>
+            <div
+              role="progressbar"
+              aria-label={t(focusSteps[step])}
+              aria-valuemin={0}
+              aria-valuemax={focusSteps.length}
+              aria-valuenow={step + 1}
+              className="flex h-1.5 overflow-hidden rounded-full bg-muted"
+            >
+              <div className="rounded-full bg-primary motion-safe:transition-[width]" style={{ width: `${((step + 1) / focusSteps.length) * 100}%` }} />
+            </div>
+          </div>
+          <motion.div className="planner-panel" key={step} initial={reduceMotion ? false : { opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18 }}>
+            {[details, schedule, impact, people][step]}
+          </motion.div>
+        </>
+      )}
+
+      <div className="planner-actions flex flex-wrap justify-end gap-3">
+        {!editing && step > 0 && (
+          <Button type="button" variant="outline" className="me-auto rounded-full" disabled={!!saving} onClick={() => setStep(step - 1)}>
+            <ArrowLeft className="rtl:rotate-180" /> {t('common.back')}
           </Button>
         )}
-        <Button type="submit" size="lg" className="rounded-full px-6" disabled={!!saving}>
-          {saving === 'send' && <Loader2 className="animate-spin" />} {editing && existing?.status !== 'draft' ? t('form.submitEdit') : t('form.submit')}
-        </Button>
+        {isDraft && (
+          <Button type="button" variant="ghost" className="rounded-full" disabled={!!saving} aria-label={t('form.saveDraft')} onClick={() => save(true)}>
+            {saving === 'draft' && <Loader2 className="animate-spin" />} <span className="hidden sm:inline">{t('form.saveDraft')}</span><span className="sm:hidden">{t('focus.draft')}</span>
+          </Button>
+        )}
+        {!editing && step < focusSteps.length - 1 ? (
+          <Button type="submit" size="lg" className="rounded-full px-6" disabled={!!saving}>
+            {t('focus.next')} <ArrowRight className="rtl:rotate-180" />
+          </Button>
+        ) : (
+          <Button type="submit" size="lg" className="rounded-full px-6" disabled={!!saving}>
+            {saving === 'send' && <Loader2 className="animate-spin" />} {editing && existing?.status !== 'draft' ? t('form.submitEdit') : t('form.submit')}
+          </Button>
+        )}
       </div>
     </form>
   )

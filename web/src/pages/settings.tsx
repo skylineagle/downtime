@@ -1,10 +1,11 @@
 import { useAction } from '@/lib/queries'
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowDown, ArrowUp, Bell, Globe, KeyRound, Loader2, Plus, Settings2, SlidersHorizontal, Trash2, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, Bell, Globe, KeyRound, Loader2, Mail, Plus, Settings2, SlidersHorizontal, Trash2, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
+import { ClientResponseError } from 'pocketbase'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { toast } from 'sonner'
+import { toast } from '@yusufceng1z/ding-react'
 import { errorText, PageHeader, SectionCard } from '@/components/bits'
 import { Switch } from '@/components/animate-ui/components/radix/switch'
 import { Button } from '@/components/ui/button'
@@ -33,9 +34,10 @@ export default function SettingsPage() {
       <PasswordCard highlight={welcome} />
       <LanguageCard />
       <RemindersCard />
-      {isAdmin(user) && (
+      {user && isAdmin(user) && (
         <>
           <AppDefaultsCard />
+          <SmtpTestCard email={user.email} />
           <SeveritiesCard />
         </>
       )}
@@ -50,8 +52,8 @@ function PasswordCard({ highlight }: { highlight: boolean }) {
   const [pw2, setPw2] = useState('')
   const { run, busy } = useAction()
   const save = async () => {
-    if (pw.length < 8) return toast.error(t('set.pwShort'))
-    if (pw !== pw2) return toast.error(t('set.pwMismatch'))
+    if (pw.length < 8) return toast.warning(t('set.pwShort'))
+    if (pw !== pw2) return toast.warning(t('set.pwMismatch'))
     await run('run', async () => {
       await setPassword(pw)
       setPw('')
@@ -278,6 +280,33 @@ function AppDefaultsForm({ data }: { data: AppSettings }) {
         <Button onClick={save} disabled={!!busy}>
           {busy && <Loader2 className="animate-spin" />} {t('common.save')}
         </Button>
+      </div>
+    </SectionCard>
+  )
+}
+
+function SmtpTestCard({ email }: { email: string }) {
+  const { t } = useI18n()
+  const [status, setStatus] = useState<'pending' | 'sent' | 'disabled' | 'failed'>()
+  const send = async () => {
+    setStatus('pending')
+    try {
+      await pb.send('/api/settings/smtp-test', { method: 'POST' })
+      setStatus('sent')
+    } catch (error) {
+      setStatus(error instanceof ClientResponseError && error.response?.code === 'smtp_disabled' ? 'disabled' : 'failed')
+    }
+  }
+  return (
+    <SectionCard title={<span className="flex items-center gap-2"><Mail className="size-4" />{t('set.smtpTitle')}</span>}>
+      <p className="-mt-1 mb-4 text-sm text-muted-foreground">
+        {t('set.smtpText')} <bdi>{email}</bdi>
+      </p>
+      <Button variant="outline" onClick={send} disabled={status === 'pending'}>
+        {status === 'pending' && <Loader2 className="animate-spin" />} {t('set.smtpButton')}
+      </Button>
+      <div role="status" className="text-sm text-muted-foreground">
+        {status && <p className="mt-3">{t(`set.smtp.${status}`)}</p>}
       </div>
     </SectionCard>
   )

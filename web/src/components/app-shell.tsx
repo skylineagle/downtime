@@ -1,4 +1,4 @@
-import { CalendarClock, Languages, LogOut, Moon, Plus, Settings } from 'lucide-react'
+import { Activity, Languages, LogOut, Moon, Plus, Settings } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router'
@@ -38,8 +38,8 @@ export function Logo({ className }: { className?: string }) {
   const { t } = useI18n()
   return (
     <span className={cn('flex items-center gap-2 font-bold', className)}>
-      <span className="grid size-8 place-items-center rounded-xl bg-primary text-primary-foreground">
-        <CalendarClock className="size-[18px]" />
+      <span className="grid size-8 place-items-center rounded-xl bg-lilac text-plum">
+        <Activity className="size-[18px]" />
       </span>
       {t('app')}
     </span>
@@ -125,7 +125,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             )}
             {admin && (
               <Button asChild className="rounded-full">
-                <Link to="/downtimes/new">
+                <Link to="/downtimes/new" aria-label={t('nav.plan')}>
                   <Plus /> <span className="hidden sm:inline">{t('nav.plan')}</span>
                 </Link>
               </Button>

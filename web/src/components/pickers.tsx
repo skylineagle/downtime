@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { Check, ChevronsUpDown, Plus, Users, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Check, ChevronsUpDown, Mail, Plus, Users, X } from 'lucide-react'
+import { useEffect, useState, type ClipboardEvent } from 'react'
 import { UserAvatar } from '@/components/bits'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/animate-ui/components/radix/popover'
 import { Button } from '@/components/ui/button'
@@ -8,7 +8,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { useI18n } from '@/lib/i18n'
 import { pb, type DirectoryPerson, type Group, type User } from '@/lib/pb'
 import { useGroups } from '@/lib/queries'
-import { cn } from '@/lib/utils'
+import { cn, normalizeEmail } from '@/lib/utils'
 
 export function useDebounced<T>(value: T, ms = 200) {
   const [v, setV] = useState(value)
@@ -28,12 +28,13 @@ export interface CatalogItem {
 
 /** Single-select combobox over a catalog collection; typing a new name offers "Add". */
 export function CatalogCombobox({
-  items, value, onChange, placeholder, className,
+  items, value, onChange, placeholder, className, errorId,
 }: {
   items: CatalogItem[]
   value: string
   onChange: (name: string) => void
   placeholder: string
+  errorId?: string
   className?: string
 }) {
   const { t } = useI18n()
@@ -48,7 +49,7 @@ export function CatalogCombobox({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button type="button" variant="outline" role="combobox" className={cn('justify-between font-normal', !value && 'text-muted-foreground', className)}>
+        <Button type="button" variant="outline" role="combobox" aria-invalid={!!errorId} aria-describedby={errorId} className={cn('justify-between font-normal', !value && 'text-muted-foreground', className)}>
           <span className="truncate">{value || placeholder}</span>
           <ChevronsUpDown className="opacity-50" />
         </Button>
@@ -142,10 +143,17 @@ export interface PickedPerson {
   email: string
   name: string
   userId?: string
+  emailOnly?: boolean
   group?: string // group they came from, shown as one chip
 }
 
 export const personFromUser = (u: User, group?: string): PickedPerson => ({ email: u.email, name: u.name, userId: u.id, group })
+
+const emailAddress = /^[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/
+
+function isEmailAddress(email: string) {
+  return email.length <= 254 && email.indexOf('@') <= 64 && emailAddress.test(email)
+}
 
 /** Chips for picked people; people who came from a group collapse into one expandable chip. */
 export function PeopleChips({ value, onChange }: { value: PickedPerson[]; onChange: (v: PickedPerson[]) => void }) {
@@ -206,12 +214,13 @@ function PersonChip({ p, onRemove }: { p: PickedPerson; onRemove: () => void }) 
  * People not yet in the app are created on save (ensureUsers).
  */
 export function PeopleSearch({
-  onPick, taken, label, withGroups = true, align = 'start',
+  onPick, taken, label, withGroups = true, allowEmail = false, align = 'start',
 }: {
   onPick: (people: PickedPerson[]) => void
   taken: Set<string>
   label: string
   withGroups?: boolean
+  allowEmail?: boolean
   align?: 'start' | 'end'
 }) {
   const { t } = useI18n()
@@ -225,6 +234,29 @@ export function PeopleSearch({
   })
   const { data: groups = [] } = useGroups()
   const filteredGroups = groups.filter((g: Group) => !q.trim() || g.name.toLowerCase().includes(q.trim().toLowerCase()))
+  const takenEmails = new Set(Array.from(taken, normalizeEmail))
+  const email = normalizeEmail(q)
+  const invalidEmail = allowEmail && email.includes('@') && !isEmailAddress(email) && dq === q && !isFetching && !results.length
+  const addByEmail = allowEmail && isEmailAddress(email) && dq === q && !isFetching &&
+    !results.some((r) => normalizeEmail(r.email) === email)
+
+  const pickEmail = (address: string) => {
+    if (takenEmails.has(address)) return
+    onPick([{ email: address, name: address, emailOnly: true }])
+    setOpen(false)
+    setQ('')
+  }
+
+  const pasteEmail = (event: ClipboardEvent<HTMLInputElement>) => {
+    const address = normalizeEmail(event.clipboardData.getData('text'))
+    if (!isEmailAddress(address)) return
+    event.preventDefault()
+    if (takenEmails.has(address)) {
+      setQ(address)
+      return
+    }
+    pickEmail(address)
+  }
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -235,16 +267,37 @@ export function PeopleSearch({
       </PopoverTrigger>
       <PopoverContent className="w-80 p-0" align={align}>
         <Command shouldFilter={false}>
-          <CommandInput placeholder={t('pp.searchPh')} value={q} onValueChange={setQ} />
+          <CommandInput
+            placeholder={t('pp.searchPh')}
+            value={q}
+            onValueChange={setQ}
+            aria-invalid={invalidEmail}
+            aria-describedby={invalidEmail ? 'email-error' : undefined}
+            className="aria-invalid:text-destructive"
+            onPaste={allowEmail ? pasteEmail : undefined}
+          />
           <CommandList>
-            {dq.trim().length >= 2 && !isFetching && results.length === 0 && filteredGroups.length === 0 && <CommandEmpty>{t('pp.noOne')}</CommandEmpty>}
+            {invalidEmail && <p role="alert" id="email-error" className="p-3 text-sm text-destructive">{t('pp.invalidEmail')}</p>}
+            {!invalidEmail && dq === q && dq.trim().length >= 2 && !isFetching && !addByEmail && results.length === 0 &&
+              (!withGroups || filteredGroups.length === 0) && <CommandEmpty>{t('pp.noOne')}</CommandEmpty>}
+            {addByEmail && (
+              <CommandGroup>
+                <CommandItem value={`email-${email}`} disabled={takenEmails.has(email)} onSelect={() => pickEmail(email)}>
+                  <Mail />
+                  <span className="min-w-0 flex-1 truncate" title={email}>
+                    {t('pp.addByEmail', { email })}
+                  </span>
+                  {takenEmails.has(email) && <Check className="text-muted-foreground" />}
+                </CommandItem>
+              </CommandGroup>
+            )}
             {results.length > 0 && (
               <CommandGroup heading={t('pp.people')}>
                 {results.map((r) => (
                   <CommandItem
                     key={r.email}
                     value={r.email}
-                    disabled={taken.has(r.email)}
+                    disabled={takenEmails.has(normalizeEmail(r.email))}
                     onSelect={() => {
                       onPick([{ email: r.email, name: r.name, userId: r.userId }])
                       setQ('')
@@ -261,7 +314,7 @@ export function PeopleSearch({
                         {r.department ? ` · ${r.department}` : ''}
                       </p>
                     </div>
-                    {taken.has(r.email) && <Check className="text-muted-foreground" />}
+                    {takenEmails.has(normalizeEmail(r.email)) && <Check className="text-muted-foreground" />}
                   </CommandItem>
                 ))}
               </CommandGroup>
@@ -286,7 +339,7 @@ export function PeopleSearch({
               </CommandGroup>
             )}
             {q.trim().length < 2 && (!withGroups || groups.length === 0) && (
-              <div className="p-4 text-center text-sm text-muted-foreground">{t('pp.startTyping')}</div>
+              <div className="p-4 text-center text-sm text-muted-foreground">{t(allowEmail ? 'pp.startTypingOrPaste' : 'pp.startTyping')}</div>
             )}
           </CommandList>
         </Command>
@@ -295,7 +348,7 @@ export function PeopleSearch({
   )
 }
 
-/** Resolve picked people to user ids, creating app users for directory picks. */
+/** Resolve picked people to user ids, creating app users as needed. */
 export async function ensureUsers(people: PickedPerson[]): Promise<Map<string, string>> {
   const map = new Map<string, string>()
   const missing = people.filter((p) => {
@@ -305,9 +358,13 @@ export async function ensureUsers(people: PickedPerson[]): Promise<Map<string, s
   if (missing.length) {
     const res = await pb.send<{ users: Record<string, string> }>('/api/directory/ensure-users', {
       method: 'POST',
-      body: { people: missing.map((p) => ({ email: p.email, name: p.name })) },
+      body: { people: missing.map(({ email, name, emailOnly }) => ({ email, name, emailOnly })) },
     })
-    for (const [email, id] of Object.entries(res.users)) map.set(email, id)
+    for (const { email } of missing) {
+      const id = res.users[normalizeEmail(email)]
+      if (!id) throw new Error(`The account for ${email} could not be resolved`)
+      map.set(email, id)
+    }
   }
   return map
 }

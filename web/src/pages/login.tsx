@@ -3,7 +3,6 @@ import { useQuery } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Navigate, useNavigate } from 'react-router'
-import { toast } from 'sonner'
 import { LanguageButton, Logo } from '@/components/app-shell'
 import { Tabs, TabsContent, TabsContents, TabsList, TabsTrigger } from '@/components/animate-ui/components/radix/tabs'
 import { Button } from '@/components/ui/button'
@@ -17,7 +16,7 @@ export default function LoginPage() {
   const user = useUser()
   const navigate = useNavigate()
   const { t } = useI18n()
-  const { data: methods } = useQuery({
+  const { data: methods, isError, refetch } = useQuery({
     queryKey: ['auth-methods'],
     queryFn: () => pb.send<{ ad: boolean }>('/api/auth/methods-extra', {}),
   })
@@ -30,20 +29,22 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="grid min-h-svh place-items-center px-4 py-10">
-      <div className="fixed end-4 top-4">
-        <LanguageButton />
+    <main className="signin grid min-h-dvh bg-card lg:grid-cols-2">
+      <div className="relative m-3 mb-0 overflow-hidden rounded-[2rem] bg-[#6748a2] lg:m-4 lg:me-0">
+        <img src="/twilight.svg" alt="" className="absolute inset-0 size-full object-cover object-[50%_53%]" />
       </div>
-      <div className="w-full max-w-sm">
-        <div className="mb-8 text-center">
-          <Logo className="mb-5 justify-center text-lg" />
-          <h1 className="text-2xl font-bold">{t('login.welcome')}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{t('login.subtitle')}</p>
-        </div>
-        <div className="rounded-3xl border bg-card p-6">
+      <div className="flex flex-col px-5 pb-5 sm:px-10 lg:px-14">
+        <header className="flex items-center justify-between py-5 lg:py-10">
+          <Logo className="text-lg" />
+          <LanguageButton />
+        </header>
+        <div className="mx-auto my-auto w-full max-w-[23rem] lg:pb-20">
+          <h1 className="mb-6 text-3xl font-extrabold tracking-tight sm:text-4xl">{t('login.signIn')}</h1>
+          {isError && !methods && <Button variant="outline" onClick={() => void refetch()}>{t('login.retry')}</Button>}
+          {!isError && !methods && <Loader2 className="mx-auto animate-spin" aria-label={t('common.loading')} />}
           {methods && (
             <Tabs defaultValue={methods.ad ? 'ad' : 'code'}>
-              <TabsList className="mb-4 w-full">
+              <TabsList className="mb-3 h-11 w-full">
                 {methods.ad && <TabsTrigger value="ad">{t('login.tab.ad')}</TabsTrigger>}
                 <TabsTrigger value="code">{t('login.tab.code')}</TabsTrigger>
                 <TabsTrigger value="password">{t('login.tab.password')}</TabsTrigger>
@@ -65,7 +66,7 @@ export default function LoginPage() {
           )}
         </div>
       </div>
-    </div>
+    </main>
   )
 }
 
@@ -108,8 +109,7 @@ function CodeForm({ onDone }: { onDone: () => void }) {
     await run('run', async () => {
       const res = await pb.collection('users').requestOTP(email.trim())
       setOtpId(res.otpId)
-      toast.success(t('login.codeSent'))
-    })
+    }, { loading: t('common.loading'), success: t('login.codeSent') })
   }
 
   async function verify(e: FormEvent<HTMLFormElement>) {
@@ -131,7 +131,6 @@ function CodeForm({ onDone }: { onDone: () => void }) {
         <Button className="w-full rounded-full" disabled={!!busy}>
           {busy && <Loader2 className="animate-spin" />} {t('login.sendCode')}
         </Button>
-        <p className="text-center text-xs text-muted-foreground">{t('login.firstTime')}</p>
       </form>
     )
 

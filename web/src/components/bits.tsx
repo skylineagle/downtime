@@ -22,7 +22,7 @@ export const STATUS_CLASS: Record<Status, string> = {
   pending: 'bg-amber-100 text-amber-900 dark:bg-amber-400/15 dark:text-amber-200',
   approved: 'bg-green-100 text-green-900 dark:bg-green-400/15 dark:text-green-200',
   attention: 'bg-red-100 text-red-800 dark:bg-red-400/15 dark:text-red-200',
-  started: 'bg-orange-100 text-orange-900 dark:bg-orange-400/15 dark:text-orange-200',
+  started: 'bg-violet-100 text-violet-900 dark:bg-violet-400/15 dark:text-violet-200',
   finished: 'bg-stone-200 text-stone-700 dark:bg-stone-500/20 dark:text-stone-300',
   postponed: 'bg-sky-100 text-sky-900 dark:bg-sky-400/15 dark:text-sky-200',
   cancelled: 'bg-stone-100 text-stone-500 line-through dark:bg-stone-600/20 dark:text-stone-400',

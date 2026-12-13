@@ -1,9 +1,10 @@
+import { celebrate } from '@/lib/celebrate'
 import { useAction } from '@/lib/queries'
 import { useQueryClient } from '@tanstack/react-query'
 import { Check, Loader2, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useState } from 'react'
-import { toast } from 'sonner'
+import { toast } from '@yusufceng1z/ding-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useI18n } from '@/lib/i18n'
@@ -34,7 +35,7 @@ export function MyDecision({ p, compact }: { p: Participant; compact?: boolean }
       setState(decision)
       setEditing(false)
       setReasonSent(false)
-      toast.success(decision === 'approved' ? t('act.approved') : t('act.declined'))
+      celebrate('review', t('stamp.review'), decision === 'approved' ? t('act.approved') : t('act.declined'))
       refresh()
     })
   }
@@ -57,7 +58,7 @@ export function MyDecision({ p, compact }: { p: Participant; compact?: boolean }
           <Button variant="outline" className="rounded-full" size={compact ? 'sm' : 'default'} disabled={!!busy} onClick={() => go('rejected')}>
             {busy === 'rejected' ? <Loader2 className="animate-spin" /> : <X />} {t('act.decline')}
           </Button>
-          <Button className="rounded-full" size={compact ? 'sm' : 'default'} disabled={!!busy} onClick={() => go('approved')}>
+          <Button variant="outline" className="rounded-full" size={compact ? 'sm' : 'default'} disabled={!!busy} onClick={() => go('approved')}>
             {busy === 'approved' ? <Loader2 className="animate-spin" /> : <Check />} {t('act.approve')}
           </Button>
         </motion.div>

@@ -15,7 +15,7 @@ const BAR: Partial<Record<Status, string>> = {
   pending: 'bg-amber-200 border-amber-400 border-dashed text-amber-950 dark:bg-amber-400/25 dark:text-amber-100',
   attention: 'bg-red-200 border-red-400 text-red-950 dark:bg-red-400/25 dark:text-red-100',
   approved: 'bg-green-200 border-green-500 text-green-950 dark:bg-green-400/25 dark:text-green-100',
-  started: 'bg-orange-300 border-orange-500 text-orange-950 dark:bg-orange-400/35 dark:text-orange-50',
+  started: 'bg-violet-300 border-violet-500 text-violet-950 dark:bg-violet-400/35 dark:text-violet-50',
   finished: 'bg-stone-200 border-stone-300 text-stone-600 dark:bg-stone-500/20 dark:text-stone-300',
 }
 const LABEL_W = 170

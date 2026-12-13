@@ -92,12 +92,12 @@ export default function UsersPage() {
       },
       {
         id: 'source',
-        accessorFn: (u) => (u.password_set ? 'local' : u.source || 'directory'),
+        accessorFn: (u) => (u.source === 'ad' ? 'ad' : u.password_set ? 'local' : 'directory'),
         header: ({ column }) => <DataGridColumnHeader title={t('usr.signIn')} column={column} />,
         cell: ({ row }) => {
           const u = row.original
           if (!u.last_seen) return <span className="text-muted-foreground">{t('usr.never')}</span>
-          const src = u.source === 'ad' ? 'ad' : u.password_set ? 'local' : 'directory'
+          const src = row.getValue<'ad' | 'local' | 'directory'>('source')
           return t(`usr.src.${src}`)
         },
         size: 150,

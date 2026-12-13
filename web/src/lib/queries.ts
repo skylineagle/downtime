@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { toast } from 'sonner'
+import { toast } from '@yusufceng1z/ding-react'
 import { errorText } from './errors'
 import { useI18n } from './i18n'
 import { useEffect } from 'react'
@@ -144,14 +144,25 @@ export function useAction(opts: { invalidate?: string[][] } = {}) {
   const qc = useQueryClient()
   const { t } = useI18n()
   const m = useMutation({
-    mutationFn: ({ fn }: { key: string; fn: () => Promise<unknown>; ok?: string }) => fn(),
-    onSuccess: (_d, { ok }) => {
-      if (ok) toast.success(ok)
+    mutationFn: ({ fn }: { key: string; fn: () => Promise<unknown> }) => fn(),
+    onSuccess: () => {
       opts.invalidate?.forEach((k) => qc.invalidateQueries({ queryKey: k }))
     },
-    onError: (e) => toast.error(errorText(e, t('common.error'))),
   })
-  const run = (key: string, fn: () => Promise<unknown>, ok?: string) =>
-    m.mutateAsync({ key, fn, ok }).then(() => true, () => false)
+  const run = async (key: string, fn: () => Promise<unknown>, message?: string | { loading: string; success: string }) => {
+    const error = (e: unknown) => errorText(e, t('common.error'))
+    try {
+      if (message && typeof message === 'object') {
+        await toast.promise(() => m.mutateAsync({ key, fn }), { ...message, error })
+      } else {
+        await m.mutateAsync({ key, fn })
+        if (message) toast.success(message)
+      }
+      return true
+    } catch (e) {
+      if (typeof message !== 'object') toast.error(error(e))
+      return false
+    }
+  }
   return { run, busy: m.isPending ? m.variables?.key ?? null : null, pending: m.isPending }
 }

@@ -1,3 +1,4 @@
+import { MilestoneStamp } from '@/components/milestone'
 import { useAction } from '@/lib/queries'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Loader2, X } from 'lucide-react'
@@ -46,12 +47,14 @@ function ApproveInner({ token, q }: { token: string; q: ReturnType<typeof useQue
   const { run, busy } = useAction()
   const [reason, setReason] = useState('')
   const [reasonSaved, setReasonSaved] = useState(false)
+  const [reviewedHere, setReviewedHere] = useState(false)
   const [changing, setChanging] = useState(false)
   const v = q.data
 
   const decide = async (decision: 'approved' | 'rejected') => {
     await run(decision, async () => {
       setView(await pb.send<ApprovalView>(`/api/approve/${token}`, { method: 'POST', body: { decision } }))
+      setReviewedHere(true)
       setChanging(false)
       setReasonSaved(false)
     })
@@ -95,7 +98,7 @@ function ApproveInner({ token, q }: { token: string; q: ReturnType<typeof useQue
                       <Button variant="outline" size="lg" className="rounded-full" disabled={!!busy} onClick={() => decide('rejected')}>
                         {busy === 'rejected' ? <Loader2 className="animate-spin" /> : <X />} {t('act.decline')}
                       </Button>
-                      <Button size="lg" className="rounded-full" disabled={!!busy} onClick={() => decide('approved')}>
+                      <Button variant="outline" size="lg" className="rounded-full" disabled={!!busy} onClick={() => decide('approved')}>
                         {busy === 'approved' ? <Loader2 className="animate-spin" /> : <Check />} {t('act.approve')}
                       </Button>
                     </div>
@@ -104,14 +107,7 @@ function ApproveInner({ token, q }: { token: string; q: ReturnType<typeof useQue
                 </motion.div>
               ) : (
                 <motion.div key="done" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} className="py-4 text-center">
-                  <motion.div
-                    initial={{ scale: 0 }}
-                    animate={{ scale: 1 }}
-                    transition={{ type: 'spring', stiffness: 260, damping: 16 }}
-                    className={`mx-auto mb-3 grid size-14 place-items-center rounded-full text-2xl ${v.state === 'approved' ? 'bg-green-100 text-green-700 dark:bg-green-400/15 dark:text-green-300' : 'bg-stone-200 text-stone-700 dark:bg-stone-500/20 dark:text-stone-300'}`}
-                  >
-                    {v.state === 'approved' ? <Check /> : <X />}
-                  </motion.div>
+                  <div className="mb-4"><MilestoneStamp kind="review" animate={reviewedHere} /></div>
                   <h1 className="text-xl font-bold">{t(v.state === 'approved' ? 'ap.thanks' : 'ap.declined')}</h1>
                   <p className="mt-1 text-sm text-muted-foreground">{t(v.state === 'approved' ? 'ap.thanksText' : 'ap.declinedText')}</p>
                   {v.state === 'rejected' && (

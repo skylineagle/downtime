@@ -1,0 +1,15 @@
+.git
+.github
+.env
+*.local
+designs
+media
+server/downtime
+server/pb_data
+server/pb_public
+web/node_modules
+web/dist
+web/.nyc_output
+web/coverage
+web/test-results
+web/playwright-report

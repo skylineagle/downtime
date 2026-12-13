@@ -1,5 +1,6 @@
 import { useAction } from '@/lib/queries'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { toast } from '@yusufceng1z/ding-react'
 import { Link2, Loader2, Pencil, Plus, RefreshCw, Search, Trash2, Users } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useState } from 'react'
@@ -56,10 +57,17 @@ function GroupCard({ g, onEdit }: { g: Group; onEdit: () => void }) {
   const linked = !!g.outlook_dn
 
   const sync = async () => {
-    await run('run', async () => {
+    const notification = toast.loading(t('grp.syncing'), { description: g.name, progress: 0 })
+    const ok = await run('run', async () => {
       await pb.send(`/api/groups/${g.id}/sync`, { method: 'POST' })
-      qc.invalidateQueries({ queryKey: ['groups'] })
+      toast.update(notification, { progress: 0.5 })
+      await qc.invalidateQueries({ queryKey: ['groups'] })
     })
+    if (ok) {
+      toast.update(notification, { type: 'success', title: t('grp.syncComplete'), progress: null })
+    } else {
+      toast.dismiss(notification)
+    }
   }
   const remove = async () => {
     if (!confirm(t('grp.confirmDelete', { name: g.name }))) return

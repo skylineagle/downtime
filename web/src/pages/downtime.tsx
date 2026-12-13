@@ -1,3 +1,6 @@
+import { MilestoneStamp } from '@/components/milestone'
+import { celebrate } from '@/lib/celebrate'
+import { Textarea } from '@/components/ui/textarea'
 import { useAction } from '@/lib/queries'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -7,7 +10,7 @@ import {
 import { AnimatePresence, motion } from 'motion/react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { toast } from 'sonner'
+import { toast } from '@yusufceng1z/ding-react'
 import { Chip, errorText, SectionCard, SeverityLabel, StatusBadge, UserAvatar } from '@/components/bits'
 import { AttentionActions, CancelDialog, RecordDialog, RescheduleDialog } from '@/components/downtime-actions'
 import { MyDecision } from '@/components/my-decision'
@@ -58,7 +61,7 @@ function Detail({ d }: { d: Downtime }) {
     setPublishing(true)
     try {
       await pb.collection('downtimes').update(d.id, { status: 'pending' })
-      toast.success(t('form.created'))
+      celebrate('plan', t('stamp.plan'), d.name)
       qc.invalidateQueries({ queryKey: ['downtimes'] })
     } catch (e) {
       toast.error(errorText(e, t('common.error')))
@@ -165,7 +168,7 @@ function Detail({ d }: { d: Downtime }) {
       ))}
 
       {me && open && d.status !== 'postponed' && (
-        <div className="flex flex-wrap items-center gap-4 rounded-3xl border border-orange-200 bg-accent/60 px-6 py-5 dark:border-orange-900">
+        <div className="flex flex-wrap items-center gap-4 rounded-3xl border border-violet-200 bg-accent/60 px-6 py-5 dark:border-violet-900">
           <p className="flex-1 font-semibold">{t('detail.canGoAhead')}</p>
           <MyDecision p={me} />
         </div>
@@ -238,7 +241,9 @@ function ApprovalsCard({ d }: { d: Downtime }) {
   const send = async (ids?: string[]) => {
     await run(ids?.[0] ?? 'all', async () => {
       const r = await resend(d.id, ids)
-      toast.success(tn('act.remindSent', r.sent))
+      const message = tn('act.remindSent', r.sent)
+      if (r.sent > 0) toast.success(message)
+      else toast.info(message)
     })
   }
 
@@ -356,7 +361,7 @@ function InformedCard({ d }: { d: Downtime }) {
 
 const DOT: Record<string, string> = {
   approved: 'bg-green-500', approved_all: 'bg-green-500', declined: 'bg-red-500', attention: 'bg-red-500', decline_reason: 'bg-red-400',
-  recorded: 'bg-violet-500', override: 'bg-orange-500', started: 'bg-orange-500', comment: 'bg-sky-500', cancelled: 'bg-stone-500',
+  handoff: 'bg-pink-600', recorded: 'bg-violet-500', override: 'bg-violet-500', started: 'bg-violet-500', comment: 'bg-sky-500', cancelled: 'bg-stone-500',
 }
 
 function ActivityCard({ d }: { d: Downtime }) {
@@ -364,9 +369,19 @@ function ActivityCard({ d }: { d: Downtime }) {
   const { t } = useI18n()
   const f = useFormat()
   const qc = useQueryClient()
-  const { data = [] } = useActivity(d.id)
+  const { data = [], isSuccess } = useActivity(d.id)
+  const [handoff, setHandoff] = useState('')
+  const saved = data.find(a => a.type === 'handoff')
   const [text, setText] = useState('')
   const { run, busy } = useAction()
+
+  const saveHandoff = async () => {
+    await run('handoff', async () => {
+      await pb.send(`/api/downtimes/${d.id}/handoff`, { method: 'POST', body: { text: handoff.trim() } })
+      celebrate('handoff', t('stamp.handoff'), d.name)
+      await qc.invalidateQueries({ queryKey: ['activity', d.id] })
+    })
+  }
 
   const post = async () => {
     if (!text.trim() || !user) return
@@ -391,6 +406,26 @@ function ActivityCard({ d }: { d: Downtime }) {
 
   return (
     <SectionCard title={t('detail.activity')}>
+      {isSuccess && d.status === 'finished' && (saved || isAdmin(user)) && (
+        <div className="mb-5 space-y-3 rounded-2xl bg-accent/60 p-4">
+          {saved ? (
+            <div className="flex items-start gap-4">
+              <MilestoneStamp kind="handoff" animate={false} />
+              <div className="min-w-0">
+                <h3 className="font-bold">{t('handoff.title')}</h3>
+                <p className="mt-1 text-sm whitespace-pre-wrap wrap-anywhere">{saved.text}</p>
+              </div>
+            </div>
+          ) : (
+            <>
+              <label className="font-bold" htmlFor="handoff">{t('handoff.title')}</label>
+              <p className="text-sm text-muted-foreground">{t('handoff.hint')}</p>
+              <Textarea id="handoff" maxLength={2000} value={handoff} onChange={e => setHandoff(e.target.value)} />
+              <Button disabled={!!busy || !handoff.trim()} onClick={saveHandoff}>{t('handoff.save')}</Button>
+            </>
+          )}
+        </div>
+      )}
       <div className="mb-4 flex gap-2">
         <Input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && post()} placeholder={t('detail.commentPh')} />
         <Button variant="outline" onClick={post} disabled={!!busy || !text.trim()}>
@@ -407,7 +442,7 @@ function ActivityCard({ d }: { d: Downtime }) {
                   <span className={a.type === 'comment' ? 'font-semibold' : ''}>{describe(a)}</span>{' '}
                   <span className="text-muted-foreground">· {f.relative(a.created)}</span>
                 </p>
-                {a.text && <p className={cn('mt-1 whitespace-pre-wrap', a.type === 'comment' ? 'rounded-2xl bg-muted px-3 py-2' : 'text-muted-foreground')}>{a.text}</p>}
+                {a.type !== 'handoff' && a.text && <p className={cn('mt-1 whitespace-pre-wrap', a.type === 'comment' ? 'rounded-2xl bg-muted px-3 py-2' : 'text-muted-foreground')}>{a.text}</p>}
               </div>
             </motion.li>
           ))}
