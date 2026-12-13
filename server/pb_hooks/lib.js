@@ -192,20 +192,20 @@ function emailHtml(o, lang) {
   const affected = (o.affected || []).map((a) =>
     `<p style="margin:2px 0">&bull; ${esc(a.target)}: <b>${esc(a.severity)}</b></p>`).join("")
   const button = o.approveUrl ? `
-<p style="margin:22px 0 8px"><a href="${esc(o.approveUrl)}" style="background:#c2571a;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:600;display:inline-block">${esc(t(lang, "approveBtn"))}</a></p>
-<p style="margin:0;font-size:12px;color:#8a8077">${esc(t(lang, "approveNote"))}</p>` : ""
-  const ics = o.ics ? `<p style="margin:14px 0 0;font-size:12px;color:#8a8077">📎 ${esc(t(lang, "icsNote"))}</p>` : ""
+<p style="margin:22px 0 8px"><a href="${esc(o.approveUrl)}" style="background:#6937c6;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:600;display:inline-block">${esc(t(lang, "approveBtn"))}</a></p>
+<p style="margin:0;font-size:12px;color:#696479">${esc(t(lang, "approveNote"))}</p>` : ""
+  const ics = o.ics ? `<p style="margin:14px 0 0;font-size:12px;color:#696479">📎 ${esc(t(lang, "icsNote"))}</p>` : ""
   const link = o.link || settings().appUrl
-  return `<!doctype html><html lang="${lang}" dir="${rtl ? "rtl" : "ltr"}"><body style="margin:0;background:#f7f3ee;font-family:Segoe UI,Arial,sans-serif;color:#2b2622">
+  return `<!doctype html><html lang="${lang}" dir="${rtl ? "rtl" : "ltr"}"><body style="margin:0;background:#f6f5fb;font-family:Segoe UI,Arial,sans-serif;color:#221e33">
 <table width="100%" cellpadding="0" cellspacing="0" dir="${rtl ? "rtl" : "ltr"}"><tr><td align="center" style="padding:24px">
 <table width="560" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:14px;padding:28px;text-align:${align}"><tr><td style="text-align:${align}">
-<p style="margin:0 0 4px;color:#c2571a;font-size:13px;font-weight:600">${esc(settings().senderName)}</p>
+<p style="margin:0 0 4px;color:#6937c6;font-size:13px;font-weight:600">${esc(settings().senderName)}</p>
 <h1 style="margin:0 0 12px;font-size:20px">${esc(o.heading)}</h1>
 <p style="margin:0 0 16px;font-size:14px;line-height:1.5">${esc(t(lang, "hi", { name: o.person }))} ${esc(o.intro)}</p>
-<div style="background:#f7f3ee;border-radius:10px;padding:16px;font-size:14px">
+<div style="background:#f6f5fb;border-radius:10px;padding:16px;font-size:14px">
 <p style="margin:0 0 6px;font-weight:600;font-size:16px">${esc(o.downtime)}</p>
-<p style="margin:0 0 10px;color:#6b625a">${esc(o.when)}</p>${affected}</div>${button}${ics}
-<p style="margin:22px 0 0;font-size:12px;color:#8a8077"><a href="${esc(link)}" style="color:#c2571a">${esc(t(lang, "footer"))}</a></p>
+<p style="margin:0 0 10px;color:#5d566e">${esc(o.when)}</p>${affected}</div>${button}${ics}
+<p style="margin:22px 0 0;font-size:12px;color:#696479"><a href="${esc(link)}" style="color:#6937c6">${esc(t(lang, "footer"))}</a></p>
 </td></tr></table></td></tr></table></body></html>`
 }
 

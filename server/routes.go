@@ -1,17 +1,16 @@
 package main
 
 import (
+	"database/sql"
+	"errors"
 	"net/http"
+	"net/mail"
 	"strings"
 
 	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
 )
-
-// Only the LDAP-dependent routes live in Go (the JS hooks runtime has no
-// raw TCP/TLS sockets, so no LDAP client can run there). Everything else
-// is in pb_hooks/*.pb.js.
 
 func requireAdmin(e *core.RequestEvent) error {
 	if e.Auth == nil || e.Auth.GetString("role") != "admin" {
@@ -20,12 +19,13 @@ func requireAdmin(e *core.RequestEvent) error {
 	return e.Next()
 }
 
-// ensureUser finds a user by email or creates one from a directory entry,
-// with a random (unknown) password.
+// ensureUser finds a user by email or creates one with a random (unknown) password.
 func ensureUser(app core.App, p Person, source string) (*core.Record, error) {
 	email := strings.ToLower(strings.TrimSpace(p.Email))
 	if u, err := app.FindAuthRecordByEmail("users", email); err == nil {
 		return u, nil
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		return nil, err
 	}
 	col, err := app.FindCollectionByNameOrId("users")
 	if err != nil {
@@ -35,13 +35,90 @@ func ensureUser(app core.App, p Person, source string) (*core.Record, error) {
 	u.SetEmail(email)
 	u.SetVerified(true)
 	u.SetRandomPassword()
+	if p.Name == "" {
+		p.Name = email
+	}
 	u.Set("name", p.Name)
 	u.Set("department", p.Department)
 	u.Set("title", p.Title)
 	u.Set("role", "user")
 	u.Set("source", source)
 	u.Set("password_set", false)
-	return u, app.Save(u)
+	if err := app.Save(u); err != nil {
+		if existing, lookupErr := app.FindAuthRecordByEmail(col, email); lookupErr == nil {
+			return existing, nil
+		}
+		return nil, err
+	}
+	return u, nil
+}
+
+func ensurePickedUsers(e *core.RequestEvent, dir directory) error {
+	var body struct {
+		People []struct {
+			Person
+			EmailOnly bool `json:"emailOnly"`
+		} `json:"people"`
+	}
+	if err := e.BindBody(&body); err != nil {
+		return e.BadRequestError("Invalid body.", err)
+	}
+
+	type pendingUser struct {
+		person Person
+		source string
+	}
+	users := make(map[string]string, len(body.People))
+	pending := make(map[string]pendingUser)
+	for _, pick := range body.People {
+		email := strings.ToLower(strings.TrimSpace(pick.Email))
+		address, err := mail.ParseAddress(email)
+		if err != nil || address.Address != email {
+			return e.BadRequestError("Enter a valid email address.", nil)
+		}
+		if _, queued := pending[email]; queued || users[email] != "" {
+			continue
+		}
+		if u, err := e.App.FindAuthRecordByEmail("users", email); err == nil {
+			users[email] = u.Id
+			continue
+		} else if !errors.Is(err, sql.ErrNoRows) {
+			return e.InternalServerError("", err)
+		}
+
+		person := pick.Person
+		source := "directory"
+		if pick.EmailOnly {
+			person = Person{Email: email}
+			source = "local"
+			match, err := dir.FindByEmail(email)
+			if err != nil {
+				e.App.Logger().Warn("directory email lookup failed", "error", err)
+			} else if match != nil {
+				person = *match
+				source = "directory"
+			}
+		}
+		person.Email = email
+		pending[email] = pendingUser{person: person, source: source}
+	}
+	if len(pending) > 0 {
+		// Recheck and save under one write transaction so concurrent requests reuse the same user.
+		err := e.App.RunInTransaction(func(txApp core.App) error {
+			for email, entry := range pending {
+				u, err := ensureUser(txApp, entry.person, entry.source)
+				if err != nil {
+					return err
+				}
+				users[email] = u.Id
+			}
+			return nil
+		})
+		if err != nil {
+			return e.BadRequestError("Could not register the email addresses.", err)
+		}
+	}
+	return e.JSON(http.StatusOK, map[string]any{"users": users})
 }
 
 func registerRoutes(app core.App, dir directory) {
@@ -77,6 +154,13 @@ func registerRoutes(app core.App, dir directory) {
 			}
 			return e.JSON(http.StatusOK, out)
 		}).Bind(apis.RequireAuth("users")).BindFunc(requireAdmin)
+
+		r.POST("/api/directory/ensure-users", func(e *core.RequestEvent) error {
+			return ensurePickedUsers(e, dir)
+		}).Bind(apis.RequireAuth("users")).BindFunc(requireAdmin)
+
+		r.POST("/api/settings/smtp-test", sendSMTPTest).
+			Bind(apis.RequireAuth("users")).BindFunc(requireAdmin)
 
 		r.GET("/api/auth/methods-extra", func(e *core.RequestEvent) error {
 			return e.JSON(http.StatusOK, map[string]any{"ad": dir.Enabled()})

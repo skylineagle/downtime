@@ -183,7 +183,8 @@ routerAdd("GET", "/api/overlaps", (e) => {
   const ids = String(q.get("targets") || "").split(",").filter(Boolean).slice(0, 50)
   const start = q.get("start"), end = q.get("end"), exclude = q.get("exclude") || ""
   if (!ids.length || !start || !end) return e.json(200, [])
-  const params = { start, end, exclude }
+  // PocketBase stores UTC dates with a space, while browser ISO strings use T.
+  const params = { start: start.replace("T", " "), end: end.replace("T", " "), exclude }
   const marks = ids.map((id, i) => { params["t" + i] = id; return `{:t${i}}` }).join(",")
   const rows = arrayOf(new DynamicModel({ id: "", name: "", start: "", end: "", status: "", target: "" }))
   $app.db().newQuery(`
@@ -198,35 +199,6 @@ routerAdd("GET", "/api/overlaps", (e) => {
 
 // ---------------------------------------------------------------- users
 
-// Turn people picked from the directory into app users (created on the fly).
-routerAdd("POST", "/api/directory/ensure-users", (e) => {
-  require(`${__hooks}/lib.js`).adminOnly(e)
-  const users = {}
-  const col = $app.findCollectionByNameOrId("users")
-  for (const person of e.requestInfo().body.people || []) {
-    const email = String(person.email || "").trim().toLowerCase()
-    if (!email.includes("@")) continue
-    let u
-    try {
-      u = $app.findAuthRecordByEmail("users", email)
-    } catch (_) {
-      u = new Record(col)
-      u.setEmail(email)
-      u.setVerified(true)
-      u.setRandomPassword()
-      u.set("name", person.name || email)
-      u.set("department", person.department || "")
-      u.set("title", person.title || "")
-      u.set("role", "user")
-      u.set("source", "directory")
-      u.set("password_set", false)
-      $app.save(u)
-    }
-    users[email] = u.id
-  }
-  return e.json(200, { users })
-}, $apis.requireAuth("users"))
-
 // Set a local password after AD/code login (no old password needed).
 routerAdd("POST", "/api/me/password", (e) => {
   const pw = String(e.requestInfo().body.password || "")
@@ -236,4 +208,26 @@ routerAdd("POST", "/api/me/password", (e) => {
   u.set("password_set", true)
   $app.save(u)
   return $apis.recordAuthResponse(e, u, "password")
+}, $apis.requireAuth("users"))
+
+// A single, attributed closing note for a finished window. Comments stay separate.
+routerAdd("POST", "/api/downtimes/{id}/handoff", (e) => {
+  const lib = require(`${__hooks}/lib.js`)
+  lib.adminOnly(e)
+  const id = e.request.pathValue("id")
+  const text = String(e.requestInfo().body.text || "").trim()
+  if (!text || text.length > 2000) throw new BadRequestError("Enter a note of up to 2000 characters.")
+  $app.runInTransaction((app) => {
+    const d = app.findRecordById("downtimes", id)
+    if (d.getString("status") !== "finished") throw new BadRequestError("The window has not finished.")
+    const notes = app.findRecordsByFilter("activity", "downtime = {:id} && type = 'handoff'", "", 1, 0, { id })
+    if (notes.length) throw new BadRequestError("A handoff has already been saved.")
+    const note = new Record(app.findCollectionByNameOrId("activity"))
+    note.set("downtime", id)
+    note.set("actor", e.auth.id)
+    note.set("type", "handoff")
+    note.set("text", text)
+    app.save(note)
+  })
+  return e.noContent(204)
 }, $apis.requireAuth("users"))

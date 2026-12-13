@@ -24,6 +24,7 @@ type Person struct {
 type directory interface {
 	Enabled() bool
 	Search(q string, limit int) ([]Person, error)
+	FindByEmail(email string) (*Person, error)
 	// Authenticate verifies AD credentials (sAMAccountName, UPN or email).
 	Authenticate(login, password string) (*Person, error)
 	groupDirectory
@@ -105,14 +106,30 @@ func (d *ldapDirectory) Search(q string, limit int) ([]Person, error) {
 	if len(q) < 2 {
 		return nil, nil
 	}
+	filter := fmt.Sprintf("(&%s(|(displayName=*%s*)(mail=%s*)(sAMAccountName=%s*)(givenName=%s*)(sn=%s*)))",
+		d.c.LDAPUserFilter, q, q, q, q, q)
+	return d.searchPeople(filter, limit)
+}
+
+func (d *ldapDirectory) FindByEmail(email string) (*Person, error) {
+	if !d.Enabled() {
+		return nil, nil
+	}
+	filter := fmt.Sprintf("(&%s(mail=%s))", d.c.LDAPUserFilter, ldap.EscapeFilter(email))
+	people, err := d.searchPeople(filter, 2)
+	if err != nil || len(people) != 1 {
+		return nil, err
+	}
+	return &people[0], nil
+}
+
+func (d *ldapDirectory) searchPeople(filter string, limit int) ([]Person, error) {
 	conn, err := d.serviceConn()
 	if err != nil {
 		return nil, err
 	}
 	defer conn.Close()
 
-	filter := fmt.Sprintf("(&%s(|(displayName=*%s*)(mail=%s*)(sAMAccountName=%s*)(givenName=%s*)(sn=%s*)))",
-		d.c.LDAPUserFilter, q, q, q, q, q)
 	res, err := conn.Search(ldap.NewSearchRequest(d.c.LDAPBaseDN, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases,
 		limit, 10, false, filter, personAttrs, nil))
 	if err != nil && !ldap.IsErrorWithCode(err, ldap.LDAPResultSizeLimitExceeded) {
@@ -187,6 +204,15 @@ func (mockDirectory) Search(q string, limit int) ([]Person, error) {
 		}
 	}
 	return out, nil
+}
+
+func (mockDirectory) FindByEmail(email string) (*Person, error) {
+	for _, p := range mockPeople {
+		if strings.EqualFold(p.Email, email) {
+			return &p, nil
+		}
+	}
+	return nil, nil
 }
 
 // Mock accepts any listed user with the password "password".
