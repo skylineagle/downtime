@@ -1,0 +1,44 @@
+name: Downtime tests
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+      - run: go test ./...
+        working-directory: server
+      - run: bun install --frozen-lockfile
+        working-directory: web
+      - run: bunx playwright install --with-deps chromium
+        working-directory: web
+      - run: bun run e2e:coverage
+        working-directory: web
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: downtime-coverage
+          retention-days: 7
+          if-no-files-found: ignore
+          path: |
+            web/coverage/web/
+            web/coverage/go/index.html
+            web/coverage/go/functions.txt
+            web/coverage/routes.txt
+            web/coverage/summary.md

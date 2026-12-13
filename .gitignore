@@ -5,3 +5,8 @@ server/pb_data/
 server/downtime
 *.local
 .env
+
+web/test-results/
+web/playwright-report/
+web/coverage/
+web/.nyc_output/
