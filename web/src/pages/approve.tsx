@@ -1,7 +1,8 @@
+import { DetailList, ExpandableText } from '@/components/detail-content'
 import { MilestoneStamp } from '@/components/milestone'
 import { useAction } from '@/lib/queries'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Loader2, X } from 'lucide-react'
+import { Check, Loader2, Mail, Undo2, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
@@ -20,7 +21,10 @@ interface ApprovalView {
   person: string
   by: string
   language: Lang
-  downtime: { name: string; start: string; end: string; status: Status; description: string }
+  downtime: {
+    name: string; start: string; end: string; status: Status; purpose: string; meaning: string
+    rollback_minutes: number; contact: { name: string; email: string } | null
+  }
   affected: { target: string; severity: string; severity_en: string; severity_he: string; color: string; note: string }[]
 }
 
@@ -70,13 +74,13 @@ function ApproveInner({ token, q }: { token: string; q: ReturnType<typeof useQue
   const answered = v && v.state !== 'pending' && !changing
 
   return (
-    <div className="grid min-h-svh place-items-center px-4 py-10">
-      <div className="fixed end-4 top-4">
+    <div className="mx-auto flex min-h-svh w-full max-w-lg flex-col justify-center gap-4 px-4 py-4 wrap-anywhere">
+      <div className="flex items-center justify-between">
+        <Logo />
         <LanguageButton />
       </div>
-      <div className="w-full max-w-lg">
-        <Logo className="mb-6 justify-center" />
-        <div className="rounded-3xl border bg-card p-7">
+      <div className="w-full">
+        <div className="rounded-3xl border bg-card p-4 sm:p-7">
           {q.isLoading && <Skeleton className="h-64 rounded-2xl" />}
           {q.isError && <p className="py-8 text-center text-muted-foreground">{t('ap.invalid')}</p>}
           {v && (
@@ -94,7 +98,7 @@ function ApproveInner({ token, q }: { token: string; q: ReturnType<typeof useQue
                   ) : v.kind === 'inform' ? (
                     <p className="text-sm text-muted-foreground">{t('ap.informOnly')}</p>
                   ) : (
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="sticky bottom-0 z-10 grid grid-cols-2 gap-2 bg-card py-2">
                       <Button variant="outline" size="lg" className="rounded-full" disabled={!!busy} onClick={() => decide('rejected')}>
                         {busy === 'rejected' ? <Loader2 className="animate-spin" /> : <X />} {t('act.decline')}
                       </Button>
@@ -150,28 +154,53 @@ function ApproveInner({ token, q }: { token: string; q: ReturnType<typeof useQue
 
 function Summary({ v }: { v: ApprovalView }) {
   const f = useFormat()
-  const { lang } = useI18n()
+  const { lang, t } = useI18n()
   return (
     <div className="space-y-3 rounded-2xl bg-muted p-4">
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <p className="font-semibold">{v.downtime.name}</p>
         <StatusBadge d={{ status: v.downtime.status, attention_reason: '' }} />
       </div>
-      <p className="text-sm text-muted-foreground">{f.range(v.downtime.start, v.downtime.end, true)}</p>
+      <p className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
+        <span>{f.range(v.downtime.start, v.downtime.end, true)}</span>
+        {v.downtime.rollback_minutes > 0 && (
+          <span className="inline-flex items-center gap-1.5"><Undo2 className="size-3.5" />{t('detail.rollback', { len: f.duration(v.downtime.rollback_minutes) })}</span>
+        )}
+      </p>
       {v.affected.length > 0 && (
-        <ul className="space-y-1.5 border-t pt-3 text-sm">
-          {v.affected.map((a, i) => (
+        <DetailList items={v.affected} size={3} label={t('detail.servicesSearch')}
+          searchText={a => [a.target, a.severity_en, a.severity_he, a.note].join(' ')}>
+          {visible => <ul className="space-y-1.5 border-t pt-3 text-sm">
+          {visible.map((a, i) => (
             <li key={i} className="flex justify-between gap-3">
-              {a.target}
-              <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <div className="min-w-0">
+                <bdi>{a.target}</bdi>
+                {a.note && <ExpandableText key={a.target} text={a.note} className="text-xs text-muted-foreground" />}
+              </div>
+              <span className="flex max-w-[45%] shrink-0 items-center gap-1.5 self-start text-xs text-muted-foreground">
                 <span className="size-2 rounded-full" style={{ background: a.color || '#a8a29e' }} />
                 {(lang === 'he' && a.severity_he) || a.severity_en || a.severity}
               </span>
             </li>
           ))}
-        </ul>
+          </ul>}
+        </DetailList>
       )}
-      {v.downtime.description && <p className="border-t pt-3 text-sm whitespace-pre-wrap">{v.downtime.description}</p>}
+      {(['purpose', 'meaning'] as const).map((k) => v.downtime[k] && (
+        <div key={k} className="border-t pt-3 text-sm">
+          <p className="mb-1 text-xs font-bold text-muted-foreground">{t(k === 'purpose' ? 'detail.purpose' : 'detail.meaning')}</p>
+          <ExpandableText text={v.downtime[k]} />
+        </div>
+      ))}
+      {v.downtime.contact && (
+        <p className="flex flex-wrap items-center gap-x-2 border-t pt-3 text-sm">
+          <span className="text-muted-foreground">{t('detail.contact')}</span>
+          <span className="font-medium">{v.downtime.contact.name}</span>
+          <a href={`mailto:${v.downtime.contact.email}`} dir="ltr" className="inline-flex items-center gap-1 text-accent-foreground hover:underline">
+            <Mail className="size-3.5" /> {v.downtime.contact.email}
+          </a>
+        </p>
+      )}
     </div>
   )
 }

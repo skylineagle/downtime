@@ -2,7 +2,7 @@ import { useAction } from '@/lib/queries'
 import { useQuery } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { Navigate, useNavigate } from 'react-router'
+import { Navigate, useLocation, useNavigate } from 'react-router'
 import { LanguageButton, Logo } from '@/components/app-shell'
 import { Tabs, TabsContent, TabsContents, TabsList, TabsTrigger } from '@/components/animate-ui/components/radix/tabs'
 import { Button } from '@/components/ui/button'
@@ -15,17 +15,20 @@ import { pb, type User } from '@/lib/pb'
 export default function LoginPage() {
   const user = useUser()
   const navigate = useNavigate()
+  const { state } = useLocation()
+  // Only resume links to an individual downtime, never an arbitrary redirect.
+  const resume = typeof state?.from === 'string' && /^\/downtimes\/[a-z0-9]{15}$/.test(state.from) ? state.from : null
   const { t } = useI18n()
   const { data: methods, isError, refetch } = useQuery({
     queryKey: ['auth-methods'],
     queryFn: () => pb.send<{ ad: boolean }>('/api/auth/methods-extra', {}),
   })
 
-  if (user) return <Navigate to="/" replace />
+  if (user) return <Navigate to={resume ?? '/'} replace />
 
   const afterLogin = () => {
     const u = pb.authStore.record as User | null
-    navigate(u && !u.password_set && u.source !== 'ad' ? '/settings?welcome=1' : '/', { replace: true })
+    navigate(resume ?? (u && !u.password_set && u.source !== 'ad' ? '/settings?welcome=1' : '/'), { replace: true })
   }
 
   return (

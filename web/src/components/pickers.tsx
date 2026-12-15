@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Check, ChevronsUpDown, Mail, Plus, Users, X } from 'lucide-react'
-import { useEffect, useState, type ClipboardEvent } from 'react'
+import { useEffect, useState, type ClipboardEvent, type ReactNode } from 'react'
 import { UserAvatar } from '@/components/bits'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/animate-ui/components/radix/popover'
 import { Button } from '@/components/ui/button'
@@ -214,7 +214,7 @@ function PersonChip({ p, onRemove }: { p: PickedPerson; onRemove: () => void }) 
  * People not yet in the app are created on save (ensureUsers).
  */
 export function PeopleSearch({
-  onPick, taken, label, withGroups = true, allowEmail = false, align = 'start',
+  onPick, taken, label, withGroups = true, allowEmail = false, align = 'start', single = false, icon = <Plus />,
 }: {
   onPick: (people: PickedPerson[]) => void
   taken: Set<string>
@@ -222,6 +222,9 @@ export function PeopleSearch({
   withGroups?: boolean
   allowEmail?: boolean
   align?: 'start' | 'end'
+  /** Pick one person and close, instead of adding several. */
+  single?: boolean
+  icon?: ReactNode
 }) {
   const { t } = useI18n()
   const [open, setOpen] = useState(false)
@@ -262,7 +265,7 @@ export function PeopleSearch({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button type="button" variant="outline" size="sm" className="rounded-full">
-          <Plus /> {label}
+          {icon} {label}
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-80 p-0" align={align}>
@@ -300,6 +303,7 @@ export function PeopleSearch({
                     disabled={takenEmails.has(normalizeEmail(r.email))}
                     onSelect={() => {
                       onPick([{ email: r.email, name: r.name, userId: r.userId }])
+                      if (single) setOpen(false)
                       setQ('')
                     }}
                   >

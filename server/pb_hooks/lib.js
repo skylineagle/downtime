@@ -10,12 +10,14 @@ function settings() {
   const reminders = r ? JSON.parse(r.getString("default_reminders") || "null") : null
   return {
     reminders: Array.isArray(reminders) ? reminders : [1440, 180, 30],
+    emailLanguage: (r && r.getString("email_language")) || "he",
     language: (r && r.getString("default_language")) || "en",
     appUrl: ((r && r.getString("app_url")) || $os.getenv("APP_URL") || "http://localhost:8090").replace(/\/+$/, ""),
     senderName: (r && r.getString("sender_name")) || $app.settings().meta.senderName || "Downtime",
   }
 }
 
+const emailLang = (u) => u.getString("language") || settings().emailLanguage
 const userLang = (u) => u.getString("language") || settings().language
 
 function prefs(u) {
@@ -30,8 +32,15 @@ const STR = {
     hi: "Hi {name},",
     approveBtn: "Review & approve",
     approveNote: "The button opens a confirmation page. No login needed.",
+    affectedMoreOne: "1 more affected service",
+    affectedMore: "{count} more affected services",
+    affectedAll: "View all affected services",
     footer: "Open Downtime to see details or change your reminder times.",
     icsNote: "Open the attached invite to add it to your calendar.",
+    purpose: "Purpose",
+    meaning: "What it means",
+    rollback: "Rollback time",
+    contact: "Contact",
     "invite.subject": "Approval needed: {dt}",
     "invite.heading": "Your approval is needed",
     "invite.intro": "{by} planned a downtime that needs your approval.",
@@ -85,17 +94,24 @@ const STR = {
     hi: "שלום {name},",
     approveBtn: "צפייה ואישור",
     approveNote: "הכפתור פותח עמוד אישור. לא צריך להתחבר.",
+    affectedMoreOne: "שירות מושפע נוסף אחד",
+    affectedMore: "{count} שירותים מושפעים נוספים",
+    affectedAll: "לכל השירותים המושפעים",
     footer: "אפשר לפתוח את מערכת ההשבתות כדי לראות פרטים או לשנות זמני תזכורת.",
     icsNote: "פתחו את ההזמנה המצורפת כדי להוסיף ללוח השנה.",
+    purpose: "מטרת ההשבתה",
+    meaning: "משמעויות ההשבתה",
+    rollback: "זמן חזרה לאחורה",
+    contact: "איש קשר",
     "invite.subject": "נדרש אישור: {dt}",
     "invite.heading": "נדרש האישור שלך",
-    "invite.intro": "{by} תכנן/ה השבתה שדורשת את אישורך.",
+    "invite.intro": "נדרש אישורך להשבתה שתוכננה על ידי {by}.",
     "resend.subject": "תזכורת – נדרש אישור: {dt}",
     "resend.heading": "האישור שלך עדיין נדרש",
     "resend.intro": "ההשבתה הזו עדיין מחכה לתשובה שלך.",
     "inform.subject": "השבתה מתוכננת: {dt}",
     "inform.heading": "השבתה מתוכננת",
-    "inform.intro": "את/ה ברשימת המעודכנים על ההשבתה הזו.",
+    "inform.intro": "ההודעה נשלחה אליך לעדכון בלבד. אין צורך באישור.",
     "changed.subject": "שינוי: {dt}",
     "changed.heading": "השבתה עודכנה",
     "changed.intro": "מועד ההשבתה שאת/ה רשום/ה אליה השתנה.",
@@ -150,6 +166,13 @@ function leadLabel(m, lang) {
   return L.min(m)
 }
 
+// "1 hour 30 minutes" style, for rollback times that are not whole hours.
+function durationLabel(m, lang) {
+  const L = STR[lang] || STR.en
+  if (m < 60 || m % 60 === 0) return leadLabel(m, lang)
+  return `${L.hour(Math.floor(m / 60))} ${L.min(m % 60)}`
+}
+
 // ---------------------------------------------------------------- formatting
 
 const toDate = (s) => new Date(String(s).replace(" ", "T"))
@@ -186,25 +209,43 @@ function affectedList(downtimeId, lang) {
   }).sort((a, b) => b.order - a.order)
 }
 
+const AFFECTED_PREVIEW_LIMIT = 5
+
 function emailHtml(o, lang) {
   const rtl = lang === "he"
+  const dir = rtl ? "rtl" : "ltr"
   const align = rtl ? "right" : "left"
-  const affected = (o.affected || []).map((a) =>
-    `<p style="margin:2px 0">&bull; ${esc(a.target)}: <b>${esc(a.severity)}</b></p>`).join("")
+  const link = o.link || settings().appUrl
+  const rows = o.affected || []
+  const affected = rows.slice(0, AFFECTED_PREVIEW_LIMIT).map((a) =>
+    `<p style="margin:2px 0">&bull; <bdi dir="auto">${esc(a.target)}</bdi>: <b>${esc(a.severity)}</b></p>`).join("")
+  const more = rows.length - AFFECTED_PREVIEW_LIMIT
+  const affectedMore = more > 0 ? `
+<p style="margin:10px 0 0"><span>${esc(t(lang, more === 1 ? "affectedMoreOne" : "affectedMore", { count: more }))}</span><br>
+<a href="${esc(o.approveUrl || link)}" style="color:#6937c6">${esc(t(lang, "affectedAll"))}</a></p>` : ""
   const button = o.approveUrl ? `
 <p style="margin:22px 0 8px"><a href="${esc(o.approveUrl)}" style="background:#6937c6;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-weight:600;display:inline-block">${esc(t(lang, "approveBtn"))}</a></p>
 <p style="margin:0;font-size:12px;color:#696479">${esc(t(lang, "approveNote"))}</p>` : ""
-  const ics = o.ics ? `<p style="margin:14px 0 0;font-size:12px;color:#696479">📎 ${esc(t(lang, "icsNote"))}</p>` : ""
-  const link = o.link || settings().appUrl
-  return `<!doctype html><html lang="${lang}" dir="${rtl ? "rtl" : "ltr"}"><body style="margin:0;background:#f6f5fb;font-family:Segoe UI,Arial,sans-serif;color:#221e33">
-<table width="100%" cellpadding="0" cellspacing="0" dir="${rtl ? "rtl" : "ltr"}"><tr><td align="center" style="padding:24px">
-<table width="560" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:14px;padding:28px;text-align:${align}"><tr><td style="text-align:${align}">
+  const ics = o.ics ? `<p style="margin:14px 0 0;font-size:12px;color:#696479">${esc(t(lang, "icsNote"))}</p>` : ""
+  const clip = (v) => (v.length > 400 ? v.slice(0, 400).trimEnd() + "…" : v)
+  const label = (key) => `<span style="color:#5d566e;font-size:12px;font-weight:600">${esc(t(lang, key))}</span>`
+  const text = (key, v) => v ? `
+<p style="margin:12px 0 0">${label(key)}<br><span dir="auto" style="white-space:pre-wrap;unicode-bidi:isolate">${esc(clip(v))}</span></p>` : ""
+  const facts = [
+    o.rollback ? `${label("rollback")} ${esc(o.rollback)}` : "",
+    o.contact ? `${label("contact")} <span dir="auto" style="unicode-bidi:isolate">${esc(o.contact.name)}</span> <a dir="ltr" href="mailto:${esc(o.contact.email)}" style="color:#6937c6">${esc(o.contact.email)}</a>` : "",
+  ].filter(Boolean).map((x) => `<p style="margin:6px 0 0">${x}</p>`).join("")
+  const details = text("purpose", o.purpose) + text("meaning", o.meaning) + (facts ? `<div style="margin-top:12px">${facts}</div>` : "")
+  const when = esc(o.when).replace(/\d{2}:\d{2}(?:–\d{2}:\d{2})?/g, '<span dir="ltr" style="direction:ltr;display:inline-block">$&</span>')
+  return `<!doctype html><html lang="${lang}" dir="${dir}"><body dir="${dir}" style="direction:${dir};margin:0;background:#f6f5fb;font-family:Segoe UI,Arial,sans-serif;color:#221e33">
+<table width="100%" cellpadding="0" cellspacing="0" dir="${dir}"><tr><td align="center" style="padding:16px">
+<table width="100%" dir="${dir}" cellpadding="0" cellspacing="0" style="max-width:560px;table-layout:fixed;background:#ffffff;border-radius:14px;direction:${dir};text-align:${align}"><tr><td lang="${lang}" dir="${dir}" align="${align}" style="padding:24px;direction:${dir};text-align:${align};word-wrap:break-word;overflow-wrap:anywhere">
 <p style="margin:0 0 4px;color:#6937c6;font-size:13px;font-weight:600">${esc(settings().senderName)}</p>
 <h1 style="margin:0 0 12px;font-size:20px">${esc(o.heading)}</h1>
-<p style="margin:0 0 16px;font-size:14px;line-height:1.5">${esc(t(lang, "hi", { name: o.person }))} ${esc(o.intro)}</p>
-<div style="background:#f6f5fb;border-radius:10px;padding:16px;font-size:14px">
+<p style="margin:0 0 16px;font-size:14px;line-height:1.5">${esc(t(lang, "hi", { name: o.person }))}<br>${esc(o.intro)}</p>
+<div dir="${dir}" style="direction:${dir};text-align:${align};background:#f6f5fb;border-radius:10px;padding:16px;font-size:14px">
 <p style="margin:0 0 6px;font-weight:600;font-size:16px">${esc(o.downtime)}</p>
-<p style="margin:0 0 10px;color:#5d566e">${esc(o.when)}</p>${affected}</div>${button}${ics}
+<p style="margin:0 0 10px;color:#5d566e">${when}</p>${affected}${affectedMore}${details}</div>${button}${ics}
 <p style="margin:22px 0 0;font-size:12px;color:#696479"><a href="${esc(link)}" style="color:#6937c6">${esc(t(lang, "footer"))}</a></p>
 </td></tr></table></td></tr></table></body></html>`
 }
@@ -213,11 +254,27 @@ function emailHtml(o, lang) {
 
 const icsText = (s) => String(s || "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n")
 
+// Calendar lines fold at 75 UTF-8 bytes, including the space on continuations.
+function foldIcsLine(line) {
+  let folded = "", bytes = 0
+  for (const character of line) {
+    const code = character.codePointAt(0)
+    const size = code <= 0x7f ? 1 : code <= 0x7ff ? 2 : code <= 0xffff ? 3 : 4
+    if (bytes + size > 75) {
+      folded += "\r\n "
+      bytes = 1
+    }
+    folded += character
+    bytes += size
+  }
+  return folded
+}
+
 // method: REQUEST (new/changed) or CANCEL. Outlook matches updates by UID + SEQUENCE.
-function icsFor(d, u, method, lang) {
+function icsFor(d, u, method, affected) {
   if (!d.getString("start")) return null
   const meta = $app.settings().meta
-  const where = affectedList(d.id, lang).map((a) => `${a.target} (${a.severity})`).join(", ")
+  const where = affected.map((a) => `${a.target} (${a.severity})`).join(", ")
   const lines = [
     "BEGIN:VCALENDAR", "PRODID:-//Downtime//EN", "VERSION:2.0", "CALSCALE:GREGORIAN", `METHOD:${method}`,
     "BEGIN:VEVENT",
@@ -228,14 +285,14 @@ function icsFor(d, u, method, lang) {
     `DTEND:${icsDate(toDate(d.getString("end")))}`,
     `SUMMARY:${icsText(d.getString("name"))}`,
     `LOCATION:${icsText(where)}`,
-    `DESCRIPTION:${icsText(settings().appUrl + "/downtimes/" + d.id)}`,
+    `DESCRIPTION:${icsText([d.getString("purpose"), settings().appUrl + "/downtimes/" + d.id].filter(Boolean).join("\n\n"))}`,
     `ORGANIZER;CN=${icsText(settings().senderName)}:mailto:${meta.senderAddress}`,
     `ATTENDEE;CN=${icsText(u.getString("name"))};ROLE=REQ-PARTICIPANT;PARTSTAT=ACCEPTED;RSVP=FALSE:mailto:${u.email()}`,
     `STATUS:${method === "CANCEL" ? "CANCELLED" : "CONFIRMED"}`,
     "TRANSP:OPAQUE",
     "END:VEVENT", "END:VCALENDAR",
   ]
-  return lines.join("\r\n") + "\r\n"
+  return lines.map(foldIcsLine).join("\r\n") + "\r\n"
 }
 
 // ---------------------------------------------------------------- sending
@@ -261,6 +318,20 @@ function creatorName(d) {
   return c ? c.getString("name") : ""
 }
 
+// Who to ask about a downtime; older records fall back to the creator.
+function contactOf(d) {
+  const c = userById(d.getString("contact") || d.getString("creator"))
+  return c ? { name: c.getString("name"), email: c.email() } : null
+}
+
+function detailsFor(d, lang) {
+  const m = d.getInt("rollback_minutes")
+  return {
+    purpose: d.getString("purpose"), meaning: d.getString("meaning"),
+    rollback: m > 0 ? durationLabel(m, lang) : "", contact: contactOf(d),
+  }
+}
+
 // Email one person about a downtime. kind = invite | resend | changed | rescheduled | postponed |
 // cancelled | removed | reminder | started | finished. Returns true if sent.
 function notify(p, kind, extra) {
@@ -268,16 +339,16 @@ function notify(p, kind, extra) {
   const d = extra.downtime || $app.findRecordById("downtimes", p.getString("downtime"))
   const u = extra.user || userById(p.getString("user"))
   if (!u || u.getBool("disabled")) return false
-  const lang = userLang(u)
+  const lang = emailLang(u)
   const isApprover = p.getString("kind") === "approve"
   const pf = prefs(u)
   if (["changed", "postponed", "cancelled"].indexOf(kind) >= 0 && !pf.changes && !isApprover) return false
   if ((kind === "started" || kind === "finished") && !pf.start_finish) return false
 
-  const o = {
+  const o = Object.assign({
     person: u.getString("name"), downtime: d.getString("name"), when: formatWhen(d, lang),
     affected: affectedList(d.id, lang), link: settings().appUrl + "/downtimes/" + d.id,
-  }
+  }, detailsFor(d, lang))
   const vars = {
     dt: d.getString("name"), by: creatorName(d), lead: extra.lead ? leadLabel(extra.lead, lang) : "",
     reason: extra.reason ? t(lang, "reasonPrefix") + extra.reason : "",
@@ -297,10 +368,10 @@ function notify(p, kind, extra) {
 
   let ics = null
   if (["invite", "changed", "rescheduled"].indexOf(kind) >= 0) {
-    ics = icsFor(d, u, "REQUEST", lang)
+    ics = icsFor(d, u, "REQUEST", o.affected)
     o.ics = !!ics
   }
-  if (["cancelled", "removed", "postponed"].indexOf(kind) >= 0) ics = icsFor(extra.icsDowntime || d, u, "CANCEL", lang)
+  if (["cancelled", "removed", "postponed"].indexOf(kind) >= 0) ics = icsFor(extra.icsDowntime || d, u, "CANCEL", o.affected)
 
   send(u, subject, emailHtml(o, lang), ics)
   if (["invite", "resend", "rescheduled"].indexOf(kind) >= 0) {
@@ -327,7 +398,7 @@ function notifyAdmins(d, kind, vars) {
   const admins = $app.findRecordsByFilter("users", "role = 'admin' && disabled != true", "", 0, 0)
   for (const u of admins) {
     try {
-      const lang = userLang(u)
+      const lang = emailLang(u)
       const v = Object.assign({ dt: d.getString("name") }, vars || {})
       send(u, t(lang, kind + ".subject", v), emailHtml({
         person: u.getString("name"), downtime: d.getString("name"), when: formatWhen(d, lang),
@@ -439,7 +510,8 @@ function approvalView(p) {
     person: u ? u.getString("name") : "", language: lang, by: creatorName(d),
     downtime: {
       name: d.getString("name"), start: d.getString("start"), end: d.getString("end"),
-      status: d.getString("status"), description: d.getString("description"),
+      status: d.getString("status"), purpose: d.getString("purpose"), meaning: d.getString("meaning"),
+      rollback_minutes: d.getInt("rollback_minutes"), contact: contactOf(d),
     },
     affected: affectedList(d.id, lang),
   }

@@ -219,21 +219,21 @@ function AppDefaultsCard() {
   const { data } = useAppSettings()
   if (!data) return null
   // key: reseed the form when the saved settings change
-  return <AppDefaultsForm key={JSON.stringify([data.default_reminders, data.default_language, data.app_url, data.sender_name])} data={data} />
+  return <AppDefaultsForm key={JSON.stringify([data.default_reminders, data.default_language, data.email_language, data.app_url, data.sender_name])} data={data} />
 }
 
 function AppDefaultsForm({ data }: { data: AppSettings }) {
   const { t } = useI18n()
   const f = useFormat()
   const qc = useQueryClient()
-  const [form, setForm] = useState({ reminders: data.default_reminders ?? [], lang: data.default_language as Lang, url: data.app_url, sender: data.sender_name })
+  const [form, setForm] = useState({ reminders: data.default_reminders ?? [], lang: data.default_language as Lang, emailLang: data.email_language || 'he', url: data.app_url, sender: data.sender_name })
   const { run, busy } = useAction()
   const toggle = (m: number) =>
     setForm((s) => ({ ...s, reminders: s.reminders.includes(m) ? s.reminders.filter((x) => x !== m) : [...s.reminders, m].sort((a, b) => b - a) }))
   const save = async () => {
     await run('run', async () => {
       await pb.collection('app_settings').update(SETTINGS_ID, {
-        default_reminders: form.reminders, default_language: form.lang, app_url: form.url, sender_name: form.sender,
+        default_reminders: form.reminders, default_language: form.lang, email_language: form.emailLang, app_url: form.url, sender_name: form.sender,
       })
       qc.invalidateQueries({ queryKey: ['app_settings'] })
       toast.success(t('common.saved'))
@@ -253,23 +253,25 @@ function AppDefaultsForm({ data }: { data: AppSettings }) {
           </div>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-2">
-            <Label>{t('set.defaultLanguage')}</Label>
-            <Select value={form.lang} onValueChange={(v) => setForm((s) => ({ ...s, lang: v as Lang }))}>
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="en">English</SelectItem>
-                <SelectItem value="he">עברית</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+          {(['lang', 'emailLang'] as const).map(field => (
+            <div className="space-y-2" key={field}>
+              <Label htmlFor={field}>{t(field === 'lang' ? 'set.defaultLanguage' : 'set.emailLanguage')}</Label>
+              <Select value={form[field]} onValueChange={(v) => setForm((s) => ({ ...s, [field]: v as Lang }))}>
+                <SelectTrigger id={field} className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="en">English</SelectItem>
+                  <SelectItem value="he">עברית</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          ))}
           <div className="space-y-2">
             <Label htmlFor="sender">{t('set.senderName')}</Label>
             <Input id="sender" value={form.sender} onChange={(e) => setForm((s) => ({ ...s, sender: e.target.value }))} />
           </div>
-          <div className="space-y-2 sm:col-span-2">
+          <div className="space-y-2">
             <Label htmlFor="appurl">{t('set.appUrl')}</Label>
             <Input id="appurl" dir="ltr" value={form.url} onChange={(e) => setForm((s) => ({ ...s, url: e.target.value }))} />
           </div>

@@ -48,7 +48,7 @@ onRecordUpdateRequest((e) => {
       from: [before.getString("start"), before.getString("end")], to: [d.getString("start"), d.getString("end")],
     })
     lib.notifyAll(d, "changed")
-  } else if (before.getString("name") !== d.getString("name") || before.getString("description") !== d.getString("description")) {
+  } else if (["name", "purpose", "meaning", "rollback_minutes", "contact"].some((f) => before.getString(f) !== d.getString(f))) {
     lib.log(d.id, "edited", actor)
   }
 }, "downtimes")

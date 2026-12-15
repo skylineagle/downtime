@@ -5,7 +5,7 @@ import { useI18n } from './i18n'
 import { useEffect } from 'react'
 import {
   DOWNTIME_EXPAND, pb, SETTINGS_ID,
-  type Activity, type AppSettings, type Downtime, type Group, type Severity, type Tag, type Target, type User,
+  type Activity, type Affected, type AppSettings, type Downtime, type Group, type Participant, type Severity, type Tag, type Target, type User,
 } from './pb'
 
 /** Refetch whenever these collections change (PocketBase realtime). */
@@ -25,11 +25,31 @@ export function useRealtime(collections: string[], keys: string[][]) {
 
 const DT_COLS = ['downtimes', 'downtime_participants', 'downtime_affected']
 
+// PocketBase limits each reverse expansion to 1,000 records. At the limit,
+// request the complete collection in pages, including the nested profiles.
+async function completeWindow(d: Downtime) {
+  const expand = d.expand
+  if (!expand) return d
+  const filter = pb.filter('downtime = {:id}', { id: d.id })
+  if ((expand.downtime_participants_via_downtime?.length ?? 0) >= 1000) {
+    expand.downtime_participants_via_downtime = await pb.collection('downtime_participants')
+      .getFullList<Participant>({ filter, sort: 'id', expand: 'user,recorded_by' })
+  }
+  if ((expand.downtime_affected_via_downtime?.length ?? 0) >= 1000) {
+    expand.downtime_affected_via_downtime = await pb.collection('downtime_affected')
+      .getFullList<Affected>({ filter, sort: 'id', expand: 'target,severity' })
+  }
+  return d
+}
+
 export function useDowntimes() {
   useRealtime(DT_COLS, [['downtimes']])
   return useQuery({
     queryKey: ['downtimes', 'list'],
-    queryFn: () => pb.collection('downtimes').getFullList<Downtime>({ sort: '-start', expand: DOWNTIME_EXPAND }),
+    queryFn: async () => {
+      const records = await pb.collection('downtimes').getFullList<Downtime>({ sort: '-start', expand: DOWNTIME_EXPAND })
+      return Promise.all(records.map(completeWindow))
+    },
   })
 }
 
@@ -38,7 +58,7 @@ export function useDowntime(id: string | undefined) {
   return useQuery({
     queryKey: ['downtimes', id],
     enabled: !!id,
-    queryFn: () => pb.collection('downtimes').getOne<Downtime>(id!, { expand: DOWNTIME_EXPAND }),
+    queryFn: () => pb.collection('downtimes').getOne<Downtime>(id!, { expand: DOWNTIME_EXPAND }).then(completeWindow),
   })
 }
 
@@ -122,8 +142,16 @@ export interface Overlap {
   target: string
 }
 
-export const fetchOverlaps = (targets: string[], start: string, end: string, exclude = '') =>
-  pb.send<Overlap[]>('/api/overlaps', { query: { targets: targets.join(','), start, end, exclude } })
+export async function fetchOverlaps(targets: string[], start: string, end: string, exclude = '') {
+  // The overlap endpoint accepts at most 50 target IDs per request.
+  const ids = [...new Set(targets)]
+  const rows: Overlap[] = []
+  for (let i = 0; i < ids.length; i += 50) {
+    const query = { targets: ids.slice(i, i + 50).join(','), start, end, exclude }
+    rows.push(...await pb.send<Overlap[]>('/api/overlaps', { query }))
+  }
+  return rows.sort((a, b) => a.start.localeCompare(b.start))
+}
 
 export interface GroupSuggestion {
   groupId: string

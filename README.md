@@ -26,6 +26,8 @@ Use **Details**, **Schedule**, **Impact** and **People** to create or copy a dow
 
 The dashboard ring counts people who responded, including those who declined. Check the status badge to see whether the window is approved. Once a window finishes, an admin can save one handoff note in Activity. Everyone with access to that downtime can read the note. Use a comment for follow-up corrections.
 
+Downtime notifications default to Hebrew with right-to-left formatting. A recipient’s saved language takes priority. Admins can change **Settings → App defaults → Default email language** independently of the interface. The SMTP test follows the same preference. PocketBase sign-in codes use separate authentication templates.
+
 ## Adding someone outside the directory
 
 As an admin, open **Add person or group** under **Needs to approve** or **Keep informed** and paste one email address. You can also type it and choose **Add by email**. The address appears immediately. Saving reuses a matching account or creates a regular user. Drafts send no invitations until published. Approvers can respond from their email, and either kind of participant can sign in with an emailed code. Check the address before publishing, since an external recipient will receive downtime details.

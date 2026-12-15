@@ -1,10 +1,11 @@
 import { celebrate } from '@/lib/celebrate'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, ArrowLeft, ArrowRight, Loader2, Mail, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, ArrowRight, Loader2, Mail, Plus, Sparkles, Trash2, Undo2, UserRoundPen } from 'lucide-react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { toast } from '@yusufceng1z/ding-react'
+import { UserAvatar } from '@/components/bits'
 import { DateTimeField } from '@/components/date-time'
 import {
   CatalogCombobox, ensureUsers, PeopleChips, PeopleSearch, personFromUser, TagPicker, type CatalogItem, type PickedPerson,
@@ -14,6 +15,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
+import { useUser } from '@/lib/auth'
 import { useFormat, useI18n } from '@/lib/i18n'
 import { affected, participants, pb, type Downtime } from '@/lib/pb'
 import { useAction, fetchGroupSuggestions, fetchOverlaps, useDowntime, useGroups, useSeverities, useTags, useTargets } from '@/lib/queries'
@@ -72,6 +74,13 @@ function initialRows(existing: Downtime | undefined, copyId: string | undefined,
     : [newRow(defaultSeverity)]
 }
 
+function initialContact(existing: Downtime | undefined, me: ReturnType<typeof useUser>): PickedPerson | null {
+  const u = existing ? existing.expand?.contact ?? existing.expand?.creator : me
+  return u ? personFromUser(u) : null
+}
+
+const ROLLBACK_CHOICES = [15, 30, 60, 120]
+
 function pickPeople(existing: Downtime | undefined, kind: 'approve' | 'inform'): PickedPerson[] {
   if (!existing) return []
   return participants(existing)
@@ -92,7 +101,11 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   const { data: groups = [] } = useGroups()
 
   const [name, setName] = useState(existing?.name ?? '')
-  const [description, setDescription] = useState(existing?.description ?? '')
+  const me = useUser()
+  const [purpose, setPurpose] = useState(existing?.purpose ?? '')
+  const [meaning, setMeaning] = useState(existing?.meaning ?? '')
+  const [rollback, setRollback] = useState(existing?.rollback_minutes ?? 0)
+  const [contact, setContact] = useState<PickedPerson | null>(() => initialContact(existing, me))
   const [start, setStart] = useState<Date | null>(() => (existing ? (existing.start ? new Date(existing.start) : null) : nextEvening()))
   const [end, setEnd] = useState<Date | null>(() =>
     existing ? (existing.end ? new Date(existing.end) : null) : new Date(nextEvening().getTime() + 2 * 3600_000),
@@ -215,12 +228,15 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
       const [tIds, tagIds, userIds] = await Promise.all([
         upsertByName('targets', filled.map((r) => r.target.trim()), targets),
         upsertByName('tags', tagNames, tags),
-        ensureUsers([...approvers, ...informedOnly]),
+        ensureUsers([...approvers, ...informedOnly, ...(contact ? [contact] : [])]),
       ])
       report(1)
       const body = {
         name: name.trim(),
-        description,
+        purpose,
+        meaning,
+        rollback_minutes: rollback,
+        contact: contact ? userIds.get(contact.email) ?? '' : '',
         start: start.toISOString(),
         end: end.toISOString(),
         tags: tagNames.map((n) => tagIds.get(n.toLowerCase())).filter(Boolean),
@@ -299,11 +315,19 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
         <Input id="name" aria-invalid={invalid(0)} aria-describedby={invalid(0) ? 'name-error' : undefined} value={name} onChange={(e) => setName(e.target.value)} placeholder={t('form.namePh')} required />
         {invalid(0) && <p id="name-error" role="alert" className="text-sm text-destructive">{t('form.needName')}</p>}
       </div>
+      <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
       <div className="space-y-2">
-        <Label htmlFor="desc">
-          {t('form.details')} <span className="font-normal text-muted-foreground">{t('common.optional')}</span>
+        <Label htmlFor="purpose">
+          {t('form.purpose')} <span className="font-normal text-muted-foreground">{t('common.optional')}</span>
         </Label>
-        <Textarea id="desc" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t('form.detailsPh')} />
+        <Textarea id="purpose" rows={2} className="min-h-14 sm:min-h-16" value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder={t('form.purposePh')} />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="meaning">
+          {t('form.meaning')} <span className="font-normal text-muted-foreground">{t('common.optional')}</span>
+        </Label>
+        <Textarea id="meaning" rows={2} className="min-h-14 sm:min-h-16" value={meaning} onChange={(e) => setMeaning(e.target.value)} placeholder={t('form.meaningPh')} />
+      </div>
       </div>
       <div className="space-y-2">
         <Label>{t('form.tags')}</Label>
@@ -347,16 +371,42 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
         {!scheduleError && minutes > 0 && <span aria-live="polite" className="ms-auto text-sm font-bold text-accent-foreground">{t('form.length', { len: f.duration(minutes) })}</span>}
         <div className="flex w-full flex-wrap gap-2">
         {[30, 60, 120, 240].map((m) => (
-          <button key={m} type="button" aria-pressed={minutes === m && !scheduleError} onClick={() => quick(m)} className={cn('rounded-full px-3 py-2 font-semibold transition', minutes === m && !scheduleError ? 'bg-accent text-accent-foreground' : 'bg-muted hover:bg-secondary')}>
+          <button key={m} type="button" aria-pressed={minutes === m && !scheduleError} onClick={() => quick(m)} className={cn('rounded-full px-3 py-2 font-semibold transition max-sm:py-1.5', minutes === m && !scheduleError ? 'bg-accent text-accent-foreground' : 'bg-muted hover:bg-secondary')}>
             {f.duration(m)}
           </button>
         ))}
-        <button type="button" onClick={() => quick('night')} className="rounded-full bg-muted px-3 py-2 font-semibold hover:bg-secondary">
+        <button type="button" onClick={() => quick('night')} className="rounded-full bg-muted px-3 py-2 font-semibold hover:bg-secondary max-sm:py-1.5">
           {t('form.allNight')}
         </button>
         </div>
       </div>
       {invalid(1) && scheduleError && <p role="alert" id="time-error" className="text-sm text-destructive">{t(scheduleError)}</p>}
+      <div className="space-y-2 border-t pt-3 max-sm:border-t-0 max-sm:pt-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <Label htmlFor="rollback" className="gap-2"><Undo2 className="size-4 text-primary" /> {t('form.rollback')}</Label>
+          <span id="rollback-hint" className="text-xs text-muted-foreground max-sm:sr-only">{t('form.rollbackHint')}</span>
+          <span aria-hidden className="basis-full max-sm:hidden" />
+          <div role="group" aria-label={t('form.rollback')} className="contents text-xs max-sm:hidden [&>button]:max-sm:hidden">
+            {[0, ...ROLLBACK_CHOICES].map((m) => (
+              <button key={m} type="button" aria-label={m ? t('detail.rollback', { len: f.duration(m) }) : undefined} aria-pressed={rollback === m} onClick={() => setRollback(m)} className={cn('rounded-full px-3 py-2 text-xs font-semibold transition', rollback === m ? 'bg-accent text-accent-foreground' : 'bg-muted hover:bg-secondary')}>
+                {m ? f.duration(m) : t('form.rollbackNone')}
+              </button>
+            ))}
+          </div>
+          <span className="inline-flex items-center gap-1.5 text-xs max-sm:ms-auto">
+            <Input id="rollback" type="number" inputMode="numeric" min={0} step={5} aria-describedby="rollback-hint rollback-note"
+              aria-label={t('form.rollbackCustom')} className="h-9 w-20 bg-card text-center max-sm:h-7 max-sm:w-16"
+              value={rollback || ''} placeholder="0"
+              onChange={(e) => setRollback(Math.max(0, Math.round(Number(e.target.value) || 0)))} />
+            <span className="text-muted-foreground">{t('form.minutes')}</span>
+          </span>
+        </div>
+        <p id="rollback-note" aria-live="polite" className={cn('text-xs sm:text-sm empty:hidden', rollback > minutes && minutes > 0 ? 'text-amber-700 dark:text-amber-300' : 'text-muted-foreground')}>
+          {rollback > 0 && end && !scheduleError && minutes > 0 && (rollback > minutes
+            ? t('form.rollbackTooLong')
+            : t('form.rollbackBy', { time: f.date(new Date(end.getTime() - rollback * 60000), 'HH:mm') }))}
+        </p>
+      </div>
     </section>
   )
 
@@ -427,7 +477,22 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   const people = (
     <section className="space-y-3 rounded-3xl border bg-card p-4 sm:p-6">
       {heading(3, 'form.s3')}
-      <p className="text-sm text-muted-foreground">{t('form.peopleHint')}</p>
+      <div role="group" aria-labelledby="contact-label" aria-describedby="contact-hint" className="planner-contact flex flex-wrap items-center gap-x-2 gap-y-1 border-b pb-3 text-sm max-sm:border-b-0 max-sm:pb-0">
+        <span id="contact-label" className="font-semibold">{t('form.contact')}</span>
+        {contact ? (
+          <span className="flex min-w-0 flex-1 items-center gap-2">
+            <UserAvatar name={contact.name} className="size-6 text-[10px]" />
+            <span className="truncate font-medium">{contact.name}</span>
+            {contact.name !== contact.email && <span className="truncate text-xs text-muted-foreground max-sm:hidden" dir="ltr">{contact.email}</span>}
+          </span>
+        ) : <span className="flex-1" />}
+        <PeopleSearch single allowEmail withGroups={false} align="end" icon={<UserRoundPen />}
+          label={t(contact ? 'form.contactChange' : 'form.contactPick')}
+          taken={new Set(contact ? [contact.email] : [])}
+          onPick={(people) => people[0] && setContact(people[0])} />
+        <span id="contact-hint" className="basis-full text-xs text-muted-foreground max-sm:sr-only">{t('form.contactHint')}</span>
+      </div>
+      <p className="text-sm text-muted-foreground max-sm:text-xs">{t('form.peopleHint')}</p>
       <AnimatePresence>
         {visibleSuggestions.length > 0 && (
           <motion.div initial={reduceMotion ? false : { opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={reduceMotion ? undefined : { opacity: 0 }} className="flex flex-wrap items-center gap-2 rounded-2xl bg-accent/60 p-3 text-sm">
@@ -465,7 +530,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
         {informed.length !== informedOnly.length && <p className="text-xs text-muted-foreground">{t('form.bothLists')}</p>}
       </div>
       {!editing && (
-        <div className="space-y-1 rounded-2xl bg-accent/60 p-3">
+        <div className="planner-review space-y-1 rounded-2xl bg-accent/60 p-3">
           <h3 className="font-bold wrap-anywhere">{name.trim() || t('form.needName')}</h3>
           <p className="text-sm">{start && end && !scheduleError ? f.range(start.toISOString(), end.toISOString(), true) : t(scheduleError ?? 'form.needTimes')}</p>
           {filled.length > 0 && <p className="text-sm wrap-anywhere">{filled.map(row => row.target).join(' · ')}</p>}

@@ -138,6 +138,8 @@ test('saves app defaults across reloads', async ({ page }) => {
   const sender = defaults.getByLabel('Email sender name')
   const address = defaults.getByLabel('App address (used in email links)')
   await expect(sender).toBeVisible()
+  const emailLanguage = defaults.getByRole('combobox', { name: 'Default email language' })
+  await expect(emailLanguage).toHaveText('עברית')
   const originalSender = await sender.inputValue()
   const originalAddress = await address.inputValue()
   const changedSender = 'Downtime E2E sender'
@@ -152,13 +154,18 @@ test('saves app defaults across reloads', async ({ page }) => {
   }
 
   try {
+    await emailLanguage.click()
+    await page.getByRole('option', { name: 'English' }).click()
     await sender.fill(changedSender)
     await address.fill(changedAddress)
     await saveDefaults()
     await page.reload()
     await expect(sender).toHaveValue(changedSender)
     await expect(address).toHaveValue(changedAddress)
+    await expect(emailLanguage).toHaveText('English')
   } finally {
+    await emailLanguage.click()
+    await page.getByRole('option', { name: 'עברית' }).click()
     await sender.fill(originalSender)
     await address.fill(originalAddress)
     await saveDefaults()

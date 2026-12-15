@@ -222,7 +222,7 @@ test('email approver adds a decline reason that remains visible to the approver 
   await page.getByRole('option', { name: 'Add by email: ' + email, exact: true }).click()
   await button(page, 'Plan downtime & send emails').click()
   await expect(page).toHaveURL(/\/downtimes\/[a-z0-9]{15}$/)
-  const invite = await mail(page, email, 'Approval needed: ' + name)
+  const invite = await mail(page, email, 'נדרש אישור: ' + name)
   const link = invite.html.match(/\/approve\/[a-zA-Z0-9]+/)?.[0]
   if (!link) throw new Error('Missing approval link in email')
 
@@ -244,4 +244,60 @@ test('email approver adds a decline reason that remains visible to the approver 
   } finally {
     await closePage(guest)
   }
+})
+
+test('downtime details hide empty sections and keep long participant names readable on mobile', async ({ page }) => {
+  await login(page)
+  const headers = await authHeaders(page)
+  const start = Date.now() + 10 * 86400000
+  const downtime = await createRecord(page, headers, 'downtimes', {
+    name: 'Gateway upgrade', status: 'draft', start: new Date(start), end: new Date(start + 7200000),
+  })
+  await page.goto('/downtimes/' + downtime)
+  await expect(page.getByRole('heading', { name: 'Activity' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Details|What's affected|Approvals|Kept informed/ })).toHaveCount(0)
+  await expect(page.getByText('No details added.')).toHaveCount(0)
+
+  const purpose = 'Switch traffic to the standby gateway. Verify checkout before switching back.'
+  const meaning = 'Checkout is read-only for about ten minutes.'
+  const update = await page.request.patch(records('downtimes') + '/' + downtime, { headers, data: { purpose, meaning, rollback_minutes: 30 } })
+  expect(update.ok()).toBe(true)
+  const impact = await seedTarget(page, headers, 'Checkout API')
+  await createRecord(page, headers, 'downtime_affected', { downtime, ...impact, note: 'Read-only during failover' })
+  const email = 'regional-service-delivery-coordinator@example.com'
+  const people = await seedPeople(page, headers, [{ name: email, email }])
+  await createRecord(page, headers, 'downtime_participants', { downtime, user: people[email], kind: 'approve', state: 'pending' })
+  await page.reload()
+  const header = page.locator('article header')
+  await expect(header.getByText(purpose)).toBeVisible()
+  await expect(header.getByRole('heading', { name: 'Purpose' })).toBeVisible()
+  await expect(header.getByText(meaning)).toBeVisible()
+  await expect(header.getByText('Rollback 30m')).toBeVisible()
+  await expect(page.getByText('Read-only during failover')).toBeVisible()
+  await expect(page.getByRole('heading', { name: /Approvals/ })).toContainText('0/1')
+  await expect(page.getByRole('heading', { name: 'Kept informed' })).toHaveCount(0)
+  await page.setViewportSize({ width: 320, height: 568 })
+  const recipient = page.getByText(email, { exact: true })
+  await expect(recipient).toBeVisible()
+  await expect.poll(() => recipient.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})
+
+test('a saved English preference overrides the Hebrew mail default for that recipient only', async ({ page }) => {
+  await login(page)
+  const headers = await authHeaders(page)
+  const email = 'english-' + randomUUID() + '@example.com'
+  const users = await seedPeople(page, headers, [{ name: 'English recipient', email }])
+  const update = await page.request.patch(records('users') + '/' + users[email], { headers, data: { language: 'en' } })
+  expect(update.ok()).toBe(true)
+  const start = Date.now() + 12 * 86400000
+  const downtime = await createRecord(page, headers, 'downtimes', {
+    name: 'Mail preference', status: 'draft', start: new Date(start), end: new Date(start + 3600000),
+  })
+  await createRecord(page, headers, 'downtime_participants', { downtime, user: users[email], kind: 'approve' })
+  await page.goto('/downtimes/' + downtime)
+  await button(page, 'Publish & send emails').click()
+  const message = await mail(page, email, 'Approval needed: Mail preference')
+  expect(message.html).toContain('<html lang="en" dir="ltr">')
+  expect(message.html).toContain('/approve/')
 })

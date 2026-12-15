@@ -260,6 +260,9 @@ main:has(> .planner) { padding-block: 0; }
   .schedule-fields > div > div > div { grid-column: 1 / -1; }
   .planner-panel > section { padding: .625rem; }
   .planner-panel > section > :not(:last-child) { margin-block-end: .375rem; }
+  .planner-contact button { height: 1.5rem; }
+  .planner-review { padding: .375rem .75rem; }
+  .planner-review > * + * { margin-block-start: 0; }
 }
 
 .signin input,

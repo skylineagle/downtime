@@ -2,7 +2,7 @@ import { MotionConfig } from 'motion/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { createBrowserRouter, Navigate, Outlet, RouterProvider } from 'react-router'
+import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation } from 'react-router'
 import { AppShell, applyStoredTheme } from '@/components/app-shell'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { AppToaster } from '@/components/ui/toaster'
@@ -34,7 +34,8 @@ function LanguageRoot({ children }: { children: ReactNode }) {
 
 function RequireAuth() {
   const user = useUser()
-  if (!user) return <Navigate to="/login" replace />
+  const { pathname } = useLocation()
+  if (!user) return <Navigate to="/login" state={{ from: pathname }} replace />
   return (
     <AppShell>
       <Outlet />

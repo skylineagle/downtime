@@ -15,10 +15,11 @@ test('sends an SMTP test from Settings only to the signed-in admin', async ({ pa
 
   await card.getByRole('button', { name: 'Send test email' }).click()
   await expect(card.getByRole('status')).toHaveText('The SMTP server accepted the test email. Check your inbox.')
-  const message = await mail(page, adminEmail, 'Downtime SMTP test')
+  const message = await mail(page, adminEmail, 'בדיקת SMTP של Downtime')
   expect(message.to).toEqual([adminEmail])
   expect(message.from).toMatchObject({ name: 'Downtime', address: 'support@example.com' })
-  expect(message.text).toContain('using the configured SMTP server')
+  expect(message.text).toContain('שרת ה-SMTP המוגדר')
+  expect(message.html).toContain('dir="rtl"')
 })
 
 test('rejects unauthenticated and non-admin SMTP tests', async ({ page }) => {

@@ -25,7 +25,7 @@ func sendSMTPTest(e *core.RequestEvent) error {
 			senderName = name
 		}
 		if language == "" {
-			language = record.GetString("default_language")
+			language = record.GetString("email_language")
 		}
 	}
 	if senderName == "" {
@@ -38,9 +38,10 @@ func sendSMTPTest(e *core.RequestEvent) error {
 		Subject: "Downtime SMTP test",
 		Text:    "This test email was sent from Downtime using the configured SMTP server.",
 	}
-	if language == "he" {
+	if language != "en" {
 		message.Subject = "בדיקת SMTP של Downtime"
 		message.Text = "הודעת בדיקה זו נשלחה מ-Downtime דרך שרת ה-SMTP המוגדר."
+		message.HTML = `<html lang="he" dir="rtl"><body dir="rtl" style="direction:rtl;text-align:right"><p>` + message.Text + `</p></body></html>`
 	}
 	if err := e.App.NewMailClient().Send(message); err != nil {
 		return e.JSON(http.StatusBadGateway, map[string]string{"code": "smtp_failed"})

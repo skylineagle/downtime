@@ -33,6 +33,7 @@ export interface User extends RecordModel {
 export interface AppSettings extends RecordModel {
   default_reminders: number[] | null
   default_language: Lang
+  email_language: Lang
   app_url: string
   sender_name: string
 }
@@ -79,7 +80,10 @@ export interface Affected extends RecordModel {
 
 export interface Downtime extends RecordModel {
   name: string
-  description?: string
+  purpose?: string
+  meaning?: string
+  rollback_minutes?: number
+  contact?: string
   start: string
   end: string
   status: Status
@@ -89,6 +93,7 @@ export interface Downtime extends RecordModel {
   tags: string[]
   expand?: {
     creator?: User
+    contact?: User
     tags?: Tag[]
     downtime_participants_via_downtime?: Participant[]
     downtime_affected_via_downtime?: Affected[]
@@ -106,7 +111,7 @@ export interface Activity extends RecordModel {
 }
 
 export const DOWNTIME_EXPAND =
-  'creator,tags,downtime_participants_via_downtime.user,downtime_participants_via_downtime.recorded_by,' +
+  'creator,contact,tags,downtime_participants_via_downtime.user,downtime_participants_via_downtime.recorded_by,' +
   'downtime_affected_via_downtime.target,downtime_affected_via_downtime.severity'
 
 export interface DirectoryPerson {
