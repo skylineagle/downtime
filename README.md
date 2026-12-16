@@ -95,7 +95,7 @@ Images are published to `ghcr.io/skylineagle/downtime` for amd64 and arm64:
 | Tag `v1.3.0-rc.1` | `1.3.0-rc.1` |
 | Stable GitHub release for `v1.2.0` | `1.2.0`, `1.2`, and `latest` if GitHub marks that release "Latest" |
 
-`latest` means the newest stable release. Pushes to `main`, prereleases and manual runs never move it, and neither does a fix released for an older version line while a newer release is marked "Latest". A manual run of the workflow publishes `sha-<short commit>` from a branch, or the version tags from a version tag. Pull requests only build the image.
+`latest` means the newest stable release. Pushes to `main`, prereleases and ordinary manual runs never move it, and neither does a fix released for an older version line while a newer release is marked "Latest". A manual run of the workflow publishes `sha-<short commit>` from a branch, or the version tags from a version tag. Pull requests only build the image. To recover a failed release build, run Docker image from `main` with `retry_latest_release` enabled. This checks out the tag of GitHub’s current stable release and republishes its version tags and `latest`.
 
 To cut a release, push a `vX.Y.Z` tag and publish a GitHub release for it (or let publishing the release create the tag). For production, pin a version. Pull where internet is available and copy it across:
 
