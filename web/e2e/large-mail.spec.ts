@@ -99,12 +99,13 @@ test('large SMTP service lists fit both email layouts and preserve all services 
         expect(links).toEqual([href, href, details])
       } else {
         expect(href).toBe(details)
+        await expect(rendered.getByRole('link', { name: 'View downtime details' })).toHaveAttribute('href', details)
         expect(links).toEqual([details, details])
       }
 
       for (const width of [320, 900]) {
         await rendered.setViewportSize({ width, height: 900 })
-        const bounds = await rendered.locator('table table').evaluate(card => {
+        const bounds = await rendered.locator('table table').first().evaluate(card => {
           const box = card.getBoundingClientRect()
           return { left: box.left, right: box.right, width: box.width, scrollWidth: document.documentElement.scrollWidth }
         })
