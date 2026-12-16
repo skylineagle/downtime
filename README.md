@@ -86,11 +86,22 @@ Run `bun run e2e:coverage` from `web/` to produce browser, Go and custom route r
 
 ### 2. Get the image (airgapped networks)
 
-Every push to `main` publishes `ghcr.io/skylineagle/downtime:latest` (amd64 + arm64). Tags like `v1.2.0` also publish `:1.2.0`. To use it, pull where internet is available and copy it across:
+Images are published to `ghcr.io/skylineagle/downtime` for amd64 and arm64:
+
+| What happens | Image tags published |
+| --- | --- |
+| Push to `main` | `sha-<short commit>` |
+| Tag `v1.2.0` | `1.2.0`, `1.2` |
+| Tag `v1.3.0-rc.1` | `1.3.0-rc.1` |
+| Stable GitHub release for `v1.2.0` | `1.2.0`, `1.2`, and `latest` if GitHub marks that release "Latest" |
+
+`latest` means the newest stable release. Pushes to `main`, prereleases and manual runs never move it, and neither does a fix released for an older version line while a newer release is marked "Latest". A manual run of the workflow publishes `sha-<short commit>` from a branch, or the version tags from a version tag. Pull requests only build the image.
+
+To cut a release, push a `vX.Y.Z` tag and publish a GitHub release for it (or let publishing the release create the tag). For production, pin a version. Pull where internet is available and copy it across:
 
 ```sh
-docker pull ghcr.io/skylineagle/downtime:latest
-docker tag ghcr.io/skylineagle/downtime:latest downtime:latest
+docker pull ghcr.io/skylineagle/downtime:1.2.0        # the version you want
+docker tag ghcr.io/skylineagle/downtime:1.2.0 downtime:latest
 docker save downtime:latest | gzip > downtime.tar.gz
 ```
 

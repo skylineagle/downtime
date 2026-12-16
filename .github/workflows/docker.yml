@@ -1,14 +1,21 @@
-# Builds the Downtime image and pushes it to GitHub Container Registry:
-#   ghcr.io/<owner>/downtime:latest      (main)
-#   ghcr.io/<owner>/downtime:<version>   (tags like v1.2.3)
-#   ghcr.io/<owner>/downtime:sha-<short> (every build)
-# Pull requests build only (no push), to catch broken builds.
+# Builds the multiarch Downtime image and pushes it to ghcr.io/<owner>/downtime:
+#   push to main           sha-<short commit>
+#   tag vX.Y.Z             X.Y.Z and X.Y
+#   tag vX.Y.Z-<suffix>    X.Y.Z-<suffix>
+#   stable GitHub release  the version tags, plus latest if GitHub marks it "Latest"
+#   manual run             sha-<short commit> from a branch, version tags from a tag
+#   pull request           build only, nothing is pushed
+# Nothing but a stable release ever moves latest.
 name: Docker image
 
 on:
   push:
     branches: [main]
-    tags: ["v*"]
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+      - "v[0-9]+.[0-9]+.[0-9]+-*"
+  release:
+    types: [released] # not sent for drafts or prereleases
   pull_request:
   workflow_dispatch:
 
@@ -16,9 +23,12 @@ permissions:
   contents: read
   packages: write
 
+# Only a newer pull request build cancels an older one. Every main push gets its
+# own group, because a shared group drops queued runs. A tag push and its release
+# run one after the other.
 concurrency:
-  group: docker-${{ github.ref }}
-  cancel-in-progress: true
+  group: docker-${{ (github.event_name == 'pull_request' || (github.ref_type == 'tag' && github.event_name != 'workflow_dispatch')) && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -37,23 +47,39 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # Releasing a fix for an older version line must not move latest backwards.
+      - name: Check whether this release gets latest
+        id: latest
+        if: github.event_name == 'release' && !github.event.release.prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          enable=false
+          if [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            newest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+            if [[ "$newest" == "$TAG" ]]; then enable=true; fi
+          fi
+          echo "enable=$enable" >> "$GITHUB_OUTPUT"
+
       - name: Image tags
         id: meta
         uses: docker/metadata-action@v5
         with:
           images: ghcr.io/${{ github.repository_owner }}/downtime
+          flavor: latest=false
           tags: |
-            type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=latest,enable=${{ steps.latest.outputs.enable == 'true' }}
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
-            type=sha,prefix=sha-
+            type=sha,prefix=sha-,enable=${{ github.ref_type == 'branch' }}
 
       - name: Build and push
         uses: docker/build-push-action@v6
         with:
           context: .
           platforms: linux/amd64,linux/arm64
-          push: ${{ github.event_name != 'pull_request' }}
+          push: ${{ github.event_name != 'pull_request' && steps.meta.outputs.tags != '' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
