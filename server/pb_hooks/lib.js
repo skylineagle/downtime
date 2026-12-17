@@ -250,7 +250,6 @@ function emailHtml(o, lang) {
   const text = (key, v) => v ? `
 <p style="margin:16px 0 0">${label(key)}<br><span dir="auto" style="white-space:pre-wrap;unicode-bidi:isolate">${esc(clip(v))}</span></p>` : ""
   const facts = [
-    o.rollback ? `${label("rollback")} ${esc(o.rollback)}` : "",
     o.contact ? `${label("contact")} <span dir="auto" style="unicode-bidi:isolate">${esc(o.contact.name)}</span> <a dir="ltr" href="mailto:${esc(o.contact.email)}" style="color:${ink}">${esc(o.contact.email)}</a>` : "",
   ].filter(Boolean).map((x) => `<p style="margin:6px 0 0">${x}</p>`).join("")
   const when = esc(o.when).replace(/\d{2}:\d{2}(?:–\d{2}:\d{2})?/g, '<span dir="ltr" style="direction:ltr;display:inline-block">$&</span>')
@@ -277,7 +276,8 @@ a:focus{outline:2px solid ${acc};outline-offset:3px}
 <p style="margin:12px 0 22px;color:${ink}">${esc(t(lang, "hi", { name: o.person }))}<br>${esc(o.intro)}</p>
 <div style="background:${paper};border-radius:10px;padding:16px 18px">
 <h2 dir="auto" style="margin:0 0 4px;font-size:18px;line-height:1.35;font-weight:600">${esc(o.downtime)}</h2>
-<div style="color:${mute};font-variant-numeric:tabular-nums">${when}</div></div>
+<div style="color:${mute};font-variant-numeric:tabular-nums">${when}</div>${o.rollback ? `
+<div style="margin-top:2px;color:${mute};font-size:14px">${esc(t(lang, "rollback"))}: ${esc(o.rollback)}</div>` : ""}</div>
 ${text("purpose", o.purpose)}${text("meaning", o.meaning)}
 ${affected ? `<p style="margin:22px 0 0">${label("services")} <span style="color:${mute};font-size:13px">(${rows.length})</span></p>
 <table role="presentation" dir="${dir}" width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed;font-size:14px;text-align:${align}">${affected}</table>${affectedMore}` : ""}
