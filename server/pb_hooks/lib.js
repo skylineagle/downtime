@@ -42,6 +42,8 @@ const STR = {
     purpose: "Purpose",
     meaning: "What it means",
     rollback: "Rollback time",
+    starts: "Starts",
+    ends: "Ends",
     contact: "Contact",
     "invite.subject": "Approval needed: {dt}",
     "invite.heading": "Your approval is needed",
@@ -109,6 +111,8 @@ const STR = {
     purpose: "מטרת ההשבתה",
     meaning: "משמעויות ההשבתה",
     rollback: "זמן חזרה לאחורה",
+    starts: "מתחילה",
+    ends: "מסתיימת",
     contact: "איש קשר",
     "invite.subject": "נדרש אישור: {dt}",
     "invite.heading": "נדרש האישור שלך",
@@ -199,6 +203,17 @@ function formatWhen(d, lang) {
   return day(s) === day(e) ? `${day(s)}, ${time(s)}–${time(e)}` : `${day(s)} ${time(s)} – ${day(e)} ${time(e)}`
 }
 
+// Start and end as separate day + time, plus the length, for the email's from → to block.
+function spanOf(d, lang) {
+  if (!d.getString("start")) return null
+  const L = STR[lang] || STR.en
+  const s = toDate(d.getString("start")), e = toDate(d.getString("end"))
+  const day = (x) => `${L.days[x.getDay()]} ${x.getDate()} ${L.months[x.getMonth()]}`
+  const time = (x) => `${pad(x.getHours())}:${pad(x.getMinutes())}`
+  const mins = Math.max(0, Math.round((e - s) / 60000))
+  return { startDay: day(s), startTime: time(s), endDay: day(e), endTime: time(e), length: durationLabel(mins, lang) }
+}
+
 const esc = (v) => String(v == null ? "" : v)
   .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
 
@@ -253,6 +268,16 @@ function emailHtml(o, lang) {
     o.contact ? `${label("contact")} <span dir="auto" style="unicode-bidi:isolate">${esc(o.contact.name)}</span> <a dir="ltr" href="mailto:${esc(o.contact.email)}" style="color:${ink}">${esc(o.contact.email)}</a>` : "",
   ].filter(Boolean).map((x) => `<p style="margin:6px 0 0">${x}</p>`).join("")
   const when = esc(o.when).replace(/\d{2}:\d{2}(?:–\d{2}:\d{2})?/g, '<span dir="ltr" style="direction:ltr;display:inline-block">$&</span>')
+  // From → to: two big times with their days, an arrow between, then length and rollback.
+  const sp = o.span
+  const cell = (key, time, day, al) => `<td dir="${dir}" align="${al}" style="vertical-align:top;width:44%">
+<div style="color:${mute};font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase">${esc(t(lang, key))}</div>
+<div dir="ltr" style="font-size:28px;line-height:1.15;font-weight:600;color:${ink};font-variant-numeric:tabular-nums">${esc(time)}</div>
+<div style="color:${mute};font-size:14px">${esc(day)}</div></td>`
+  const arrow = `<td align="center" style="vertical-align:middle;width:12%;color:${acc};font-size:22px;padding-top:14px">${rtl ? "&larr;" : "&rarr;"}</td>`
+  const span = sp ? `<table role="presentation" dir="${dir}" width="100%" cellpadding="0" cellspacing="0" style="margin-top:12px;table-layout:fixed;text-align:${align}"><tr>
+${cell("starts", sp.startTime, sp.startDay, align)}${arrow}${cell("ends", sp.endTime, sp.endDay, rtl ? "left" : "right")}</tr></table>` : ""
+  const meta = [sp ? esc(sp.length) : "", o.rollback ? `${esc(t(lang, "rollback"))}: ${esc(o.rollback)}` : ""].filter(Boolean)
   // Pause-window logo in plain HTML (many mail clients drop SVG): a frame holding two bars, the second in the accent.
   const bar = (c) => `<span style="display:inline-block;vertical-align:middle;background:${c};width:3px;height:9px;margin:0 1.5px;border-radius:1px"></span>`
   const mark = `<span style="display:inline-block;vertical-align:middle;border:2px solid ${ink};border-radius:5px;padding:3px 4px;line-height:0">${bar(ink)}${bar(acc)}</span>`
@@ -276,8 +301,8 @@ a:focus{outline:2px solid ${acc};outline-offset:3px}
 <p style="margin:12px 0 22px;color:${ink}">${esc(t(lang, "hi", { name: o.person }))}<br>${esc(o.intro)}</p>
 <div style="background:${paper};border-radius:10px;padding:16px 18px">
 <h2 dir="auto" style="margin:0 0 4px;font-size:18px;line-height:1.35;font-weight:600">${esc(o.downtime)}</h2>
-<div style="color:${mute};font-variant-numeric:tabular-nums">${when}</div>${o.rollback ? `
-<div style="margin-top:2px;color:${mute};font-size:14px">${esc(t(lang, "rollback"))}: ${esc(o.rollback)}</div>` : ""}</div>
+${o.span ? span : `<div style="color:${mute};font-variant-numeric:tabular-nums">${when}</div>`}${meta.length ? `
+<div style="margin-top:${o.span ? 14 : 4}px;padding-top:${o.span ? 12 : 0}px;${o.span ? `border-top:1px solid ${line};` : ""}color:${mute};font-size:14px">${meta.join(" &nbsp;·&nbsp; ")}</div>` : ""}</div>
 ${text("purpose", o.purpose)}${text("meaning", o.meaning)}
 ${affected ? `<p style="margin:22px 0 0">${label("services")} <span style="color:${mute};font-size:13px">(${rows.length})</span></p>
 <table role="presentation" dir="${dir}" width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed;font-size:14px;text-align:${align}">${affected}</table>${affectedMore}` : ""}
@@ -384,7 +409,7 @@ function notify(p, kind, extra) {
   if ((kind === "started" || kind === "finished") && !pf.start_finish) return false
 
   const o = Object.assign({
-    person: u.getString("name"), downtime: d.getString("name"), when: formatWhen(d, lang),
+    person: u.getString("name"), downtime: d.getString("name"), when: formatWhen(d, lang), span: spanOf(d, lang),
     affected: affectedList(d.id, lang), link: settings().appUrl + "/downtimes/" + d.id,
   }, detailsFor(d, lang))
   const vars = {
@@ -439,7 +464,7 @@ function notifyAdmins(d, kind, vars) {
       const lang = emailLang(u)
       const v = Object.assign({ dt: d.getString("name") }, vars || {})
       send(u, t(lang, kind + ".subject", v), emailHtml({
-        person: u.getString("name"), downtime: d.getString("name"), when: formatWhen(d, lang),
+        person: u.getString("name"), downtime: d.getString("name"), when: formatWhen(d, lang), span: spanOf(d, lang),
         affected: affectedList(d.id, lang), heading: t(lang, kind + ".heading", v), intro: t(lang, kind + ".intro", v),
         link: settings().appUrl + "/downtimes/" + d.id,
       }, lang))
