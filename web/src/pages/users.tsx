@@ -5,9 +5,8 @@ import { useFormat, useI18n } from '@/lib/i18n'
 import { pb, type Role, type User } from '@/lib/pb'
 import { useAction, useUsers } from '@/lib/queries'
 
-type SortKey = 'name' | 'role' | 'source' | 'last_seen'
+type SortKey = 'name' | 'role' | 'last_seen'
 const SIZES = [10, 25, 50, 100]
-const sourceOf = (u: User) => (u.source === 'ad' ? 'ad' : u.password_set ? 'local' : 'directory')
 
 export default function UsersPage() {
   const me = useUser()
@@ -24,7 +23,7 @@ export default function UsersPage() {
 
   const rows = useMemo(() => {
     const s = q.trim().toLowerCase()
-    const val = (u: User) => sort.key === 'source' ? sourceOf(u) : sort.key === 'last_seen' ? u.last_seen || '' : (u[sort.key] ?? '').toLowerCase()
+    const val = (u: User) => sort.key === 'last_seen' ? u.last_seen || '' : (u[sort.key] ?? '').toLowerCase()
     return data
       .filter((u) => role === 'all' || u.role === role)
       .filter((u) => !s || [u.name, u.email, u.department ?? ''].some((x) => x.toLowerCase().includes(s)))
@@ -65,7 +64,6 @@ export default function UsersPage() {
           <div className="th" role="row">
             {th('name', t('usr.person'))}
             {th('role', t('usr.role'))}
-            {th('source', t('usr.signIn'))}
             {th('last_seen', t('usr.lastSeen'))}
             <span />
           </div>
@@ -88,7 +86,6 @@ export default function UsersPage() {
                     </select>
                   )}
                 </span>
-                <span role="cell" className="muted">{t(`usr.src.${sourceOf(u)}`)}</span>
                 <span role="cell" className="muted">{u.last_seen ? f.relative(u.last_seen) : t('usr.never')}</span>
                 <span role="cell" className="ta-end">
                   {!self && <>
