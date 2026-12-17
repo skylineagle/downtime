@@ -1,5 +1,5 @@
 import { closePage, extraPage, test, expect, type Page } from './fixtures'
-import { authHeaders, login, mail } from './helpers'
+import { authHeaders, login, mail, setAppPassword, signIn } from './helpers'
 
 function approvalPath(html: string) {
   const path = html.match(/\/approve\/[a-zA-Z0-9]+/)?.[0]
@@ -160,7 +160,7 @@ test('remind, record by phone, override decline, reset approvals and cancel', as
   await expect(page.getByText('Cancelled', { exact: true }).first()).toBeVisible()
 })
 
-test('external approver and informed person receive distinct invites, approve by link and sign in by OTP', async ({ page, browser }) => {
+test('external approver and informed person receive distinct invites, approve by link and sign in with an app password', async ({ page, browser }) => {
   const name = 'Vendor cutover'
   await plan(page, name)
   await paste(page, ' Vendor+Ops@Example.com ')
@@ -191,26 +191,20 @@ test('external approver and informed person receive distinct invites, approve by
   await expect(guest.getByText('Thanks, you approved it.')).toBeVisible()
   await page.reload()
   await expect(page.getByText('Everyone approved').first()).toBeVisible()
-  await guest.goto('/login')
-  await guest.getByRole('tab', { name: 'Email code' }).click()
-  await guest.locator('#otp-email').fill('notice@example.com')
-  await button(guest, 'Email me a code').click()
-  await expect(guest.locator('#otp-code')).toBeVisible()
-  const code = await mail(guest, 'notice@example.com', 'OTP')
-  await guest.locator('#otp-code').fill(code.text.match(/\b\d{6}\b/)![0])
-  await button(guest, 'Verify').click()
-  await expect(guest).toHaveURL(/settings\?welcome=1/)
+  await setAppPassword(page, 'notice@example.com', 'notice-pass-1')
+  await signIn(guest, 'notice@example.com', 'notice-pass-1')
+  await expect(guest).toHaveURL('/')
+  await guest.goto(page.url())
+  await expect(guest.getByRole('heading', { name, exact: true })).toBeVisible()
+  await expect(button(guest, 'Approve')).toHaveCount(0)
+  await closePage(guest)
+})
+
 test('a downtime can be planned and sent without any affected system', async ({ page }) => {
   await plan(page, 'No systems listed')
   await button(page, 'Plan downtime & send emails').click()
   await expect(page).toHaveURL(/\/downtimes\/[a-z0-9]{15}$/)
   await expect(page.getByRole('heading', { name: 'No systems listed', exact: true })).toBeVisible()
-})
-
-  await guest.goto(page.url())
-  await expect(guest.getByRole('heading', { name, exact: true })).toBeVisible()
-  await expect(button(guest, 'Approve')).toHaveCount(0)
-  await closePage(guest)
 })
 
 test('scheduler starts approved work, finishes it and holds unapproved work for an admin', async ({ page }) => {
@@ -458,12 +452,12 @@ test('mobile reviewer can revise a decision and sees a closed window after cance
 
 test('failed Windows login stays signed out and allows a corrected password', async ({ page }) => {
   await page.goto('/login')
-  await page.locator('#ad-user').fill('dlevi')
-  await page.locator('#ad-pass').fill('wrong')
+  await page.locator('#login-user').fill('dlevi')
+  await page.locator('#login-pass').fill('wrong')
   await button(page, 'Sign in').click()
-  await expect(page.getByRole('alert').filter({ hasText: /Invalid username or password|Wrong username or password/ })).toBeVisible()
+  await expect(page.getByRole('alert').filter({ hasText: 'Wrong username or password.' })).toBeVisible()
   await expect(page).toHaveURL('/login')
-  await page.locator('#ad-pass').fill('password')
+  await page.locator('#login-pass').fill('password')
   await button(page, 'Sign in').click()
   await expect(page).toHaveURL(url => url.pathname === '/' || url.pathname === '/settings' && url.searchParams.has('welcome'))
   await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible()

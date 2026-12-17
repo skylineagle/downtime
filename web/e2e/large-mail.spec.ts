@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { closePage, extraPage, expect, test } from './fixtures'
-import { authHeaders, login, mail } from './helpers'
+import { authHeaders, login, mail, setAppPassword } from './helpers'
 
 const records = (collection: string) => '/api/collections/' + collection + '/records'
 
@@ -143,12 +143,10 @@ test('large SMTP service lists fit both email layouts and preserve all services 
     await guest.getByRole('searchbox', { name: 'Search services' }).fill(remaining.at(-1)!)
     await expect(guest.getByText(remaining.at(-1)!, { exact: true })).toBeVisible()
     await guest.goto(details)
-    await guest.getByRole('tab', { name: 'Email code' }).click()
-    await guest.locator('#otp-email').fill(informed.email)
-    await guest.getByRole('button', { name: 'Email me a code' }).click()
-    const otp = await mail(guest, informed.email, 'OTP')
-    await guest.locator('#otp-code').fill(otp.text.match(/\b\d{6}\b/)![0])
-    await guest.getByRole('button', { name: 'Verify' }).click()
+    await setAppPassword(page, informed.email, 'informed-pass-1')
+    await guest.locator('#login-user').fill(informed.email)
+    await guest.locator('#login-pass').fill('informed-pass-1')
+    await guest.getByRole('button', { name: 'Sign in', exact: true }).click()
     await expect(guest).toHaveURL(details)
     await expect(guest.getByRole('heading', { name: subject })).toBeVisible()
     await guest.getByRole('searchbox', { name: 'Search services' }).fill(remaining.at(-1)!)

@@ -122,6 +122,7 @@ func ensurePickedUsers(e *core.RequestEvent, dir directory) error {
 }
 
 func registerRoutes(app core.App, dir directory) {
+	limiter := newLoginLimiter()
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
 		r := se.Router
 
@@ -162,34 +163,9 @@ func registerRoutes(app core.App, dir directory) {
 		r.POST("/api/settings/smtp-test", sendSMTPTest).
 			Bind(apis.RequireAuth("users")).BindFunc(requireAdmin)
 
-		r.GET("/api/auth/methods-extra", func(e *core.RequestEvent) error {
-			return e.JSON(http.StatusOK, map[string]any{"ad": dir.Enabled()})
-		})
-
-		// "Windows" login: verify against AD, create the app user on first login.
-		r.POST("/api/auth/ad", func(e *core.RequestEvent) error {
-			var body struct {
-				Username string `json:"username"`
-				Password string `json:"password"`
-			}
-			if err := e.BindBody(&body); err != nil {
-				return e.BadRequestError("Invalid body.", err)
-			}
-			p, err := dir.Authenticate(body.Username, body.Password)
-			if err != nil {
-				if err != errInvalidCredentials {
-					e.App.Logger().Error("AD auth error", "error", err)
-				}
-				return e.BadRequestError("Invalid username or password.", nil)
-			}
-			if p.Email == "" {
-				return e.BadRequestError("Your AD account has no email address.", nil)
-			}
-			u, err := ensureUser(e.App, *p, "ad")
-			if err != nil {
-				return e.InternalServerError("", err)
-			}
-			return apis.RecordAuthResponse(e, u, "ad", nil)
+		// One sign-in for everyone: directory (AD) first, then the app's own password.
+		r.POST("/api/auth/login", func(e *core.RequestEvent) error {
+			return login(e, dir, limiter)
 		})
 
 		return se.Next()

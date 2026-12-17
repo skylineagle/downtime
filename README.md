@@ -17,20 +17,20 @@ One container, one data volume:
   - `pb_migrations/`: the schema, as versioned JS migrations
 - **web/**: Vite + React + shadcn/ui single-page app. It's built into `server/pb_public` and served by PocketBase from the same origin.
 
-Login options: Windows (AD) password, an emailed one-time code, or a local password that people can set after their first login.
-Resending an approval request replaces its previous link. Approvers can change their answer using the current link. Opening the link only shows the request; the decision is a button press on that page, so mail scanners can't approve by accident.
+Sign-in is one form: username (or email) and password. The server tries Windows (AD) first when it's configured, then the app's own password, which people can set in **Settings** after their first sign-in. The answer is the same generic "Wrong username or password." whichever check failed, and repeated failures from one address or for one username are slowed down (10 per 10 minutes). People outside the directory need an app password to sign in; they can still answer approval requests from the email link without one.
+Resending an approval request replaces its previous link. Approvers can change their answer using the current link, or take it back with **Undo** in the app. Undo returns the answer to pending; a withdrawn decline sends admins one short correction, an undone approval sends nothing. Admins can undo an answer they recorded and a "go ahead anyway" until the start time. Opening the link only shows the request; the decision is a button press on that page, so mail scanners can't approve by accident.
 
 ## Planning and closing a window
 
 Use **Details**, **Schedule**, **Impact** and **People** to create or copy a downtime. Schedule uses local time and supports exact entry, 15-minute adjustments and duration presets. Changing the start keeps the selected duration. You can move between steps and save a draft from any step. Editing an existing record keeps all fields on one page.
 
-The dashboard ring counts people who responded, including those who declined. Check the status badge to see whether the window is approved. Once a window finishes, an admin can save one handoff note in Activity. Everyone with access to that downtime can read the note. Use a comment for follow-up corrections.
+The dashboard ring counts people who responded, including those who declined. Check the status badge to see whether the window is approved. Once a window finishes, an admin can save a handoff note in Activity and edit it later; each edit is logged. Everyone with access to that downtime can read the note.
 
-Downtime notifications default to Hebrew with right-to-left formatting. A recipient’s saved language takes priority. Admins can change **Settings → App defaults → Default email language** independently of the interface. The SMTP test follows the same preference. PocketBase sign-in codes use separate authentication templates.
+Downtime notifications default to Hebrew with right-to-left formatting. A recipient’s saved language takes priority. Admins can change **Settings → App defaults → Default email language** independently of the interface. The SMTP test follows the same preference.
 
 ## Adding someone outside the directory
 
-As an admin, open **Add person or group** under **Needs to approve** or **Keep informed** and paste one email address. You can also type it and choose **Add by email**. The address appears immediately. Saving reuses a matching account or creates a regular user. Drafts send no invitations until published. Approvers can respond from their email, and either kind of participant can sign in with an emailed code. Check the address before publishing, since an external recipient will receive downtime details.
+As an admin, open **Add person or group** under **Needs to approve** or **Keep informed** and paste one email address. You can also type it and choose **Add by email**. The address appears immediately. Saving reuses a matching account or creates a regular user. Drafts send no invitations until published. Approvers can respond from their email. To sign in to the app, an external participant needs an app password. Check the address before publishing, since an external recipient will receive downtime details.
 
 ## Development
 
@@ -161,12 +161,12 @@ Open `https://<host>/_/`. The first visit asks you to create a **superuser**. Th
 Then go through these settings:
 
 1. **Settings → Mail settings**: configure SMTP (next section).
-2. **Settings → Application**: set the app name and URL. PocketBase uses these in its own emails, such as the sign-in code.
+2. **Settings → Application**: set the app name and URL. PocketBase uses these in its own emails.
 3. **Settings → Backups**: turn on scheduled backups (next sections).
 
 ### 6. Outlook / Exchange mail (SMTP)
 
-The app sends every email (invites with calendar attachments, approval requests, reminders, cancellations, sign-in codes) through **one SMTP connection**, set in **Dashboard → Settings → Mail settings**:
+The app sends every email (invites with calendar attachments, approval requests, reminders, cancellations) through **one SMTP connection**, set in **Dashboard → Settings → Mail settings**:
 
 | Field | Value |
 |---|---|

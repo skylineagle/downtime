@@ -24,8 +24,9 @@ export const isAdmin = (u: User | null) => u?.role === 'admin'
 /** Admins and viewers see every downtime. */
 export const seesAll = (u: User | null) => u?.role === 'admin' || u?.role === 'viewer'
 
-export async function loginWithAD(username: string, password: string) {
-  const res = await pb.send<{ token: string; record: User }>('/api/auth/ad', {
+/** One sign-in: the server tries the directory (AD) first, then the app password. */
+export async function login(username: string, password: string) {
+  const res = await pb.send<{ token: string; record: User }>('/api/auth/login', {
     method: 'POST',
     body: { username, password },
   })

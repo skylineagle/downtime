@@ -2,12 +2,26 @@ import { expect, type Page } from '@playwright/test'
 
 export async function login(page: Page, username = 'nperetz') {
   await page.goto('/login')
-  await page.locator('#ad-user').fill(username)
-  await page.locator('#ad-pass').fill('password')
+  await page.locator('#login-user').fill(username)
+  await page.locator('#login-pass').fill('password')
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   // Directory invitees without a local password land on onboarding.
   await expect(page).toHaveURL(url => url.pathname === '/' || url.pathname === '/settings' && url.searchParams.has('welcome'))
   if (new URL(page.url()).pathname === '/settings') await page.goto('/')
+}
+
+/** Test-only hook: give an account an app password (people outside the directory). */
+export async function setAppPassword(admin: Page, email: string, password: string) {
+  const res = await admin.request.post('/api/e2e/password', { headers: await authHeaders(admin), data: { email, password } })
+  expect(res.status()).toBe(204)
+}
+
+/** Sign in through the one form, with a username or email. */
+export async function signIn(page: Page, username: string, password: string) {
+  await page.goto('/login')
+  await page.locator('#login-user').fill(username)
+  await page.locator('#login-pass').fill(password)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
 }
 
 export async function mail(page: Page, address: string, subject = '') {
