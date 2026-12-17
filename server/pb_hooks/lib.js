@@ -83,6 +83,9 @@ const STR = {
     "declineReason.subject": "Decline reason: {dt}",
     "declineReason.heading": "Reason for the decline",
     "declineReason.intro": "{who} wrote: “{reason}”",
+    "declineWithdrawn.subject": "Decline withdrawn: {dt}",
+    "declineWithdrawn.heading": "The decline was withdrawn",
+    "declineWithdrawn.intro": "{who}'s decline was taken back. Their answer is pending again, so there is nothing to decide for now.",
     "unapproved.subject": "Not approved in time: {dt}",
     "unapproved.heading": "Start time reached without full approval",
     "unapproved.intro": "this downtime did not start because not all approvers approved. Open it to start it anyway, reschedule or cancel.",
@@ -147,6 +150,9 @@ const STR = {
     "declineReason.subject": "סיבת הדחייה: {dt}",
     "declineReason.heading": "סיבת הדחייה",
     "declineReason.intro": "{who} כתב/ה: “{reason}”",
+    "declineWithdrawn.subject": "הדחייה בוטלה: {dt}",
+    "declineWithdrawn.heading": "הדחייה בוטלה",
+    "declineWithdrawn.intro": "הדחייה של {who} בוטלה. התשובה ממתינה שוב, כך שכרגע אין מה להחליט.",
     "unapproved.subject": "לא אושרה בזמן: {dt}",
     "unapproved.heading": "מועד ההתחלה הגיע בלי אישור מלא",
     "unapproved.intro": "ההשבתה לא התחילה כי לא כל המאשרים אישרו. פתחו אותה כדי להתחיל בכל זאת, לקבוע מועד חדש או לבטל.",
@@ -506,6 +512,26 @@ function setDecision(p, decision, via, recordedBy, reason) {
   }
 }
 
+// Take an answer back: the approver is pending again. Admins were emailed about a
+// decline, so they get one short correction; approvals were never emailed, so undoing one
+// sends nothing.
+function undoDecision(p, actorId) {
+  if (p.getString("kind") !== "approve") throw new BadRequestError("This person is informed only and has nothing to approve.")
+  const before = p.getString("state")
+  if (before !== "approved" && before !== "rejected") throw new BadRequestError("There is no answer to undo.")
+  const d = $app.findRecordById("downtimes", p.getString("downtime"))
+  if (OPEN.indexOf(d.getString("status")) < 0) throw new BadRequestError(`This downtime is ${d.getString("status")}.`)
+  const via = p.getString("via")
+  p.set("state", "pending"); p.set("via", ""); p.set("recorded_by", ""); p.set("decided_at", ""); p.set("reason", "")
+  $app.unsafeWithoutHooks().save(p)
+  log(d.id, "undone", actorId, p.getString("user"), "", { decision: before, via })
+  recomputeStatus(d.id)
+  if (before === "rejected" && !d.getBool("override")) {
+    const who = userById(p.getString("user"))
+    notifyAdmins(d, "declineWithdrawn", { who: who ? who.getString("name") : "" })
+  }
+}
+
 // New date or TBD: approvals start over and reminders can fire again.
 function resetApprovals(d) {
   const ps = $app.findRecordsByFilter("downtime_participants", "downtime = {:d}", "", 0, 0, { d: d.id })
@@ -571,5 +597,5 @@ const isAdmin = (e) => !!e.auth && e.auth.getString("role") === "admin"
 
 module.exports = {
   settings, prefs, toDate, notify, notifyAll, notifyAdmins, log, recomputeStatus, setDecision,
-  resetApprovals, participantByToken, findParticipant, findDowntime, adminOnly, addReason, approvalView, isAdmin, userById, OPEN,
+  undoDecision, resetApprovals, participantByToken, findParticipant, findDowntime, adminOnly, addReason, approvalView, isAdmin, userById, OPEN,
 }

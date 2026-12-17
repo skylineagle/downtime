@@ -48,6 +48,17 @@ routerAdd("POST", "/api/participants/{id}/reason", (e) => {
   return e.json(200, p)
 }, $apis.requireAuth("users"))
 
+// Take back an answer. The approver can undo their own; an admin can undo one they
+// (or another admin) recorded for someone. Only while the window is still open.
+routerAdd("POST", "/api/participants/{id}/undo", (e) => {
+  const lib = require(`${__hooks}/lib.js`)
+  const p = lib.findParticipant(e.request.pathValue("id"))
+  const own = p.getString("user") === e.auth.id
+  if (!own && !(lib.isAdmin(e) && p.getString("via") === "manual")) throw new NotFoundError("")
+  lib.undoDecision(p, e.auth.id)
+  return e.json(200, p)
+}, $apis.requireAuth("users"))
+
 // An admin records an answer given by phone or in person.
 routerAdd("POST", "/api/participants/{id}/record", (e) => {
   const lib = require(`${__hooks}/lib.js`)
@@ -136,6 +147,14 @@ routerAdd("POST", "/api/downtimes/{id}/resolve", (e) => {
     $app.unsafeWithoutHooks().save(d)
     lib.log(d.id, "override", e.auth.id)
     // The cron starts it within a minute if the start time has passed.
+  } else if (action === "undo_proceed") {
+    // Only before the window starts: after that the cron may already have started it.
+    if (!d.getBool("override") || d.getString("status") !== "approved") throw new BadRequestError("Nothing to undo.")
+    if (lib.toDate(d.getString("start")).getTime() <= Date.now()) throw new BadRequestError("The window has already started.")
+    d.set("override", false)
+    $app.unsafeWithoutHooks().save(d)
+    lib.log(d.id, "override_undone", e.auth.id)
+    lib.recomputeStatus(d.id)
   } else if (action === "cancel") {
     if (["finished", "cancelled"].indexOf(d.getString("status")) >= 0) throw new BadRequestError("Already over.")
     const wasDraft = d.getString("status") === "draft"
@@ -211,6 +230,7 @@ routerAdd("POST", "/api/me/password", (e) => {
 }, $apis.requireAuth("users"))
 
 // A single, attributed closing note for a finished window. Comments stay separate.
+// Saving again edits the note in place and logs who edited it.
 routerAdd("POST", "/api/downtimes/{id}/handoff", (e) => {
   const lib = require(`${__hooks}/lib.js`)
   lib.adminOnly(e)
@@ -221,8 +241,19 @@ routerAdd("POST", "/api/downtimes/{id}/handoff", (e) => {
     const d = app.findRecordById("downtimes", id)
     if (d.getString("status") !== "finished") throw new BadRequestError("The window has not finished.")
     const notes = app.findRecordsByFilter("activity", "downtime = {:id} && type = 'handoff'", "", 1, 0, { id })
-    if (notes.length) throw new BadRequestError("A handoff has already been saved.")
-    const note = new Record(app.findCollectionByNameOrId("activity"))
+    const activity = app.findCollectionByNameOrId("activity")
+    if (notes.length) {
+      if (notes[0].getString("text") === text) return
+      notes[0].set("text", text)
+      app.save(notes[0])
+      const ev = new Record(activity)
+      ev.set("downtime", id)
+      ev.set("actor", e.auth.id)
+      ev.set("type", "handoff_edited")
+      app.save(ev)
+      return
+    }
+    const note = new Record(activity)
     note.set("downtime", id)
     note.set("actor", e.auth.id)
     note.set("type", "handoff")

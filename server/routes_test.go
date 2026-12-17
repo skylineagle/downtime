@@ -2,11 +2,13 @@ package main
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"github.com/dop251/goja"
 	"github.com/pocketbase/pocketbase"
 	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
@@ -14,10 +16,22 @@ import (
 )
 
 func newTestRoutes(t *testing.T) (core.App, http.Handler, string) {
+	return newTestApp(t, false)
+}
+
+// newTestApp boots a fresh app; withHooks also loads pb_hooks (approvals, emails).
+func newTestApp(t *testing.T, withHooks bool) (core.App, http.Handler, string) {
 	t.Helper()
 	temp := t.TempDir()
 	app := pocketbase.NewWithConfig(pocketbase.Config{DefaultDataDir: temp})
-	jsvm.MustRegister(app, jsvm.Config{MigrationsDir: "./pb_migrations", HooksDir: temp})
+	hooks := temp
+	if withHooks {
+		hooks = "./pb_hooks"
+	}
+	jsvm.MustRegister(app, jsvm.Config{MigrationsDir: "./pb_migrations", HooksDir: hooks,
+		OnInit: func(vm *goja.Runtime) {
+			vm.Set("$textReader", func(s string) io.Reader { return strings.NewReader(s) })
+		}})
 	if err := app.Bootstrap(); err != nil {
 		t.Fatal(err)
 	}
