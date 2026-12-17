@@ -28,7 +28,7 @@ function toggleTheme() {
   }
 }
 
-export function Logo({ className = 'word' }: { className?: string }) {
+export function Logo({ className }: { className?: string }) {
   const { t } = useI18n()
   return (
     <span className={className} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45em' }}>
