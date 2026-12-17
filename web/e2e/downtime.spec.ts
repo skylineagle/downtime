@@ -8,6 +8,13 @@ function approvalPath(html: string) {
 }
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+type StepName = 'Details' | "What's affected" | 'Who needs to know'
+/** Open a planner step from the stepper (no-op when it is already open). */
+async function step(page: Page, name: StepName) {
+  const item = page.getByRole('navigation', { name: 'Steps' }).getByRole('button', { name: new RegExp('^' + name) })
+  if (await item.getAttribute('aria-current') !== 'step') await item.click()
+  await expect(item).toHaveAttribute('aria-current', 'step')
+}
 async function plan(page: Page, name: string) {
   await login(page)
   await page.goto('/downtimes/new')
@@ -16,17 +23,20 @@ async function plan(page: Page, name: string) {
   await page.locator('#meaning').fill('Checkout is read-only for ten minutes')
 }
 async function system(page: Page, value: string, index = 0) {
+  await step(page, "What's affected")
   await page.locator('.sysrow').nth(index).locator('button.field').click()
   await page.getByPlaceholder('Search or type a new one…').fill(value)
   await page.getByRole('option').filter({ hasText: value }).first().click()
   await expect(page.getByPlaceholder('Search or type a new one…')).toHaveCount(0)
 }
 async function categorize(page: Page, name: string, tag: string) {
+  await step(page, 'Details')
   await page.getByLabel('Add tag', { exact: true }).fill(tag)
   await page.getByLabel('Add tag', { exact: true }).press('Enter')
   await system(page, name)
 }
 async function sheet(page: Page, index: number) {
+  await step(page, 'Who needs to know')
   await button(page, '+ Add person or group').nth(index).click()
   return page.getByRole('dialog').getByPlaceholder('Type a name or email…')
 }
@@ -49,7 +59,11 @@ async function paste(page: Page, email: string, index = 0) {
 }
 async function save(page: Page, draft = false) {
   // Most tests want a system to show; sending without one is covered on its own.
-  if (!draft && await page.locator('.sysrow button.field.ph').first().isVisible()) await system(page, 'Core switch')
+  if (!draft) {
+    await step(page, "What's affected")
+    if (await page.locator('.sysrow button.field.ph').first().isVisible()) await system(page, 'Core switch')
+  }
+  await step(page, 'Who needs to know')
   await button(page, draft ? 'Save as draft (no emails)' : 'Plan downtime & send emails').click()
   await expect(page).toHaveURL(/\/downtimes\/[a-z0-9]{15}$/)
 }
@@ -62,21 +76,33 @@ const time = (page: Page, label: 'Starts' | 'Ends') => page.getByLabel(label + '
 test('draft, edit, publish, find by tag, calendar, duplicate and delete', async ({ page }) => {
   const name = 'Gateway refresh'
   await plan(page, name)
-  await categorize(page, 'Gateway API', 'nightly')
-  await page.getByPlaceholder(/Note \(optional/).fill('Failover active')
   await page.getByLabel('Rollback minutes').fill('45')
   await expect(page.getByText(/start rolling back by\s*\d{2}:\d{2}/)).toBeVisible()
+  await categorize(page, 'Gateway API', 'nightly')
+  await page.getByPlaceholder(/Note \(optional/).fill('Failover active')
+  // Finished steps fold into a summary that reads like the downtime page.
+  const details = page.locator('section[data-step="0"]')
+  await expect(details.getByText(name, { exact: true })).toBeVisible()
+  await expect(details.getByText('nightly', { exact: true })).toBeVisible()
+  await expect(details.getByText(/Rollback 45m/)).toBeVisible()
   await save(page, true)
   await expect(page.getByText(/Rollback 45m/)).toBeVisible()
   await expect(page.getByRole('heading', { name: 'What it means' })).toBeVisible()
   await expect(page.locator('dt').getByText('Contact')).toBeVisible()
   await expect(page.getByText(/This is a draft/)).toBeVisible()
   await button(page, 'Edit').click()
-  await expect(page.getByLabel('Name', { exact: true })).toBeVisible()
+  // Editing opens with every step folded; each one opens on its own.
+  await expect(page.getByLabel('Name', { exact: true })).toHaveCount(0)
+  await expect(page.locator('section[data-step="1"]').getByText('Failover active')).toBeVisible()
+  await page.getByRole('button', { name: "Edit What's affected" }).click()
+  await expect(page.getByPlaceholder(/Note \(optional/)).toHaveValue('Failover active')
+  await button(page, 'Done').click()
+  await expect(page.getByPlaceholder(/Note \(optional/)).toHaveCount(0)
+  await step(page, 'Who needs to know')
+  await expect(button(page, '+ Add person or group').first()).toBeVisible()
+  await page.getByRole('button', { name: 'Edit Details' }).click()
   await expect(time(page, 'Starts')).toBeVisible()
   await expect(time(page, 'Ends')).toBeVisible()
-  await expect(page.getByPlaceholder(/Note \(optional/)).toHaveValue('Failover active')
-  await expect(button(page, '+ Add person or group').first()).toBeVisible()
   await page.locator('#name').fill(name + ' revised')
   await save(page, true)
   await button(page, 'Publish & send emails').click()
@@ -99,6 +125,7 @@ test('draft, edit, publish, find by tag, calendar, duplicate and delete', async 
   await expect(page.getByLabel('Rollback minutes')).toHaveValue('45')
   await expect(page.getByText('nightly', { exact: true })).toBeVisible()
   await page.locator('#name').fill('Disposable duplicate')
+  await step(page, "What's affected")
   await expect(page.getByPlaceholder(/Note \(optional/)).toHaveValue('Failover active')
   await save(page, true)
   await more(page, 'Delete')
@@ -202,6 +229,9 @@ test('external approver and informed person receive distinct invites, approve by
 
 test('a downtime can be planned and sent without any affected system', async ({ page }) => {
   await plan(page, 'No systems listed')
+  await button(page, 'Next').click()
+  await button(page, 'Next').click()
+  await expect(page.locator('section[data-step="1"]').getByText('No systems listed.')).toBeVisible()
   await button(page, 'Plan downtime & send emails').click()
   await expect(page).toHaveURL(/\/downtimes\/[a-z0-9]{15}$/)
   await expect(page.getByRole('heading', { name: 'No systems listed', exact: true })).toBeVisible()
@@ -389,8 +419,9 @@ test('invalid end time blocks sending and overnight preset moves the end to tomo
   await time(page, 'Ends').press('Enter')
   await expect(page.getByText('The end must be after the start.')).toBeVisible()
   await expect(page.locator('#ends')).toHaveAttribute('aria-invalid', 'true')
-  await button(page, 'Plan downtime & send emails').click()
+  await button(page, 'Next').click()
   await expect(page.getByText('Fix the highlighted fields to continue.')).toBeVisible()
+  await expect(page.locator('#ends')).toBeFocused()
   await expect(page).toHaveURL('/downtimes/new')
   await button(page, 'All night').click()
   await expect(button(page, 'All night')).toHaveAttribute('aria-pressed', 'true')
@@ -412,6 +443,7 @@ test('draft sends no mail, publishing invites and a live edit replaces the recip
   await button(page, 'Publish & send emails').click()
   const original = await mail(page, 'before@example.com', name)
   await button(page, 'Edit').click()
+  await step(page, 'Who needs to know')
   await button(page, 'Remove before@example.com').click()
   await paste(page, 'after@example.com')
   await system(page, 'Core switch')
@@ -468,10 +500,13 @@ for (const [width, height] of [[1366, 768], [390, 844], [320, 568]]) {
   test(`planner form fits at ${width} × ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await plan(page, 'Viewport rehearsal')
-    for (const heading of ['Details', "What's affected", 'Who needs to know']) {
-      await expect(page.getByRole('heading', { name: heading })).toBeAttached()
+    const steps = page.getByRole('navigation', { name: 'Steps' }).getByRole('button')
+    await expect(steps).toHaveCount(3)
+    for (const s of ['Details', "What's affected", 'Who needs to know'] as StepName[]) {
+      await step(page, s)
+      await expect(page.getByRole('heading', { name: s })).toBeVisible()
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0)
     }
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0)
     // The sticky footer keeps the main actions reachable without scrolling.
     await expect(button(page, 'Plan downtime & send emails')).toBeInViewport({ ratio: 1 })
     await expect(button(page, 'Save as draft (no emails)')).toBeInViewport({ ratio: 1 })
@@ -481,8 +516,9 @@ for (const [width, height] of [[1366, 768], [390, 844], [320, 568]]) {
 test('a note without a system focuses the system field, and a decline surfaces on the dashboard', async ({ page, browser }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await plan(page, 'Pulse rehearsal')
+  await button(page, 'Next').click()
   await page.getByPlaceholder(/Note \(optional/).fill('Check standby')
-  await button(page, 'Plan downtime & send emails').click()
+  await button(page, 'Next').click()
   const field = page.locator('.sysrow button.field').first()
   await expect(field).toBeFocused()
   await expect(field).toHaveAttribute('aria-invalid', 'true')
@@ -540,6 +576,7 @@ test('slow saves show progress and recover and recover from an error without los
     await gate
     await route.fulfill({ status: 503, json: { message: 'Please retry later.' } })
   }, { times: 1 })
+  await step(page, 'Who needs to know')
   const draft = button(page, 'Save as draft (no emails)')
   await draft.click()
   try {
@@ -550,7 +587,7 @@ test('slow saves show progress and recover and recover from an error without los
   }
   await expect(notifications.locator('[data-type=error] .tst-title')).toBeVisible()
   await expect(notifications.locator('[data-type=loading]')).toHaveCount(0)
-  await expect(page.locator('#name')).toHaveValue('Retry rehearsal')
+  await expect(page.locator('section[data-step="0"]').getByText('Retry rehearsal', { exact: true })).toBeVisible()
   await draft.click()
   await expect(notifications.locator('[data-type=success] .tst-title')).toContainText('Saved as a draft')
   await expect(page).toHaveURL(/\/downtimes\/[a-z0-9]{15}$/)

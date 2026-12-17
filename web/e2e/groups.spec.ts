@@ -53,6 +53,9 @@ test('admin can create, edit, delete, and import groups with their members', asy
   expect((await syncResponse).ok()).toBe(true)
 
   await page.goto('/downtimes/new')
+  await page.locator('#name').fill('Group picker check')
+  // The stepper checks the steps on the way, then opens the people step.
+  await page.getByRole('navigation', { name: 'Steps' }).getByRole('button', { name: /^Who needs to know/ }).click()
   await page.getByRole('button', { name: '+ Add person or group' }).first().click()
   await page.getByPlaceholder('Type a name or email…').fill('Network Team')
   await page.getByRole('dialog').getByRole('button').filter({ hasText: 'Network Team' }).first().click()

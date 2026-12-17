@@ -2,7 +2,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from '@yusufceng1z/ding-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { Av, BigList, MoreText, Menu, Num, SevDot, Skel, StatusPill, type MenuItem } from '@/components/bits'
+import { Av, BigList, MoreText, Menu, Num, Skel, StatusPill, type MenuItem } from '@/components/bits'
+import { Facts, SystemItem, WhenLine } from '@/components/downtime-view'
 import { ActionSheets, type SheetKind } from '@/components/downtime-actions'
 import { isAdmin, useUser } from '@/lib/auth'
 import { celebrate } from '@/lib/celebrate'
@@ -38,7 +39,6 @@ function Detail({ d }: { d: Downtime }) {
   const { data: activity = [] } = useActivity(d.id)
   const aps = approvers(d)
   const ok = aps.filter((p) => p.state === 'approved').length
-  const minutes = d.start && d.end ? (new Date(d.end).getTime() - new Date(d.start).getTime()) / 60000 : 0
   const systems = affected(d)
   const tags = d.expand?.tags ?? []
   const contact = d.expand?.contact ?? d.expand?.creator
@@ -62,11 +62,7 @@ function Detail({ d }: { d: Downtime }) {
         <header className="d-head">
           <StatusPill d={d} full />
           <h1 className="d-title"><bdi>{d.name}</bdi></h1>
-          <p className="d-when">
-            {d.start
-              ? <>{f.longDay(d.start)} · <Num>{f.hm(d.start)}–{f.hm(d.end)}</Num>{minutes > 0 && <> · {f.duration(minutes)}</>}</>
-              : t('common.tbd')}
-          </p>
+          <WhenLine start={d.start} end={d.end} />
           <p className="d-by muted">
             {d.expand?.creator && t('detail.plannedBy', { name: d.expand.creator.name })}
             {aps.length > 0 && d.status !== 'draft' && <> · {t('dash.approvedCount', { ok, of: aps.length })}</>}
@@ -92,32 +88,8 @@ function Detail({ d }: { d: Downtime }) {
           </section>
         )}
 
-        <dl className="facts">
-          {contact && (
-            <div>
-              <dt>{t('detail.contact')}</dt>
-              <dd>
-                <bdi>{contact.name}</bdi>
-                {contact.email && <span className="muted"> · </span>}
-                {contact.email && <a className="link sm" href={`mailto:${contact.email}?subject=${encodeURIComponent(d.name)}`} dir="ltr">{contact.email}</a>}
-              </dd>
-            </div>
-          )}
-          <div>
-            <dt>{t('form.rollback')}</dt>
-            <dd>
-              {d.rollback_minutes
-                ? <>{t('detail.rollback', { len: f.duration(d.rollback_minutes) })}{d.end && <> · {t('detail.rollbackBy', { time: '' })}<Num>{f.hm(new Date(new Date(d.end).getTime() - d.rollback_minutes * 60000))}</Num></>}</>
-                : t('form.rollbackNone')}
-            </dd>
-          </div>
-          {tags.length > 0 && (
-            <div>
-              <dt>{t('form.tags')}</dt>
-              <dd className="flex flex-wrap gap-1.5">{tags.map((tg) => <span key={tg.id} className="tag"><bdi>{tg.name}</bdi></span>)}</dd>
-            </div>
-          )}
-        </dl>
+        <Facts contact={contact} mailSubject={d.name} rollback={d.rollback_minutes} end={d.end}
+          tags={tags.map((tg) => ({ key: tg.id, name: tg.name }))} />
 
         {systems.length > 0 && (
           <section aria-labelledby="sys-h">
@@ -132,13 +104,8 @@ function Detail({ d }: { d: Downtime }) {
               {(visible) => (
                 <ul className="systems">
                   {visible.map((a) => (
-                    <li key={a.id}>
-                      <SevDot color={a.expand?.severity?.color} />
-                      <span className="min-w-0">
-                        <b><bdi>{a.expand?.target?.name}</bdi></b>{' '}
-                        <small>{f.severity(a.expand?.severity)}{a.note ? ` · ${a.note}` : ''}</small>
-                      </span>
-                    </li>
+                    <SystemItem key={a.id} name={a.expand?.target?.name} color={a.expand?.severity?.color}
+                      severity={f.severity(a.expand?.severity)} note={a.note} />
                   ))}
                 </ul>
               )}
