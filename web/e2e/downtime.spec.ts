@@ -48,7 +48,7 @@ async function paste(page: Page, email: string, index = 0) {
   await expect(input).toHaveCount(0)
 }
 async function save(page: Page, draft = false) {
-  // Sending needs at least one affected system.
+  // Most tests want a system to show; sending without one is covered on its own.
   if (!draft && await page.locator('.sysrow button.field.ph').first().isVisible()) await system(page, 'Core switch')
   await button(page, draft ? 'Save as draft (no emails)' : 'Plan downtime & send emails').click()
   await expect(page).toHaveURL(/\/downtimes\/[a-z0-9]{15}$/)
@@ -200,6 +200,13 @@ test('external approver and informed person receive distinct invites, approve by
   await guest.locator('#otp-code').fill(code.text.match(/\b\d{6}\b/)![0])
   await button(guest, 'Verify').click()
   await expect(guest).toHaveURL(/settings\?welcome=1/)
+test('a downtime can be planned and sent without any affected system', async ({ page }) => {
+  await plan(page, 'No systems listed')
+  await button(page, 'Plan downtime & send emails').click()
+  await expect(page).toHaveURL(/\/downtimes\/[a-z0-9]{15}$/)
+  await expect(page.getByRole('heading', { name: 'No systems listed', exact: true })).toBeVisible()
+})
+
   await guest.goto(page.url())
   await expect(guest.getByRole('heading', { name, exact: true })).toBeVisible()
   await expect(button(guest, 'Approve')).toHaveCount(0)
@@ -235,7 +242,14 @@ test('scheduler starts approved work, finishes it and holds unapproved work for 
   await page.reload()
   await expect(page.getByText('Verified checkout after deployment')).toBeVisible()
   await expect(button(page, 'Save handoff')).toHaveCount(0)
-  expect((await page.request.post(handoffUrl, { headers, data: { text: 'Duplicate' } })).status()).toBe(400)
+  // The note can be corrected; the feed says who edited it.
+  await page.locator('.handoff').getByRole('button', { name: 'Edit', exact: true }).click()
+  await expect(page.getByRole('textbox', { name: 'Handoff note' })).toHaveValue('Verified checkout after deployment')
+  await page.getByRole('textbox', { name: 'Handoff note' }).fill('Verified checkout; one port flapped')
+  await button(page, 'Save handoff').click()
+  await expect(page.getByText('Verified checkout; one port flapped')).toBeVisible()
+  await expect(page.getByText('Noa Peretz edited the handoff')).toBeVisible()
+  expect((await page.request.post(handoffUrl, { headers, data: { text: '' } })).status()).toBe(400)
   await page.goto('/downtimes/new')
   await page.locator('#name').fill('Missing signoff')
   await pick(page, 'Dana Levi')

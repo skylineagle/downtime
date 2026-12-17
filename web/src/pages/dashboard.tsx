@@ -4,10 +4,9 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Num, SearchIcon, Skel, StatusPill } from '@/components/bits'
 import { isAdmin, useUser } from '@/lib/auth'
-import { cancelDecision, deferDecision, flushAll, flushDecision, UNDO_MS } from '@/lib/deferred'
 import { useFormat, useI18n } from '@/lib/i18n'
 import { affected, approvers, participants, type Downtime, type Participant } from '@/lib/pb'
-import { addReason, useDowntimes } from '@/lib/queries'
+import { addReason, decide, undoDecision, useDowntimes } from '@/lib/queries'
 
 type TabKey = 'upcoming' | 'started' | 'past' | 'drafts' | 'all'
 
@@ -200,11 +199,11 @@ function NeedsYou({ data }: { data: Downtime[] }) {
   const admin = isAdmin(user)
   const qc = useQueryClient()
   const [done, setDone] = useState<Done>({})
-  const [sent, setSent] = useState<Record<string, boolean>>({})
+  const [busy, setBusy] = useState<Record<string, boolean>>({})
+  // Bumped on undo so the card starts fresh (no leftover decline reason).
+  const [round, setRound] = useState<Record<string, number>>({})
   // Cards answered here stay on screen (with Undo) even after the list refreshes.
   const [kept, setKept] = useState<Record<string, Downtime>>({})
-
-  useEffect(() => () => void flushAll(), [])
 
   if (user?.role === 'viewer') return null
 
@@ -219,29 +218,37 @@ function NeedsYou({ data }: { data: Downtime[] }) {
     qc.invalidateQueries({ queryKey: ['downtimes'] })
     qc.invalidateQueries({ queryKey: ['activity'] })
   }
+  const forget = (id: string) => setDone((x) => { const n = { ...x }; delete n[id]; return n })
+  const working = async (id: string, fn: () => Promise<unknown>) => {
+    setBusy((b) => ({ ...b, [id]: true }))
+    try {
+      await fn()
+      return true
+    } catch {
+      toast.error(t('common.error'))
+      return false
+    } finally {
+      setBusy((b) => { const n = { ...b }; delete n[id]; return n })
+    }
+  }
 
-  const answer = (d: Downtime, p: Participant, decision: 'approved' | 'rejected') => {
+  const answer = async (d: Downtime, p: Participant, decision: 'approved' | 'rejected') => {
     setKept((k) => ({ ...k, [d.id]: d }))
     setDone((x) => ({ ...x, [d.id]: decision }))
-    deferDecision(p.id, decision, (ok) => {
-      if (ok) {
-        setSent((x) => ({ ...x, [d.id]: true }))
-        refresh()
-      } else {
-        toast.error(t('common.error'))
-        setDone((x) => { const n = { ...x }; delete n[d.id]; return n })
-      }
-    })
+    if (!(await working(d.id, () => decide(p.id, decision)))) return forget(d.id)
+    refresh()
     toast.success(t(decision === 'approved' ? 'act.approved' : 'act.declined'), {
       id: `decide-${d.id}`,
-      duration: UNDO_MS,
-      action: { label: t('x.undo'), onClick: () => undo(d, p) },
+      action: { label: t('x.undo'), onClick: () => void undo(d, p) },
     })
   }
-  const undo = (d: Downtime, p: Participant) => {
-    if (!cancelDecision(p.id)) return
-    setDone((x) => { const n = { ...x }; delete n[d.id]; return n })
+  const undo = async (d: Downtime, p: Participant) => {
     toast.dismiss(`decide-${d.id}`)
+    if (!(await working(d.id, () => undoDecision(p.id)))) return
+    forget(d.id)
+    setRound((r) => ({ ...r, [d.id]: (r[d.id] ?? 0) + 1 }))
+    refresh()
+    toast.success(t('x.undone'))
   }
 
   if (!total) {
@@ -261,7 +268,7 @@ function NeedsYou({ data }: { data: Downtime[] }) {
         {asked.map((d) => {
           const p = mine(d) ?? participants(kept[d.id] ?? d).find((x) => x.user === user?.id && x.kind === 'approve')
           if (!p) return null
-          return <AskCard key={d.id} d={d} done={done[d.id]} onAnswer={(v) => answer(d, p, v)} onUndo={sent[d.id] ? undefined : () => undo(d, p)} p={p} />
+          return <AskCard key={`${d.id}-${round[d.id] ?? 0}`} d={d} done={done[d.id]} onAnswer={(v) => answer(d, p, v)} busy={!!busy[d.id]} onUndo={() => void undo(d, p)} p={p} />
         })}
       </ul>
     </section>
@@ -292,12 +299,13 @@ function AttentionCard({ d }: { d: Downtime }) {
   )
 }
 
-function AskCard({ d, p, done, onAnswer, onUndo }: {
+function AskCard({ d, p, done, busy, onAnswer, onUndo }: {
   d: Downtime
   p: Participant
   done?: 'approved' | 'rejected'
+  busy: boolean
   onAnswer: (v: 'approved' | 'rejected') => void
-  onUndo?: () => void
+  onUndo: () => void
 }) {
   const { t } = useI18n()
   const qc = useQueryClient()
@@ -315,7 +323,6 @@ function AskCard({ d, p, done, onAnswer, onUndo }: {
     e.preventDefault()
     if (!reason.trim()) return
     try {
-      await flushDecision(p.id)
       await addReason(p.id, reason.trim())
       setSent(true)
       toast.success(t('ap.reasonSaved'))
@@ -347,12 +354,12 @@ function AskCard({ d, p, done, onAnswer, onUndo }: {
             <span className={`done-l ${done === 'rejected' ? 'neg' : ''}`} role="status">
               {done === 'approved' ? `✓ ${t('x.youApproved')}` : t('x.youDeclined')}
             </span>
-            {onUndo && <button type="button" className="link" onClick={onUndo}>{t('x.undo')}</button>}
+            <button type="button" className="link" disabled={busy} onClick={onUndo}>{t('x.undo')}</button>
           </>
         ) : (
           <>
-            <button type="button" className="btn primary" onClick={() => onAnswer('approved')}>{t('act.approve')}</button>
-            <button type="button" className="btn" onClick={() => onAnswer('rejected')}>{t('act.decline')}</button>
+            <button type="button" className="btn primary" disabled={busy} onClick={() => onAnswer('approved')}>{t('act.approve')}</button>
+            <button type="button" className="btn" disabled={busy} onClick={() => onAnswer('rejected')}>{t('act.decline')}</button>
             <Link to={`/downtimes/${d.id}`} className="link sm">{t('x.details')}</Link>
           </>
         )}

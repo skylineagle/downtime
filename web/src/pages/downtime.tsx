@@ -8,7 +8,7 @@ import { isAdmin, useUser } from '@/lib/auth'
 import { celebrate } from '@/lib/celebrate'
 import { useFormat, useI18n, type MessageKey } from '@/lib/i18n'
 import { affected, approvers, participants, pb, type Activity, type Downtime, type Participant } from '@/lib/pb'
-import { addReason, decide, fetchOverlaps, resend, resolve, useAction, useActivity, useDowntime } from '@/lib/queries'
+import { addReason, decide, fetchOverlaps, resend, resolve, undoDecision, useAction, useActivity, useDowntime } from '@/lib/queries'
 
 export default function DowntimePage() {
   const { id } = useParams()
@@ -234,7 +234,17 @@ function AttentionPanel({ d, onSheet }: { d: Downtime; onSheet: (k: SheetKind) =
     qc.invalidateQueries({ queryKey: ['downtimes'] })
     qc.invalidateQueries({ queryKey: ['activity'] })
   }
-  const goAhead = async () => (await run('go', () => resolve(d.id, 'proceed'), t('x.goingAhead'))) && refresh()
+  const goAhead = async () => {
+    if (!(await run('go', () => resolve(d.id, 'proceed')))) return
+    refresh()
+    // Can be taken back until the start time; the server refuses after that.
+    toast.success(t('x.goingAhead'), {
+      action: {
+        label: t('x.undo'),
+        onClick: () => void run('undo-go', () => resolve(d.id, 'undo_proceed'), t('x.goAheadUndone')).then((ok) => ok && refresh()),
+      },
+    })
+  }
   const remind = () => run('remind', async () => {
     const r = await resend(d.id)
     toast.success(tn('act.remindSent', r.sent))
@@ -291,12 +301,16 @@ function MyDecision({ d }: { d: Downtime }) {
     qc.invalidateQueries({ queryKey: ['activity'] })
   }
   const go = async (decision: 'approved' | 'rejected') => {
-    const ok = await run(decision, () => decide(me.id, decision), t(decision === 'approved' ? 'act.approved' : 'act.declined'))
-    if (ok) {
-      setChanging(false)
-      refresh()
-      if (decision === 'rejected') requestAnimationFrame(() => document.getElementById('my-reason')?.focus())
-    }
+    if (!(await run(decision, () => decide(me.id, decision)))) return
+    setChanging(false)
+    refresh()
+    if (decision === 'rejected') requestAnimationFrame(() => document.getElementById('my-reason')?.focus())
+    toast.success(t(decision === 'approved' ? 'act.approved' : 'act.declined'), {
+      action: { label: t('x.undo'), onClick: () => void undo() },
+    })
+  }
+  const undo = async () => {
+    if (await run('undo', () => undoDecision(me.id), t('x.undone'))) refresh()
   }
   const sendReason = async (e: FormEvent) => {
     e.preventDefault()
@@ -362,6 +376,14 @@ function PersonRow({ p, d, onRecord }: { p: Participant; d: Downtime; onRecord?:
   if (!u?.last_seen && state === 'pending') line.push(<span className="warn">{t('p.neverSignedIn')}</span>)
   line = line.filter(Boolean)
   const canAct = admin && live && state === 'pending' && p.user !== user?.id
+  // A recorded answer can be taken back by an admin while the window is still open.
+  const canUndo = admin && live && state !== 'pending' && p.via === 'manual'
+  const undoRecorded = async () => {
+    if (await run('undo', () => undoDecision(p.id), t('x.undone'))) {
+      qc.invalidateQueries({ queryKey: ['downtimes'] })
+      qc.invalidateQueries({ queryKey: ['activity'] })
+    }
+  }
   const again = () => run('again', async () => {
     const r = await resend(d.id, [p.id])
     toast.success(tn('act.remindSent', r.sent))
@@ -380,6 +402,10 @@ function PersonRow({ p, d, onRecord }: { p: Participant; d: Downtime; onRecord?:
         <span className="p-acts">
           <button type="button" className="link sm" onClick={() => onRecord?.(p)}>{t('act.record')}</button>
           <button type="button" className="link sm" disabled={!!busy} onClick={again}>{t('act.sendAgain')}</button>
+        </span>
+      ) : canUndo ? (
+        <span className="p-acts">
+          <button type="button" className="link sm" disabled={!!busy} onClick={undoRecorded}>{t('x.undoRecorded')}</button>
         </span>
       ) : <span />}
     </li>
@@ -472,25 +498,38 @@ function Handoff({ d, activity }: { d: Downtime; activity: Activity[] }) {
   const [text, setText] = useState('')
   const [open, setOpen] = useState(false)
   const saved = activity.find((a) => a.type === 'handoff')
+  const edit = () => {
+    setText(saved?.text ?? '')
+    setOpen(true)
+  }
   const save = async () => {
-    const ok = await run('handoff', () => pb.send(`/api/downtimes/${d.id}/handoff`, { method: 'POST', body: { text: text.trim() } }))
+    const ok = await run('handoff', () => pb.send(`/api/downtimes/${d.id}/handoff`, { method: 'POST', body: { text: text.trim() } }),
+      saved ? t('handoff.updated') : undefined)
     if (ok) {
-      celebrate('handoff', t('stamp.handoff'), d.name)
+      if (!saved) celebrate('handoff', t('stamp.handoff'), d.name)
+      setOpen(false)
       qc.invalidateQueries({ queryKey: ['activity', d.id] })
     }
   }
   return (
     <section className="handoff" aria-labelledby="ho-h">
       <h2 className="sec-h" id="ho-h">{t('handoff.title')}</h2>
-      {saved ? <p>{saved.text}</p> : <p className="muted">{t('handoff.hint')}</p>}
-      {!saved && isAdmin(user) && (
-        open ? (
-          <div className="mt-3 grid gap-2.5">
-            <label htmlFor="handoff" className="sr">{t('handoff.title')}</label>
-            <textarea id="handoff" rows={3} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} autoFocus />
-            <div><button type="button" className="btn" disabled={!!busy || !text.trim()} onClick={save}>{t('handoff.save')}</button></div>
+      {open ? (
+        <div className="mt-3 grid gap-2.5">
+          <label htmlFor="handoff" className="sr">{t('handoff.title')}</label>
+          <textarea id="handoff" rows={3} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} autoFocus />
+          <div className="flex gap-2">
+            <button type="button" className="btn" disabled={!!busy || !text.trim()} onClick={save}>{t('handoff.save')}</button>
+            {saved && <button type="button" className="btn ghost" onClick={() => setOpen(false)}>{t('common.cancel')}</button>}
           </div>
-        ) : <button type="button" className="link mt-2.5" onClick={() => setOpen(true)}>{t('x.addHandoff')}</button>
+        </div>
+      ) : (
+        <>
+          {saved ? <p>{saved.text}</p> : <p className="muted">{t('handoff.hint')}</p>}
+          {isAdmin(user) && (saved
+            ? <button type="button" className="link mt-2.5" onClick={edit}>{t('handoff.edit')}</button>
+            : <button type="button" className="link mt-2.5" onClick={() => setOpen(true)}>{t('x.addHandoff')}</button>)}
+        </>
       )}
     </section>
   )
@@ -524,6 +563,10 @@ function ActivityFeed({ d, activity }: { d: Downtime; activity: Activity[] }) {
     if (a.type === 'edited' && Array.isArray(data.to)) return t('ev.editedTime', { actor, when: when(data.to) })
     if (a.type === 'rescheduled' && Array.isArray(data.to)) return t('ev.rescheduled', { actor, when: when(data.to) })
     if (a.type === 'recorded') return t('ev.recorded', { actor, subject, answer: t(data.decision === 'approved' ? 'pstate.approved' : 'pstate.rejected') })
+    if (a.type === 'undone') {
+      const answer = t(data.decision === 'approved' ? 'pstate.approved' : 'pstate.rejected')
+      return a.actor === a.subject ? t('ev.undone', { subject, answer }) : t('ev.undoneBy', { actor, subject, answer })
+    }
     if (a.type === 'recorded_how') return t('ev.recorded_how', { how: t(`how.${String(data.how || 'other')}` as MessageKey) })
     return t(`ev.${a.type}` as MessageKey, { actor, subject })
   }

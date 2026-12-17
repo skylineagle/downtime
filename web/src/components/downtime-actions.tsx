@@ -7,7 +7,7 @@ import { DateTimeField } from '@/components/date-time'
 import { ensureUsers, PeopleList } from '@/components/pickers'
 import { useFormat, useI18n } from '@/lib/i18n'
 import { approvers, participants, pb, type Downtime, type Participant } from '@/lib/pb'
-import { recordAnswer, reschedule, resolve, useAction } from '@/lib/queries'
+import { recordAnswer, reschedule, resolve, undoDecision, useAction } from '@/lib/queries'
 
 export type SheetKind = 'record' | 'reschedule' | 'postpone' | 'swap' | 'cancel' | 'delete'
 
@@ -48,9 +48,15 @@ function RecordSheet({ d, person, onClose }: { d: Downtime; person: Participant 
   const p = approvers(d).find((x) => x.id === who)
   const submit = async (decision: 'approved' | 'rejected') => {
     if (!p) return
-    if (await run(decision, () => recordAnswer(p.id, decision, how, note.trim()), t('x.recorded'))) {
+    if (await run(decision, () => recordAnswer(p.id, decision, how, note.trim()))) {
       refresh()
       onClose()
+      toast.success(t('x.recorded'), {
+        action: {
+          label: t('x.undo'),
+          onClick: () => void undoDecision(p.id).then(() => { refresh(); toast.success(t('x.undone')) }, () => toast.error(t('common.error'))),
+        },
+      })
     }
   }
   return (

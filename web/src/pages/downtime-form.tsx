@@ -177,7 +177,6 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
     name: !name.trim() ? t('form.needName') : '',
     times: !(end > start) ? t('form.needTimes') : '',
     systems: rows.some(needsTarget) ? t('form.needTarget') : filled.some((r) => !r.severity) ? t('form.needSeverity') : '',
-    systemsPublish: !filled.length ? t('x.needSystem') : '',
   }
   const isDraft = !editing || existing?.status === 'draft'
 
@@ -189,8 +188,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
 
   async function save(asDraft: boolean) {
     setTried(true)
-    const blocking = asDraft ? [errors.name, errors.times, errors.systems] : [errors.name, errors.times, errors.systems, errors.systemsPublish]
-    if (blocking.some(Boolean)) return focusFirstError()
+    if ([errors.name, errors.times, errors.systems].some(Boolean)) return focusFirstError()
     // Keep fast saves quiet. For slower operations show completed stages, not a timer.
     let progress = 0
     let notification: ReturnType<typeof toast.loading> | undefined
@@ -271,7 +269,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
 
   const fresh = [...approvers, ...informedOnly].filter((p) => !p.userId).length
   const total = approvers.length + informedOnly.length
-  const anyError = tried && [errors.name, errors.times, errors.systems, errors.systemsPublish].some(Boolean)
+  const anyError = tried && [errors.name, errors.times, errors.systems].some(Boolean)
   const err = (k: keyof typeof errors, idAttr: string) => tried && errors[k] ? <p className="ferr" id={idAttr} role="alert">{errors[k]}</p> : null
   const title = t(editing ? 'form.editTitle' : copyId ? 'form.copyTitle' : 'form.newTitle')
   const back = editing ? `/downtimes/${id}` : copyId ? `/downtimes/${copyId}` : '/'
@@ -362,18 +360,17 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
       <section className="fsec" aria-labelledby="s2">
         <h2 id="s2"><span className="stepn" aria-hidden="true">2</span>{t('form.s2').replace(/^\d+\.\s*/, '')}</h2>
         <p className="hint lead-h">{t('form.affectedHint')}</p>
-        {rows.map((r, i) => {
+        {rows.map((r) => {
           const tid = targetOf(r)
           const ov = tid ? overlaps.filter((o) => o.target === tid) : []
           const rowBad = tried && needsTarget(r)
           const sevBad = tried && !!r.target.trim() && !r.severity
-          const pubBad = tried && !!errors.systemsPublish && i === 0
           return (
-            <div key={r.key} className={`sysrow ${rowBad || pubBad ? 'bad' : ''}`}>
+            <div key={r.key} className={`sysrow ${rowBad ? 'bad' : ''}`}>
               <div className="sys-top">
                 <div className="combo">
                   <SystemCombo items={targets} value={r.target} onChange={(v) => updateRow(r.key, { target: v })}
-                    placeholder={t('form.systemPh')} invalid={rowBad || pubBad} autoOpen={openRow === r.key} />
+                    placeholder={t('form.systemPh')} invalid={rowBad} autoOpen={openRow === r.key} />
                 </div>
                 <button type="button" className="icon" aria-label={t('common.remove')} disabled={rows.length === 1 && !r.target && !r.note}
                   onClick={() => setRows((rs) => (rs.length === 1 ? [newRow(defaultSeverity)] : rs.filter((x) => x.key !== r.key)))}>×</button>
@@ -394,7 +391,6 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
             </div>
           )
         })}
-        {tried && errors.systemsPublish && <p className="ferr" role="alert">{errors.systemsPublish}</p>}
         <button type="button" className="btn" onClick={() => { const r = newRow(defaultSeverity); setRows((rs) => [...rs, r]); setOpenRow(r.key) }}>
           + {filled.length ? t('form.addAnother') : t('x.addSystem')}
         </button>
