@@ -583,3 +583,24 @@ test('slow saves show progress and recover and recover from an error without los
   await expect(notifications.locator('[data-type=success] .tst-title')).toContainText('Saved as a draft')
   await expect(page).toHaveURL(/\/downtimes\/[a-z0-9]{15}$/)
 })
+
+test('reversing a planner step during its fold keeps one editor and restores focus', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await plan(page, 'Switch replacement')
+  const details = page.locator('#step-h-0')
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport)
+    // Interrupt before the next paint, independent of the test runner's frame rate.
+    await page.locator('.wacts .primary').evaluate(async (next: HTMLButtonElement) => {
+      next.click()
+      await Promise.resolve()
+      document.querySelector<HTMLButtonElement>('.wstep-h button')!.click()
+    })
+    await expect(details).toBeFocused()
+    await expect(page.locator('[data-moving]')).toHaveCount(0)
+    await expect(page.locator('.wstep.is-edit')).toHaveCount(1)
+    await expect(page.locator('#name')).toHaveValue('Switch replacement')
+    await expect(page.locator('.wfold-ghost > *')).toHaveCount(0)
+    expect(await details.evaluate(el => el.getBoundingClientRect().top)).toBeGreaterThan(viewport.width === 390 ? 0 : 72)
+  }
+})

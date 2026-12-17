@@ -1,7 +1,6 @@
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from '@yusufceng1z/ding-react'
-import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'motion/react'
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Av, Num, SevDot, Skel } from '@/components/bits'
 import { DateTimeField } from '@/components/date-time'
@@ -14,8 +13,9 @@ import { celebrate } from '@/lib/celebrate'
 import { useFormat, useI18n } from '@/lib/i18n'
 import { affected, participants, pb, type Downtime } from '@/lib/pb'
 import { fetchGroupSuggestions, fetchOverlaps, useAction, useDowntime, useGroups, useSeverities, useTags, useTargets } from '@/lib/queries'
-import './downtime-form.css'
 import { normalizeEmail } from '@/lib/utils'
+import { useStepMotion } from './step-motion'
+import './downtime-form.css'
 
 interface AffectedRow {
   key: string
@@ -190,14 +190,13 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   const [current, setCurrent] = useState<Step | null>(editing ? null : 0)
   const [done, setDone] = useState<Set<Step>>(() => new Set<Step>(editing ? STEPS : copyId ? [2] : []))
   const [tried, setTried] = useState<Set<Step>>(() => new Set())
-  const [focusReq, setFocusReq] = useState<{ step: Step; kind: 'heading' | 'error' } | null>(null)
-  const reduce = useReducedMotion() ?? false
+  const transition = useStepMotion(formRef)
 
   const stepError = (s: Step) => [errors.name, errors.times, errors.systems, null][s]
   const valid = (s: Step) => !stepError(s)
   const fail = (s: Step) => {
+    transition({ step: s, kind: 'error' })
     setTried((cur) => new Set(cur).add(s))
-    setFocusReq({ step: s, kind: 'error' })
   }
   const stepTitle = (s: Step) => t(STEP_KEYS[s]).replace(/^\d+\.\s*/, '')
 
@@ -221,9 +220,9 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
       nd.add(k)
     }
     nd.delete(j)
+    transition({ step: j, kind: 'heading' })
     setDone(nd)
     setCurrent(j)
-    setFocusReq({ step: j, kind: 'heading' })
   }
   /** Where Next leads from the open step: the next unfinished step, else back to the review. */
   const nextOf = (c: Step) => STEPS.find((k) => k > c && !done.has(k)) ?? STEPS.find((k) => k !== c && !done.has(k))
@@ -232,39 +231,10 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
     const c = current
     if (!valid(c)) return fail(c)
     const k = nextOf(c)
+    transition({ step: k ?? c, kind: 'heading' })
     setDone((cur) => new Set(cur).add(c))
     setCurrent(k ?? null)
-    setFocusReq({ step: k ?? c, kind: 'heading' })
   }
-
-  // Focus after the step is on screen: the first bad field, or the new step's heading.
-  useEffect(() => {
-    if (!focusReq) return
-    let timer = 0
-    const frame = requestAnimationFrame(() => {
-      const root = formRef.current
-      if (!root) return
-      if (focusReq.kind === 'error') {
-        const el = root.querySelector<HTMLElement>(`[data-step="${focusReq.step}"] [aria-invalid="true"]`)
-        el?.focus({ preventScroll: true })
-        // Let the step finish opening before measuring where the field is.
-        timer = window.setTimeout(() => el?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), reduce ? 0 : DUR * 1000)
-        return
-      }
-      const h = root.querySelector<HTMLElement>(`#step-h-${focusReq.step}`)
-      h?.focus({ preventScroll: true })
-      timer = window.setTimeout(() => {
-        const sec = h?.closest('section')
-        if (!sec) return
-        const top = sec.getBoundingClientRect().top
-        if (top < 0 || top > window.innerHeight * 0.55) sec.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
-      }, reduce ? 0 : DUR * 1000)
-    })
-    return () => {
-      cancelAnimationFrame(frame)
-      window.clearTimeout(timer)
-    }
-  }, [focusReq, reduce])
 
   async function save(asDraft: boolean) {
     const bad = STEPS.find((s) => !valid(s))
@@ -620,36 +590,36 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
             const nk = nextOf(s)
             const primary = nk !== undefined ? t('form.next') : s < 3 || editing ? t('form.doneStep') : null
             return (
-              <AnimatePresence key={s} initial={false}>
-                {mode && (
-                  <motion.section key="step" data-step={s} className={`wstep ${mode === 'view' ? 'is-view' : 'is-edit'}`} aria-labelledby={`step-h-${s}`}
-                    {...fold(reduce, 0.06)}>
-                    <div className="wstep-h">
-                      <h2 id={`step-h-${s}`} tabIndex={-1}>
-                        <span className={`stepn ${mode === 'view' ? 'done' : ''}`} aria-hidden="true">{mode === 'view' ? <Check /> : s + 1}</span>
-                        {stepTitle(s)}
-                      </h2>
-                      {mode === 'view' && (
-                        <button type="button" className="link sm" aria-label={t('form.editStepLabel', { step: stepTitle(s) })} onClick={() => go(s)}>
-                          {t('form.editStep')}
-                        </button>
-                      )}
-                    </div>
-                    <AnimatePresence initial={false}>
-                      <Fold key={mode} reduce={reduce}>
-                        <div className="wbody">{bodies[s][mode]}</div>
-                      </Fold>
-                    </AnimatePresence>
-                    {mode === 'edit' && (primary || s > 0) && (
-                      <div className="wacts">
-                        {primary && <button type="button" className="btn primary" onClick={next}>{primary}</button>}
-                        {s > 0 && <button type="button" className="btn ghost" onClick={() => go((s - 1) as Step)}>{t('form.prev')}</button>}
-                        {bad && <span className="neg wacts-err" role="alert">{t('x.fixErrors')}</span>}
+              <div key={s} className="wfold" data-fold={s} data-mode={mode ?? ''}>
+                <div className="wfold-in">
+                  {mode && (
+                    <section data-step={s} className={`wstep ${mode === 'view' ? 'is-view' : 'is-edit'}`} aria-labelledby={`step-h-${s}`}>
+                      <div className="wstep-h">
+                        <h2 id={`step-h-${s}`} tabIndex={-1}>
+                          <span className={`stepn ${mode === 'view' ? 'done' : ''}`} aria-hidden="true">{mode === 'view' ? <Check /> : s + 1}</span>
+                          <span className="wstep-t">{stepTitle(s)}</span>
+                        </h2>
+                        {mode === 'view' && (
+                          <button type="button" className="link sm" aria-label={t('form.editStepLabel', { step: stepTitle(s) })} onClick={() => go(s)}>
+                            {t('form.editStep')}
+                          </button>
+                        )}
                       </div>
-                    )}
-                  </motion.section>
-                )}
-              </AnimatePresence>
+                      <div key={mode} className="wswap">
+                        <div className="wbody">{bodies[s][mode]}</div>
+                        {mode === 'edit' && (primary || s > 0) && (
+                          <div className="wacts">
+                            {primary && <button type="button" className="btn primary" onClick={next}>{primary}</button>}
+                            {s > 0 && <button type="button" className="btn ghost" onClick={() => go((s - 1) as Step)}>{t('form.prev')}</button>}
+                            {bad && <span className="neg wacts-err" role="alert">{t('x.fixErrors')}</span>}
+                          </div>
+                        )}
+                      </div>
+                    </section>
+                  )}
+                </div>
+                <div className="wfold-ghost" aria-hidden="true" inert />
+              </div>
             )
           })}
 
@@ -690,47 +660,6 @@ type Step = 0 | 1 | 2 | 3
 const STEPS: Step[] = [0, 1, 2, 3]
 const STEP_KEYS = ['form.s1', 'form.s2', 'form.s3', 'form.s4'] as const
 
-// The app's ease-out (see .enter / .pop in index.css). Everything in a step change
-// shares it, so the fold, the new step and the stepper read as one motion.
-const EASE = [0.2, 0.8, 0.2, 1] as const
-const DUR = 0.26
-
-/**
- * Height + opacity fold. Content is clipped only while it moves, so focus rings
- * and popovers are not cut off once it settles. With reduced motion: a short fade, no movement.
- */
-function fold(reduce: boolean, delay = 0) {
-  if (reduce) {
-    return {
-      initial: { opacity: 0 },
-      animate: { opacity: 1, transition: { duration: 0.12 } },
-      exit: { opacity: 0, transition: { duration: 0.08 } },
-    }
-  }
-  return {
-    initial: { height: 0, opacity: 0, y: 6, overflow: 'hidden' },
-    animate: {
-      height: 'auto', opacity: 1, y: 0,
-      transition: { height: { duration: DUR, ease: EASE }, y: { duration: DUR, ease: EASE, delay }, opacity: { duration: 0.2, ease: EASE, delay } },
-      transitionEnd: { overflow: 'visible' },
-    },
-    exit: {
-      height: 0, opacity: 0, overflow: 'hidden',
-      transition: { height: { duration: 0.22, ease: EASE }, opacity: { duration: 0.12, ease: EASE } },
-    },
-  }
-}
-
-/** A step body. While it leaves it is inert, so nothing in it can be clicked or read twice. */
-function Fold({ reduce, children }: { reduce: boolean; children: ReactNode }) {
-  const present = useIsPresent()
-  return (
-    <motion.div {...fold(reduce, 0.04)} inert={!present} aria-hidden={!present || undefined}>
-      {children}
-    </motion.div>
-  )
-}
-
 function Check() {
   return (
     <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
@@ -766,8 +695,7 @@ function Stepper({ titles, current, done, onGo }: { titles: string[]; current: S
         })}
       </ol>
       <span className="st-rail" aria-hidden="true">
-        <motion.span className="st-fill" initial={false} animate={{ scaleY: reached / (STEPS.length - 1) }}
-          transition={{ duration: DUR, ease: EASE }} />
+        <span className="st-fill" style={{ transform: `scaleY(${reached / (STEPS.length - 1)})` }} />
       </span>
     </nav>
   )
