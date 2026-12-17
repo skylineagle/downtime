@@ -350,7 +350,7 @@
   .d-body { display: grid; grid-template-columns: minmax(0, 1fr) 370px; gap: 40px; margin-top: 20px; align-items: start; }
   .d-main, .d-side { display: grid; gap: 22px; min-width: 0; }
   .d-main > *, .d-side > * { min-width: 0; }
-  .detail .sec-h { margin-bottom: 6px; }
+  :is(.detail, .wsum) .sec-h { margin-bottom: 6px; }
   .sec-h .count { color: var(--mute); font-weight: 500; margin-inline-start: 4px; }
   .note { padding: 12px 16px; background: var(--soft); border-radius: var(--r); font-size: 15px; color: var(--ink2); }
   .note.warn-note { background: var(--acc-soft); color: var(--ink); }
@@ -382,8 +382,8 @@
   .decide.done { padding: 14px 20px; border-color: var(--line); background: var(--soft); }
   .myq { display: block; margin-top: 6px; color: var(--ink2); font-size: 15px; }
   .reason { display: flex; gap: 8px; margin-top: 12px; max-width: 520px; }
-  .detail .prose-d { display: grid; gap: 14px; }
-  .detail .prose-d p { margin-bottom: 0; font-size: 15.5px; }
+  :is(.detail, .wsum) .prose-d { display: grid; gap: 14px; }
+  :is(.detail, .wsum) .prose-d p { margin-bottom: 0; font-size: 15.5px; }
   .prose-d p { max-width: 62ch; margin-bottom: 24px; font-size: 16px; color: var(--ink2); white-space: pre-wrap; overflow-wrap: anywhere; }
   .prose-d p:last-child { margin-bottom: 0; }
   .facts { display: grid; gap: 0; border-top: 1px solid var(--line); }
@@ -395,25 +395,25 @@
   .systems { border-top: 1px solid var(--line); }
   .systems > li { overflow-wrap: anywhere; display: flex; gap: 12px; align-items: baseline; padding: 11px 0; border-bottom: 1px solid var(--line); }
   .systems > li b { font-weight: 500; }
-  .detail .systems > li { padding: 7px 0; }
-  .d-side .facts > div { grid-template-columns: 5.5em minmax(0, 1fr); gap: 12px; padding: 8px 0; align-items: baseline; }
-  .d-side .facts dt { font-size: 13.5px; }
-  .d-side .person { grid-template-columns: 28px minmax(0, 1fr) auto; grid-template-areas: 'av name st' 'av sub sub' 'av q q'; gap: 0 10px; padding: 7px 0; align-items: baseline; }
-  .d-side .pm { display: contents; }
-  .d-side .person > .av { grid-area: av; align-self: center; }
-  .d-side .pm > b { grid-area: name; }
-  .d-side .pm > small { grid-area: sub; }
-  .d-side .pm > q { grid-area: q; font-size: 14px; }
-  .d-side .person > .pst { grid-area: st; font-size: 13.5px; }
-  .d-side .ps-row-approved { grid-template-columns: 28px auto minmax(0, 1fr) auto; grid-template-areas: 'av name sub st'; }
+  :is(.detail, .wsum) .systems > li { padding: 7px 0; }
+  :is(.d-side, .wsum) .facts > div { grid-template-columns: 5.5em minmax(0, 1fr); gap: 12px; padding: 8px 0; align-items: baseline; }
+  :is(.d-side, .wsum) .facts dt { font-size: 13.5px; }
+  :is(.d-side, .wsum) .person { grid-template-columns: 28px minmax(0, 1fr) auto; grid-template-areas: 'av name st' 'av sub sub' 'av q q'; gap: 0 10px; padding: 7px 0; align-items: baseline; }
+  :is(.d-side, .wsum) .pm { display: contents; }
+  :is(.d-side, .wsum) .person > .av { grid-area: av; align-self: center; }
+  :is(.d-side, .wsum) .pm > b { grid-area: name; }
+  :is(.d-side, .wsum) .pm > small { grid-area: sub; }
+  :is(.d-side, .wsum) .pm > q { grid-area: q; font-size: 14px; }
+  :is(.d-side, .wsum) .person > .pst { grid-area: st; font-size: 13.5px; }
+  :is(.d-side, .wsum) .ps-row-approved { grid-template-columns: 28px auto minmax(0, 1fr) auto; grid-template-areas: 'av name sub st'; }
   .detail .pm small .p-acts { display: inline-flex; gap: 10px; margin-inline-start: 10px; }
-  .d-side .biglist-bar .search { flex: 1 1 140px; }
+  :is(.d-side, .wsum) .biglist-bar .search { flex: 1 1 140px; }
   .d-activity .comment input { min-height: 38px; height: 38px; }
   .d-activity .comment .btn { min-height: 38px; height: 38px; }
-  .d-side .av { width: 28px; height: 28px; font-size: 11.5px; }
-  .d-side .pm small { font-size: 13px; }
-  .d-side .chip { min-height: 28px; font-size: 14px; }
-  .d-side .grp-row summary { padding: 8px 0; }
+  :is(.d-side, .wsum) .av { width: 28px; height: 28px; font-size: 11.5px; }
+  :is(.d-side, .wsum) .pm small { font-size: 13px; }
+  :is(.d-side, .wsum) .chip { min-height: 28px; font-size: 14px; }
+  :is(.d-side, .wsum) .grp-row summary { padding: 8px 0; }
   .d-activity .feed > li { padding: 8px 0; font-size: 14.5px; }
   .ovl { display: block; font-style: normal; font-size: 14px; color: var(--acc); margin-top: 3px; }
   .ovl::before { content: '⚠ '; font-size: 12px; }
@@ -592,13 +592,10 @@
   .is-view .wbody { padding: 14px 0 26px; }
   .wacts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 14px 0 32px; }
   .wacts-err { font-size: 14.5px; margin-inline-start: 6px; }
-  .wsum .s-title { font: 600 22px/1.25 var(--sans); overflow-wrap: anywhere; text-wrap: balance; }
-  .wsum .d-when { margin-top: 6px; }
-  .wsum .prose-d { margin-top: 22px; }
-  .wsum .prose-d .sec-h { margin-bottom: 6px; }
-  .wsum .prose-d p { margin-bottom: 16px; }
-  .wsum > .facts { margin-top: 20px; }
-  .wsum-part + .wsum-part { margin-top: 24px; }
+  /* A finished step: the downtime page's own pieces, spaced like its columns. */
+  .wsum { display: grid; gap: 22px; min-width: 0; }
+  .wsum > * { min-width: 0; }
+  .wsum .d-title, .wsum .d-when { margin: 0; }
 
   /* settings */
   .setgrid { display: grid; grid-template-columns: 180px 1fr; gap: 48px; }

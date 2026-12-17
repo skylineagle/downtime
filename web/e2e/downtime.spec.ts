@@ -85,7 +85,8 @@ test('draft, edit, publish, find by tag, calendar, duplicate and delete', async 
   const details = page.locator('section[data-step="0"]')
   await expect(details.getByText(name, { exact: true })).toBeVisible()
   await expect(details.getByText('nightly', { exact: true })).toBeVisible()
-  await expect(page.locator('section[data-step="1"]').getByText(/Rollback 45m/)).toBeVisible()
+  // The schedule reads like the downtime page's time line: day, times, length, roll back by.
+  await expect(page.locator('section[data-step="1"]').getByText(/· 2h · roll back by\s*\d{2}:\d{2}/)).toBeVisible()
   await save(page, true)
   await expect(page.getByText(/roll back by/i)).toBeVisible()
   await expect(page.getByRole('heading', { name: 'What it means' })).toBeVisible()

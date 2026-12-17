@@ -2,8 +2,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from '@yusufceng1z/ding-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { Av, BigList, MoreText, Menu, Num, Skel, StatusPill, type MenuItem } from '@/components/bits'
-import { Facts, SystemItem, WhenLine } from '@/components/downtime-view'
+import { Av, Menu, Num, Skel, StatusPill, type MenuItem } from '@/components/bits'
+import { Facts, GroupedPeople, InformedChips, Prose, SystemsList, WhenLine } from '@/components/downtime-view'
 import { ActionSheets, type SheetKind } from '@/components/downtime-actions'
 import { isAdmin, useUser } from '@/lib/auth'
 import { celebrate } from '@/lib/celebrate'
@@ -70,7 +70,8 @@ function Detail({ d }: { d: Downtime }) {
             <h1 className="d-title"><bdi>{d.name}</bdi></h1>
             <WhenLine start={d.start} end={d.end} rollback={d.rollback_minutes} />
             <p className="d-by muted">
-              {d.expand?.creator && t('detail.plannedBy', { name: d.expand.creator.name })}
+              {/* Isolate the name: a Hebrew name next to "0/5" would otherwise pull the count across it. */}
+              {d.expand?.creator && t('detail.plannedBy', { name: `\u2068${d.expand.creator.name}\u2069` })}
               {aps.length > 0 && d.status !== 'draft' && <> · {t('dash.approvedCount', { ok, of: aps.length })}</>}
             </p>
           </div>
@@ -92,12 +93,7 @@ function Detail({ d }: { d: Downtime }) {
 
         <div className="d-body">
           <div className="d-main">
-            {(d.purpose?.trim() || d.meaning?.trim()) && (
-              <section className="prose-d">
-                {d.purpose?.trim() && <div><h2 className="sec-h">{t('detail.purpose')}</h2><MoreText text={d.purpose} /></div>}
-                {d.meaning?.trim() && <div><h2 className="sec-h">{t('detail.meaning')}</h2><MoreText text={d.meaning} /></div>}
-              </section>
-            )}
+            <Prose purpose={d.purpose} meaning={d.meaning} />
 
             {systems.length > 0 && (
               <section aria-labelledby="sys-h">
@@ -107,17 +103,10 @@ function Detail({ d }: { d: Downtime }) {
                     {t('detail.overlap', { target: systems.find((a) => a.target === o.target)?.expand?.target?.name ?? '', name: o.name, when: f.day(o.start) })}
                   </Link>
                 ))}
-                <BigList items={systems} size={6} label={t('detail.servicesSearch')}
-                  searchText={(a) => [a.expand?.target?.name, a.note, a.expand?.severity?.name_en, a.expand?.severity?.name_he].join(' ')}>
-                  {(visible) => (
-                    <ul className="systems">
-                      {visible.map((a) => (
-                        <SystemItem key={a.id} name={a.expand?.target?.name} color={a.expand?.severity?.color}
-                          severity={f.severity(a.expand?.severity)} note={a.note} />
-                      ))}
-                    </ul>
-                  )}
-                </BigList>
+                <SystemsList rows={systems.map((a) => ({
+                  key: a.id, name: a.expand?.target?.name ?? '', color: a.expand?.severity?.color, severity: f.severity(a.expand?.severity), note: a.note,
+                  search: [a.expand?.target?.name, a.note, a.expand?.severity?.name_en, a.expand?.severity?.name_he].join(' '),
+                }))} />
               </section>
             )}
             <ActivityFeed d={d} activity={activity} />
@@ -402,42 +391,14 @@ function Approvals({ d, onRecord }: { d: Downtime; onRecord: (p: Participant) =>
   const priority = (p: Participant) => (p.state === 'rejected' ? 0 : p.state === 'approved' ? 2 : 1)
   const aps = approvers(d).sort((a, b) => priority(a) - priority(b))
   const ok = aps.filter((p) => p.state === 'approved').length
-  const groups = new Map<string, Participant[]>()
-  const items: ({ kind: 'p'; p: Participant } | { kind: 'g'; name: string })[] = []
-  for (const p of aps) {
-    if (p.group_name) {
-      if (!groups.has(p.group_name)) items.push({ kind: 'g', name: p.group_name })
-      groups.set(p.group_name, [...(groups.get(p.group_name) ?? []), p])
-    } else items.push({ kind: 'p', p })
-  }
+  if (!aps.length) return null
   return (
-    !aps.length ? null : <section aria-labelledby="ap-h">
+    <section aria-labelledby="ap-h">
       <h2 className="sec-h" id="ap-h">{t('detail.approvals')} <span className="count">{ok}/{aps.length}</span></h2>
-      {(
-        <>
-          <BigList items={items} size={8} label={t('detail.approversSearch')} searchText={(it) => it.kind === 'p'
-            ? [it.p.expand?.user?.name, it.p.expand?.user?.email].join(' ')
-            : [it.name, ...groups.get(it.name)!.flatMap((m) => [m.expand?.user?.name, m.expand?.user?.email])].join(' ')}>
-          {(visible) => <ul className="people">
-            {visible.map((it) => {
-              if (it.kind === 'p') return <PersonRow key={it.p.id} p={it.p} d={d} onRecord={onRecord} />
-              const ms = groups.get(it.name)!
-              return (
-                <li key={`g-${it.name}`} className="grp-row">
-                  <details>
-                    <summary>
-                      <span><bdi>{t('detail.groupExpand', { group: it.name, n: ms.length })}</bdi></span>{' '}
-                      <small>{t('x.groupProgress', { ok: ms.filter((x) => x.state === 'approved').length, of: ms.length })}</small>
-                    </summary>
-                    <ul className="people">{ms.map((p) => <PersonRow key={p.id} p={p} d={d} onRecord={onRecord} />)}</ul>
-                  </details>
-                </li>
-              )
-            })}
-          </ul>}
-          </BigList>
-        </>
-      )}
+      <GroupedPeople people={aps} keyOf={(p) => p.id} groupOf={(p) => p.group_name || undefined}
+        searchOf={(p) => [p.expand?.user?.name, p.expand?.user?.email].join(' ')}
+        renderPerson={(p) => <PersonRow p={p} d={d} onRecord={onRecord} />}
+        groupNote={(ms) => t('x.groupProgress', { ok: ms.filter((x) => x.state === 'approved').length, of: ms.length })} />
     </section>
   )
 }
@@ -445,29 +406,11 @@ function Approvals({ d, onRecord }: { d: Downtime; onRecord: (p: Participant) =>
 function Informed({ d }: { d: Downtime }) {
   const { t } = useI18n()
   const inf = participants(d).filter((p) => p.kind === 'inform')
-  const groups = new Map<string, Participant[]>()
-  const single: Participant[] = []
-  for (const p of inf) {
-    if (p.group_name) groups.set(p.group_name, [...(groups.get(p.group_name) ?? []), p])
-    else single.push(p)
-  }
-  const chips = [
-    ...[...groups.entries()].map(([g, ms]) => ({ key: `g-${g}`, label: t('pp.group', { name: g, n: ms.length }), title: ms.map((m) => m.expand?.user?.name).join(', '),
-      search: [g, ...ms.flatMap((m) => [m.expand?.user?.name, m.expand?.user?.email])].join(' ') })),
-    ...single.map((p) => ({ key: p.id, label: p.expand?.user?.name || p.expand?.user?.email || '', title: p.expand?.user?.email,
-      search: [p.expand?.user?.name, p.expand?.user?.email].join(' ') })),
-  ]
-  if (!chips.length) return null
+  if (!inf.length) return null
   return (
     <section aria-labelledby="inf-h">
       <h2 className="sec-h" id="inf-h">{t('detail.informed')}</h2>
-      {(
-        <>
-          <BigList items={chips} size={12} label={t('detail.peopleSearch')} searchText={(c) => c.search}>
-            {(visible) => <ul className="chips">{visible.map((c) => <li key={c.key} className="chip" title={c.title}><bdi>{c.label}</bdi></li>)}</ul>}
-          </BigList>
-        </>
-      )}
+      <InformedChips people={inf.map((p) => ({ key: p.id, name: p.expand?.user?.name ?? '', email: p.expand?.user?.email, group: p.group_name || undefined }))} />
     </section>
   )
 }

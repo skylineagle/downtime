@@ -3,9 +3,9 @@ import { toast } from '@yusufceng1z/ding-react'
 import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'motion/react'
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
-import { Av, MoreText, Num, SevDot, Skel } from '@/components/bits'
+import { Av, Num, SevDot, Skel } from '@/components/bits'
 import { DateTimeField } from '@/components/date-time'
-import { Facts, SystemItem } from '@/components/downtime-view'
+import { Facts, GroupedPeople, InformedChips, Prose, SystemsList, WhenLine } from '@/components/downtime-view'
 import {
   ensureUsers, PeopleChips, PeopleSheet, personFromUser, SystemCombo, TagInput, type CatalogItem, type PickedPerson,
 } from '@/components/pickers'
@@ -451,28 +451,18 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
     </>
   )
 
+  // Finished steps are drawn with the downtime page's own pieces, so the summary is what the page will show.
   const viewDetails = (
     <div className="wsum">
-      <p className="s-title"><bdi>{name.trim() || t('form.untitled')}</bdi></p>
-      {(purpose.trim() || meaning.trim()) && (
-        <div className="prose-d">
-          {purpose.trim() && <><h3 className="sec-h">{t('detail.purpose')}</h3><MoreText text={purpose} /></>}
-          {meaning.trim() && <><h3 className="sec-h">{t('detail.meaning')}</h3><MoreText text={meaning} /></>}
-        </div>
-      )}
+      <p className="d-title"><bdi>{name.trim() || t('form.untitled')}</bdi></p>
+      <Prose purpose={purpose} meaning={meaning} as="h3" />
       <Facts contact={contact} hideRollback end={end} tags={tagNames.map((n) => ({ key: n, name: n }))} />
     </div>
   )
 
   const viewSchedule = (
     <div className="wsum">
-      <div className="schedule-range">
-        <div><Num>{f.hm(start)}</Num><span>{f.day(start)}</span></div>
-        <span className="flip" aria-hidden="true">→</span>
-        <div><Num>{f.hm(end)}</Num><span>{f.day(end)}</span></div>
-        <span className="pill">{f.duration(minutes)}</span>
-      </div>
-      <Facts rollback={rollback} end={end} tags={[]} />
+      <WhenLine start={start} end={end} rollback={rollback} />
     </div>
   )
 
@@ -520,19 +510,17 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   const viewSystems = (
     <div className="wsum">
       {filled.length === 0 ? <p className="muted">{t('form.noSystems')}</p> : (
-        <>
+        <div>
           {filled.flatMap((r) => {
             const tid = targetOf(r)
             return tid ? overlaps.filter((o) => o.target === tid).map((o) => (
               <p key={r.key + o.id} className="ovl">{t('form.overlap', { target: r.target, name: o.name, when: f.day(o.start) })}</p>
             )) : []
           })}
-          <ul className="systems">
-            {filled.map((r) => (
-              <SystemItem key={r.key} name={r.target.trim()} color={sevOf(r.severity)?.color} severity={f.severity(sevOf(r.severity))} note={r.note.trim()} />
-            ))}
-          </ul>
-        </>
+          <SystemsList rows={filled.map((r) => ({
+            key: r.key, name: r.target.trim(), color: sevOf(r.severity)?.color, severity: f.severity(sevOf(r.severity)), note: r.note.trim(),
+          }))} />
+        </div>
       )}
     </div>
   )
@@ -581,27 +569,25 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
       {total === 0 ? <p className="muted">{t('form.noPeople')}</p> : (
         <>
           {approvers.length > 0 && (
-            <div className="wsum-part">
+            <section>
               <h3 className="sec-h">{t('detail.approvals')} <span className="count">{approvers.length}</span></h3>
-              <ul className="people">
-                {approvers.map((p) => (
-                  <li key={p.email} className="person">
+              <GroupedPeople people={approvers} keyOf={(p) => p.email} groupOf={(p) => p.group} searchOf={(p) => [p.name, p.email].join(' ')}
+                renderPerson={(p) => (
+                  <li className="person">
                     <Av name={p.name} />
                     <span className="pm">
                       <b><bdi>{p.name || p.email}</bdi></b>
-                      <small>{p.group ? <><bdi>{p.group}</bdi> · </> : null}<span dir="ltr">{p.email}</span></small>
+                      <small><bdi dir="ltr">{p.email}</bdi></small>
                     </span>
-                    <span /><span />
                   </li>
-                ))}
-              </ul>
-            </div>
+                )} />
+            </section>
           )}
           {informedOnly.length > 0 && (
-            <div className="wsum-part">
+            <section>
               <h3 className="sec-h">{t('detail.informed')}</h3>
-              <ul className="chips">{informedOnly.map((p) => <li key={p.email} className="chip" title={p.email}><bdi>{p.name || p.email}</bdi></li>)}</ul>
-            </div>
+              <InformedChips people={informedOnly.map((p) => ({ key: p.email, name: p.name, email: p.email, group: p.group }))} />
+            </section>
           )}
         </>
       )}
