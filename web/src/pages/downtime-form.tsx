@@ -1,25 +1,18 @@
-import { celebrate } from '@/lib/celebrate'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, ArrowLeft, ArrowRight, Check, Loader2, Mail, Plus, Sparkles, Trash2, Undo2, UserRoundPen } from 'lucide-react'
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from '@yusufceng1z/ding-react'
-import { UserAvatar } from '@/components/bits'
+import { useMemo, useRef, useState, type FormEvent } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Num, SevDot, Skel } from '@/components/bits'
 import { DateTimeField } from '@/components/date-time'
 import {
-  CatalogCombobox, ensureUsers, PeopleChips, PeopleSearch, personFromUser, TagPicker, type CatalogItem, type PickedPerson,
+  ensureUsers, PeopleChips, PeopleSheet, personFromUser, SystemCombo, TagInput, type CatalogItem, type PickedPerson,
 } from '@/components/pickers'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Textarea } from '@/components/ui/textarea'
 import { useUser } from '@/lib/auth'
+import { celebrate } from '@/lib/celebrate'
 import { useFormat, useI18n } from '@/lib/i18n'
 import { affected, participants, pb, type Downtime } from '@/lib/pb'
-import { useAction, fetchGroupSuggestions, fetchOverlaps, useDowntime, useGroups, useSeverities, useTags, useTargets } from '@/lib/queries'
-import { cn, normalizeEmail } from '@/lib/utils'
+import { fetchGroupSuggestions, fetchOverlaps, useAction, useDowntime, useGroups, useSeverities, useTags, useTargets } from '@/lib/queries'
+import { normalizeEmail } from '@/lib/utils'
 
 interface AffectedRow {
   key: string
@@ -28,8 +21,6 @@ interface AffectedRow {
   severity: string // severity id
   note: string
 }
-
-const focusSteps = ['focus.details', 'focus.schedule', 'focus.impact', 'focus.people'] as const
 
 let uidSeq = 0
 // crypto.randomUUID only exists in secure contexts (HTTPS/localhost), not on plain http://<ip>
@@ -60,7 +51,7 @@ export default function DowntimeFormPage() {
   const sourceId = id ?? copyId
   const { data: existing, isPending } = useDowntime(sourceId)
   const { data: severities, isPending: sevPending } = useSeverities()
-  if ((sourceId && isPending) || sevPending) return <div className="flex justify-center py-24"><Loader2 className="size-6 animate-spin text-muted-foreground" /></div>
+  if ((sourceId && isPending) || sevPending) return <div className="form grid gap-4"><Skel h={36} className="w-64" /><Skel h={320} /></div>
   const list = severities ?? []
   const defaultSeverity = list.find((s) => s.order === 30)?.id ?? list[0]?.id ?? ''
   // key: a fresh form (fresh initial state) per edited/copied downtime
@@ -74,13 +65,6 @@ function initialRows(existing: Downtime | undefined, copyId: string | undefined,
     : [newRow(defaultSeverity)]
 }
 
-function initialContact(existing: Downtime | undefined, me: ReturnType<typeof useUser>): PickedPerson | null {
-  const u = existing ? existing.expand?.contact ?? existing.expand?.creator : me
-  return u ? personFromUser(u) : null
-}
-
-const ROLLBACK_CHOICES = [15, 30, 60, 120]
-
 function pickPeople(existing: Downtime | undefined, kind: 'approve' | 'inform'): PickedPerson[] {
   if (!existing) return []
   return participants(existing)
@@ -88,96 +72,93 @@ function pickPeople(existing: Downtime | undefined, kind: 'approve' | 'inform'):
     .map((p) => personFromUser(p.expand!.user!, p.group_name || undefined))
 }
 
+const QUICK = [30, 60, 120, 240]
+const ROLLBACK = [0, 15, 30, 60]
+
 function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; copyId?: string; existing?: Downtime; defaultSeverity: string }) {
   const editing = !!id
   const navigate = useNavigate()
   const qc = useQueryClient()
   const { t, tn } = useI18n()
   const f = useFormat()
+  const me = useUser()
 
   const { data: targets = [] } = useTargets()
   const { data: tags = [] } = useTags()
   const { data: severities = [] } = useSeverities()
   const { data: groups = [] } = useGroups()
 
-  const [name, setName] = useState(existing?.name ?? '')
-  const me = useUser()
+  const [name, setName] = useState(existing ? existing.name + (copyId ? (t('app') === 'השבתות' ? ' (עותק)' : ' (copy)') : '') : '')
   const [purpose, setPurpose] = useState(existing?.purpose ?? '')
   const [meaning, setMeaning] = useState(existing?.meaning ?? '')
   const [rollback, setRollback] = useState(existing?.rollback_minutes ?? 0)
-  const [contact, setContact] = useState<PickedPerson | null>(() => initialContact(existing, me))
-  const [start, setStart] = useState<Date | null>(() => (existing ? (existing.start ? new Date(existing.start) : null) : nextEvening()))
-  const [end, setEnd] = useState<Date | null>(() =>
-    existing ? (existing.end ? new Date(existing.end) : null) : new Date(nextEvening().getTime() + 2 * 3600_000),
-  )
+  const [contact, setContact] = useState<PickedPerson | null>(() => {
+    const u = existing ? existing.expand?.contact ?? existing.expand?.creator : me
+    return u ? personFromUser(u) : null
+  })
+  const [start, setStart] = useState<Date>(() => {
+    if (existing?.start && !copyId) return new Date(existing.start)
+    const s = nextEvening()
+    if (existing?.start) s.setHours(new Date(existing.start).getHours(), new Date(existing.start).getMinutes())
+    return s
+  })
+  const [end, setEnd] = useState<Date>(() => {
+    const len = existing?.start && existing.end ? new Date(existing.end).getTime() - new Date(existing.start).getTime() : 2 * 3600_000
+    if (existing?.end && !copyId) return new Date(existing.end)
+    return new Date(start.getTime() + len)
+  })
   const [rows, setRows] = useState<AffectedRow[]>(() => initialRows(existing, copyId, defaultSeverity))
   const [tagNames, setTagNames] = useState<string[]>(() => existing?.expand?.tags?.map((tg) => tg.name) ?? [])
   const [approvers, setApprovers] = useState<PickedPerson[]>(() => pickPeople(existing, 'approve'))
   const [informed, setInformed] = useState<PickedPerson[]>(() => pickPeople(existing, 'inform'))
+  const [picker, setPicker] = useState<null | 'approve' | 'inform' | 'contact'>(null)
+  const [tried, setTried] = useState(false)
+  const [openRow, setOpenRow] = useState<string | null>(null)
   const { run, busy: saving } = useAction()
-  const [step, setStep] = useState(0)
-  const [checked, setChecked] = useState<number[]>([])
-  const [missing, setMissing] = useState({ start: false, end: false })
-  const form = useRef<HTMLFormElement>(null)
-  const previousStep = useRef(step)
-  const stepHeading = useRef<HTMLHeadingElement>(null)
-  const reduceMotion = useReducedMotion()
+  const formRef = useRef<HTMLFormElement>(null)
 
-  useEffect(() => {
-    if (previousStep.current !== step) stepHeading.current?.focus({ preventScroll: true })
-    previousStep.current = step
-  }, [step])
-
+  const setStartKeep = (s: Date) => {
+    const len = end.getTime() - start.getTime()
+    setStart(s)
+    if (len > 0) setEnd(new Date(s.getTime() + len))
+  }
   const updateRow = (key: string, patch: Partial<AffectedRow>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)))
 
   // Known target ids for suggestions and overlap checks.
-  const targetIds = useMemo(() => {
-    const byName = new Map(targets.map((x) => [x.name.toLowerCase(), x.id]))
-    return rows.map((r) => byName.get(r.target.trim().toLowerCase())).filter(Boolean) as string[]
-  }, [rows, targets])
+  const byName = useMemo(() => new Map(targets.map((x) => [x.name.toLowerCase(), x.id])), [targets])
+  const targetOf = (r: AffectedRow) => byName.get(r.target.trim().toLowerCase())
+  const targetIds = rows.map(targetOf).filter(Boolean) as string[]
   const tKey = targetIds.join(',')
-
-  const { data: suggestions = [] } = useQuery({
-    queryKey: ['suggest', tKey],
-    enabled: targetIds.length > 0,
-    queryFn: () => fetchGroupSuggestions(targetIds),
-  })
-  const startIso = start?.toISOString() ?? ''
-  const endIso = end?.toISOString() ?? ''
+  const startIso = start.toISOString()
+  const endIso = end.toISOString()
   const { data: overlaps = [] } = useQuery({
     queryKey: ['overlaps', 'form', tKey, startIso, endIso, id ?? ''],
-    enabled: targetIds.length > 0 && !!start && !!end && end > start,
+    enabled: targetIds.length > 0 && end > start,
     queryFn: () => fetchOverlaps(targetIds, startIso, endIso, id ?? ''),
+  })
+  // Suggestions per chosen system: groups usually on it.
+  const uniqueTargets = [...new Set(targetIds)]
+  const suggestions = useQueries({
+    queries: uniqueTargets.map((tid) => ({ queryKey: ['suggest', tid], queryFn: () => fetchGroupSuggestions([tid]) })),
   })
 
   // Someone in both lists only approves.
   const approverEmails = new Set(approvers.map((p) => normalizeEmail(p.email)))
   const informedOnly = informed.filter((p) => !approverEmails.has(normalizeEmail(p.email)))
   const taken = new Set([...approverEmails, ...informedOnly.map((p) => normalizeEmail(p.email))])
-
   const addTo = (list: 'approve' | 'inform', people: PickedPerson[]) => {
     const set = list === 'approve' ? setApprovers : setInformed
     set((cur) => {
-      const byEmail = new Map(cur.map((p) => [normalizeEmail(p.email), p]))
-      for (const person of people) {
-        const key = normalizeEmail(person.email)
-        if (!byEmail.has(key)) byEmail.set(key, person)
-      }
-      return [...byEmail.values()]
+      const m = new Map(cur.map((p) => [normalizeEmail(p.email), p]))
+      for (const person of people) if (!m.has(normalizeEmail(person.email))) m.set(normalizeEmail(person.email), person)
+      return [...m.values()]
     })
   }
+  const inList = (list: PickedPerson[], gName: string, members: { email: string }[]) =>
+    members.length > 0 && members.every((m) => list.some((p) => normalizeEmail(p.email) === normalizeEmail(m.email))) || list.some((p) => p.group === gName)
 
-  const visibleSuggestions = suggestions.filter((s) => {
-    const g = groups.find((x) => x.id === s.groupId)
-    if (!g) return false
-    const list = s.kind === 'approve' ? approvers : informed
-    return !(g.expand?.members ?? []).every((m) => list.some((p) => normalizeEmail(p.email) === normalizeEmail(m.email)))
-  })
-
-  const minutes = start && end ? Math.round((end.getTime() - start.getTime()) / 60000) : 0
+  const minutes = Math.round((end.getTime() - start.getTime()) / 60000)
   const quick = (m: number | 'night') => {
-    if (!start) return
-    setMissing({ start: false, end: false })
     if (m === 'night') {
       const s = new Date(start)
       s.setHours(22, 0, 0, 0)
@@ -188,32 +169,28 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
       setEnd(e)
     } else setEnd(new Date(start.getTime() + m * 60000))
   }
+  const night = start.getHours() === 22 && start.getMinutes() === 0 && end.getHours() === 6 && end.getMinutes() === 0 && minutes > 0 && minutes < 1440
 
   const filled = rows.filter((r) => r.target.trim())
-  const nameError = !name.trim() ? 'form.needName' : undefined
-  const scheduleError = !start || !end || missing.start || missing.end
-    ? 'form.missingTimes' : end <= start ? 'form.needTimes' : undefined
   const needsTarget = (row: AffectedRow) => !!row.note.trim() && !row.target.trim()
-  const impactError = rows.some(needsTarget) ? 'form.needTarget'
-    : filled.some((r) => !r.severity) ? 'form.needSeverity' : undefined
-  const errors = [nameError, scheduleError, impactError]
-  const invalid = (index: number) => checked.includes(index) && !!errors[index]
-
-  function showError(index: number) {
-    setChecked((previous) => previous.includes(index) ? previous : [...previous, index])
-    if (!editing) setStep(index)
-    requestAnimationFrame(() => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus())
+  const errors = {
+    name: !name.trim() ? t('form.needName') : '',
+    times: !(end > start) ? t('form.needTimes') : '',
+    systems: rows.some(needsTarget) ? t('form.needTarget') : filled.some((r) => !r.severity) ? t('form.needSeverity') : '',
+    systemsPublish: !filled.length ? t('x.needSystem') : '',
   }
+  const isDraft = !editing || existing?.status === 'draft'
 
-  function advance() {
-    if (errors[step]) return showError(step)
-    setStep(step + 1)
-  }
+  const focusFirstError = () => requestAnimationFrame(() => {
+    const el = formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    el?.focus({ preventScroll: true })
+  })
 
   async function save(asDraft: boolean) {
-    if (nameError) return showError(0)
-    if (scheduleError || !start || !end) return showError(1)
-    if (impactError) return showError(2)
+    setTried(true)
+    const blocking = asDraft ? [errors.name, errors.times, errors.systems] : [errors.name, errors.times, errors.systems, errors.systemsPublish]
+    if (blocking.some(Boolean)) return focusFirstError()
     // Keep fast saves quiet. For slower operations show completed stages, not a timer.
     let progress = 0
     let notification: ReturnType<typeof toast.loading> | undefined
@@ -284,334 +261,213 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
     if (notification !== undefined) toast.dismiss(notification)
     if (!saved) return
     if (isDraft && !asDraft) celebrate('plan', t('stamp.plan'), name.trim())
-    else toast.success(editing ? t('common.saved') : t('form.drafted'))
+    else toast.success(editing && !asDraft ? t('common.saved') : t('form.drafted'))
+  }
+
+  function submit(e: FormEvent) {
+    e.preventDefault()
+    if (!saving) void save(false)
   }
 
   const fresh = [...approvers, ...informedOnly].filter((p) => !p.userId).length
   const total = approvers.length + informedOnly.length
-  const isDraft = !editing || existing?.status === 'draft'
-  const targetName = (tid: string) => targets.find((x) => x.id === tid)?.name ?? ''
-
-  function submit(e: FormEvent) {
-    e.preventDefault()
-    if (saving) return
-    if (!editing && step < focusSteps.length - 1) advance()
-    else void save(false)
-  }
-
-  function heading(index: number, editLabel: 'focus.schedule' | 'form.s1' | 'form.s2' | 'form.s3') {
-    return (
-      <h2 ref={editing ? undefined : stepHeading} tabIndex={editing ? undefined : -1} className={cn('font-bold', !editing && 'scroll-mt-24 text-xl')}>
-        {t(editing ? editLabel : focusSteps[index])}
-      </h2>
-    )
-  }
-
-  const details = (
-    <section className="space-y-4 rounded-3xl border bg-card p-4 sm:p-6">
-      {heading(0, 'form.s1')}
-      <div className="space-y-2">
-        <Label htmlFor="name">{t('form.name')}</Label>
-        <Input id="name" aria-invalid={invalid(0)} aria-describedby={invalid(0) ? 'name-error' : undefined} value={name} onChange={(e) => setName(e.target.value)} placeholder={t('form.namePh')} required />
-        {invalid(0) && <p id="name-error" role="alert" className="text-sm text-destructive">{t('form.needName')}</p>}
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
-      <div className="space-y-2">
-        <Label htmlFor="purpose">
-          {t('form.purpose')} <span className="font-normal text-muted-foreground">{t('common.optional')}</span>
-        </Label>
-        <Textarea id="purpose" rows={2} className="min-h-20 sm:min-h-28" value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder={t('form.purposePh')} />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="meaning">
-          {t('form.meaning')} <span className="font-normal text-muted-foreground">{t('common.optional')}</span>
-        </Label>
-        <Textarea id="meaning" rows={2} className="min-h-20 sm:min-h-28" value={meaning} onChange={(e) => setMeaning(e.target.value)} placeholder={t('form.meaningPh')} />
-      </div>
-      </div>
-      <div className="space-y-2">
-        <Label>{t('form.tags')}</Label>
-        <TagPicker items={tags} value={tagNames} onChange={setTagNames} />
-      </div>
-    </section>
-  )
-
-  const schedule = (
-    <section className="space-y-4 rounded-3xl border bg-card p-4 sm:p-6">
-      <div className="flex items-center justify-between gap-2">
-        {heading(1, 'focus.schedule')}
-        <span className="text-xs text-muted-foreground">{Intl.DateTimeFormat().resolvedOptions().timeZone.replaceAll('_', ' ')}</span>
-      </div>
-      <div className="schedule-fields grid items-center gap-2 sm:grid-cols-[1fr_auto_1fr]">
-        <div className="min-w-0 space-y-2 rounded-2xl bg-muted/60 p-3">
-          <Label className="font-bold" htmlFor="starts">{t('form.starts')}</Label>
-          <DateTimeField
-            id="starts" label={t('form.starts')} empty={missing.start}
-            onClear={() => setMissing({ ...missing, start: true })}
-            invalid={invalid(1) && (!start || missing.start)}
-            value={start}
-            onChange={(s) => {
-              setMissing({ start: false, end: false })
-              const len = start && end ? end.getTime() - start.getTime() : 2 * 3600_000
-              setStart(s)
-              setEnd(new Date(s.getTime() + Math.max(len, 15 * 60000)))
-            }}
-          />
-        </div>
-        <ArrowRight aria-hidden className="size-6 justify-self-center rotate-90 text-primary sm:rotate-0 sm:rtl:rotate-180" />
-        <div className="min-w-0 space-y-2 rounded-2xl bg-muted/60 p-3">
-          <Label className="font-bold" htmlFor="ends">{t('form.ends')}</Label>
-          <DateTimeField id="ends" label={t('form.ends')} empty={missing.end}
-            onClear={() => setMissing({ ...missing, end: true })}
-            invalid={invalid(1) && (!end || missing.end || scheduleError === 'form.needTimes')}
-            value={end} onChange={(date) => { setMissing({ ...missing, end: false }); setEnd(date) }} />
-        </div>
-      </div>
-      <div className="duration-options flex flex-wrap items-center gap-2 text-xs">
-        <span className="font-semibold">{t('form.quick')}</span>
-        {!scheduleError && minutes > 0 && <span aria-live="polite" className="ms-auto text-sm font-bold text-accent-foreground">{t('form.length', { len: f.duration(minutes) })}</span>}
-        <div className="flex w-full flex-wrap gap-2">
-          {([30, 60, 120, 240, 'night'] as const).map(m => {
-            const selected = !scheduleError && (m === 'night'
-              ? start?.getHours() === 22 && start.getMinutes() === 0 && end?.getHours() === 6 && end.getMinutes() === 0 && minutes < 1440
-              : minutes === m)
-            return (
-              <button key={m} type="button" aria-pressed={selected} onClick={() => quick(m)}
-                className="inline-flex min-h-10 items-center justify-center gap-1 rounded-full bg-muted px-3 font-semibold transition-colors hover:bg-secondary aria-pressed:bg-foreground aria-pressed:text-background">
-                {selected && <Check aria-hidden className="size-3.5" strokeWidth={3} />}
-                {m === 'night' ? t('form.allNight') : f.duration(m)}
-              </button>
-            )
-          })}
-        </div>
-      </div>
-      {invalid(1) && scheduleError && <p role="alert" id="time-error" className="text-sm text-destructive">{t(scheduleError)}</p>}
-      <div className="space-y-2 border-t pt-3 max-sm:border-t-0 max-sm:pt-0">
-        <div className="flex flex-wrap items-center gap-2">
-          <Label htmlFor="rollback" className="gap-2"><Undo2 className="size-4 text-primary" /> {t('form.rollback')}</Label>
-          <span id="rollback-hint" className="text-xs text-muted-foreground max-sm:sr-only">{t('form.rollbackHint')}</span>
-          <span aria-hidden className="basis-full max-sm:hidden" />
-          <div role="group" aria-label={t('form.rollback')} className="contents text-xs max-sm:hidden [&>button]:max-sm:hidden">
-            {[0, ...ROLLBACK_CHOICES].map((m) => (
-              <button key={m} type="button" aria-label={m ? t('detail.rollback', { len: f.duration(m) }) : undefined} aria-pressed={rollback === m} onClick={() => setRollback(m)} className={cn('rounded-full px-3 py-2 text-xs font-semibold transition', rollback === m ? 'bg-accent text-accent-foreground' : 'bg-muted hover:bg-secondary')}>
-                {m ? f.duration(m) : t('form.rollbackNone')}
-              </button>
-            ))}
-          </div>
-          <span className="inline-flex items-center gap-1.5 text-xs max-sm:ms-auto">
-            <Input id="rollback" type="number" inputMode="numeric" min={0} step={5} aria-describedby="rollback-hint rollback-note"
-              aria-label={t('form.rollbackCustom')} className="w-24 text-center"
-              value={rollback || ''} placeholder="0"
-              onChange={(e) => setRollback(Math.max(0, Math.round(Number(e.target.value) || 0)))} />
-            <span className="text-muted-foreground">{t('form.minutes')}</span>
-          </span>
-        </div>
-        <p id="rollback-note" aria-live="polite" className={cn('text-xs sm:text-sm empty:hidden', rollback > minutes && minutes > 0 ? 'text-amber-700 dark:text-amber-300' : 'text-muted-foreground')}>
-          {rollback > 0 && end && !scheduleError && minutes > 0 && (rollback > minutes
-            ? t('form.rollbackTooLong')
-            : t('form.rollbackBy', { time: f.date(new Date(end.getTime() - rollback * 60000), 'HH:mm') }))}
-        </p>
-      </div>
-    </section>
-  )
-
-  const impact = (
-    <section className="space-y-3 rounded-3xl border bg-card p-4 sm:p-6">
-      {heading(2, 'form.s2')}
-      <p className="-mt-2 text-sm text-muted-foreground">{t('form.affectedHint')}</p>
-      <AnimatePresence initial={false}>
-        {rows.map((r) => (
-          <motion.div key={r.key} layout={!reduceMotion} initial={reduceMotion ? false : { opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={reduceMotion ? undefined : { opacity: 0, height: 0 }} className="overflow-hidden">
-            <div className="space-y-2 rounded-2xl bg-muted/60 p-3">
-              <div className="grid grid-cols-[minmax(0,1fr)_44px] items-center gap-2 max-sm:[&>*:first-child]:col-span-2 sm:grid-cols-[minmax(0,1fr)_180px_44px]">
-                <CatalogCombobox errorId={invalid(2) && needsTarget(r) ? `target-error-${r.key}` : undefined} items={targets} value={r.target} onChange={(v) => updateRow(r.key, { target: v })} placeholder={t('form.systemPh')} />
-                <Select value={r.severity} onValueChange={(v) => updateRow(r.key, { severity: v })}>
-                  <SelectTrigger aria-label={t('form.severity')} aria-invalid={invalid(2) && !!r.target.trim() && !r.severity} aria-describedby={invalid(2) && !!r.target.trim() && !r.severity ? `severity-error-${r.key}` : undefined} className="w-full bg-card">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent position="popper" align="start" className="rounded-2xl p-1.5">
-                    {severities.map((s) => (
-                      <SelectItem className="min-h-9 rounded-xl ps-3 pe-9" key={s.id} value={s.id}>
-                        <span className="size-2 rounded-full" style={{ background: s.color }} />
-                        {f.severity(s)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Button type="button" variant="ghost" size="icon" aria-label={t('common.remove')} disabled={rows.length === 1} onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}>
-                  <Trash2 />
-                </Button>
-              </div>
-              {invalid(2) && needsTarget(r) && <p id={`target-error-${r.key}`} role="alert" className="text-sm text-destructive">{t('form.needTarget')}</p>}
-              {invalid(2) && !!r.target.trim() && !r.severity && <p id={`severity-error-${r.key}`} role="alert" className="text-sm text-destructive">{t('form.needSeverity')}</p>}
-              <Input className="bg-card" value={r.note} onChange={(e) => updateRow(r.key, { note: e.target.value })} placeholder={t('form.notePh')} />
-            </div>
-          </motion.div>
-        ))}
-      </AnimatePresence>
-      <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" variant="outline" className="rounded-full" onClick={() => setRows((rs) => [...rs, newRow(defaultSeverity)])}>
-          <Plus /> {t('form.addAnother')}
-        </Button>
-        <span className="text-xs text-muted-foreground">{t('form.severityHint')}</span>
-      </div>
-      <AnimatePresence>
-        {overlaps.map((o) => (
-          <motion.div key={o.id + o.target} initial={reduceMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }} exit={reduceMotion ? undefined : { opacity: 0 }} className="flex items-start gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-            <span>{t('form.overlap', { target: targetName(o.target), name: o.name, when: f.range(o.start, o.end) })}</span>
-          </motion.div>
-        ))}
-      </AnimatePresence>
-    </section>
-  )
-
-  const summary = (
-    <div className={cn('flex items-center gap-3 rounded-3xl border p-5 text-sm', editing ? 'bg-card' : 'rounded-none border-0 border-t p-0 pt-2 text-xs')}>
-      <Mail className="size-5 shrink-0 text-primary" />
-      <p className="flex-1">
-        {editing && existing?.status !== 'draft'
-          ? t('form.summaryEdit')
-          : total === 0
-            ? t('form.summaryNone')
-            : t('form.summary', { total: tn('common.people', total), approve: approvers.length, fresh, inform: informedOnly.length })}
-      </p>
-    </div>
-  )
-
-  const people = (
-    <section className="space-y-3 rounded-3xl border bg-card p-4 sm:p-6">
-      {heading(3, 'form.s3')}
-      <div role="group" aria-labelledby="contact-label" aria-describedby="contact-hint" className="planner-contact flex flex-wrap items-center gap-x-2 gap-y-1 border-b pb-3 text-sm max-sm:border-b-0 max-sm:pb-0">
-        <span id="contact-label" className="font-semibold">{t('form.contact')}</span>
-        {contact ? (
-          <span className="flex min-w-0 flex-1 items-center gap-2">
-            <UserAvatar name={contact.name} className="size-6 text-[10px]" />
-            <span className="truncate font-medium">{contact.name}</span>
-            {contact.name !== contact.email && <span className="truncate text-xs text-muted-foreground max-sm:hidden" dir="ltr">{contact.email}</span>}
-          </span>
-        ) : <span className="flex-1" />}
-        <PeopleSearch single allowEmail withGroups={false} align="end" icon={<UserRoundPen />}
-          label={t(contact ? 'form.contactChange' : 'form.contactPick')}
-          taken={new Set(contact ? [contact.email] : [])}
-          onPick={(people) => people[0] && setContact(people[0])} />
-        <span id="contact-hint" className="basis-full text-xs text-muted-foreground max-sm:sr-only">{t('form.contactHint')}</span>
-      </div>
-      <p className="text-sm text-muted-foreground max-sm:text-xs">{t('form.peopleHint')}</p>
-      <AnimatePresence>
-        {visibleSuggestions.length > 0 && (
-          <motion.div initial={reduceMotion ? false : { opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={reduceMotion ? undefined : { opacity: 0 }} className="flex flex-wrap items-center gap-2 rounded-2xl bg-accent/60 p-3 text-sm">
-            <Sparkles className="size-4 text-primary" />
-            <span>{t('form.suggest', { systems: rows.map((r) => r.target).filter(Boolean).join(', ') })}</span>
-            {visibleSuggestions.map((s) => {
-              const g = groups.find((x) => x.id === s.groupId)!
-              return (
-                <button
-                  key={s.groupId + s.kind}
-                  type="button"
-                  className="rounded-full bg-card px-3 py-1 font-medium shadow-sm transition hover:shadow"
-                  onClick={() => addTo(s.kind, (g.expand?.members ?? []).map((u) => personFromUser(u, g.name)))}
-                >
-                  + {g.name} <span className="text-muted-foreground">· {t(s.kind === 'approve' ? 'form.suggestApprove' : 'form.suggestInform')}</span>
-                </button>
-              )
-            })}
-          </motion.div>
-        )}
-      </AnimatePresence>
-      <div className="space-y-2">
-        <Label>{t('form.approvers')}</Label>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <PeopleChips value={approvers} onChange={setApprovers} />
-          <PeopleSearch label={t('form.addPerson')} taken={taken} allowEmail onPick={(p) => addTo('approve', p)} />
-        </div>
-      </div>
-      <div className="space-y-2">
-        <Label>{t('form.informed')}</Label>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <PeopleChips value={informedOnly} onChange={(v) => setInformed([...v, ...informed.filter((p) => approverEmails.has(normalizeEmail(p.email)))])} />
-          <PeopleSearch label={t('form.addPerson')} taken={taken} allowEmail onPick={(p) => addTo('inform', p)} />
-        </div>
-        {informed.length !== informedOnly.length && <p className="text-xs text-muted-foreground">{t('form.bothLists')}</p>}
-      </div>
-      {!editing && (
-        <div className="planner-review space-y-1 rounded-2xl bg-accent/60 p-3">
-          <h3 className="font-bold wrap-anywhere">{name.trim() || t('form.needName')}</h3>
-          <p className="text-sm">{start && end && !scheduleError ? f.range(start.toISOString(), end.toISOString(), true) : t(scheduleError ?? 'form.needTimes')}</p>
-          {filled.length > 0 && <p className="text-sm wrap-anywhere">{filled.map(row => row.target).join(' · ')}</p>}
-          {summary}
-        </div>
-      )}
-    </section>
-  )
+  const anyError = tried && [errors.name, errors.times, errors.systems, errors.systemsPublish].some(Boolean)
+  const err = (k: keyof typeof errors, idAttr: string) => tried && errors[k] ? <p className="ferr" id={idAttr} role="alert">{errors[k]}</p> : null
+  const title = t(editing ? 'form.editTitle' : copyId ? 'form.copyTitle' : 'form.newTitle')
+  const back = editing ? `/downtimes/${id}` : copyId ? `/downtimes/${copyId}` : '/'
+  const rbBy = rollback > 0 && minutes > 0 ? f.hm(new Date(end.getTime() - rollback * 60000)) : null
+  const nameBad = tried && !!errors.name
+  const timesBad = !!errors.times
 
   return (
-    <form ref={form} onSubmit={submit} noValidate className={cn('mx-auto max-w-3xl', editing ? 'space-y-6' : 'planner')}>
-      <div className={editing ? 'space-y-4' : 'flex items-center gap-4'}>
-        <h1 className="text-3xl font-extrabold tracking-tight">{t(editing ? 'form.editTitle' : copyId ? 'form.copyTitle' : 'form.newTitle')}</h1>
-        <Link to={editing ? `/downtimes/${id}` : '/'} className="ms-auto text-sm text-muted-foreground hover:text-foreground">
-          {t('common.cancel')}
-        </Link>
-        {editing && <p className="mt-1 text-muted-foreground">{t('form.subtitle')}</p>}
-      </div>
+    <form ref={formRef} onSubmit={submit} noValidate className="page form">
+      <Link to={back} className="back"><span className="flip">←</span> {editing || copyId ? t('common.back') : t('detail.back')}</Link>
+      <header className="pagehead">
+        <h1>{title}</h1>
+        <p className="muted">{t('form.subtitle')}</p>
+      </header>
 
-      {editing ? (
-        <>
-          {details}
-          {schedule}
-          {impact}
-          {people}
-          {summary}
-        </>
-      ) : (
-        <>
-          <div>
-            <div className="sr-only" role="progressbar" aria-label={t(focusSteps[step])} aria-valuemin={0} aria-valuemax={focusSteps.length} aria-valuenow={step + 1} />
-            <ol className="grid grid-cols-4">
-              {focusSteps.map((label, index) => (
-                <li key={label} className="relative">
-                  {index > 0 && <span aria-hidden className={cn('absolute end-[calc(50%+1rem)] top-3.5 h-0.5 w-[calc(100%-2rem)] sm:top-4', index <= step ? 'bg-primary' : 'bg-input')} />}
-                  <button type="button" aria-current={index === step ? 'step' : undefined}
-                    className={cn('relative flex w-full flex-col items-center gap-1 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground sm:text-sm', index === step && 'font-bold text-primary', invalid(index) && 'text-destructive')}
-                    disabled={!!saving} onClick={() => setStep(index)}>
-                    <span aria-hidden className={cn('grid size-7 place-items-center rounded-full border bg-background text-sm font-semibold sm:size-8',
-                      index < step && 'border-primary text-primary', index === step && 'border-primary bg-primary text-primary-foreground ring-4 ring-primary/15',
-                      invalid(index) && 'border-destructive bg-card text-destructive')}>
-                      {invalid(index) ? '!' : index < step && !errors[index] ? '✓' : index + 1}
-                    </span>
-                    {t(label)}
-                  </button>
-                </li>
-              ))}
-            </ol>
+      {/* 1. Details */}
+      <section className="fsec" aria-labelledby="s1">
+        <h2 id="s1"><span className="stepn" aria-hidden="true">1</span>{t('form.s1').replace(/^\d+\.\s*/, '')}</h2>
+        <div className={`f ${nameBad ? 'bad' : ''}`}>
+          <label htmlFor="name">{t('form.name')}</label>
+          <input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder={t('form.namePh')} required
+            aria-invalid={nameBad || undefined} aria-describedby={nameBad ? 'name-error' : undefined} />
+          {err('name', 'name-error')}
+        </div>
+        <div className="f2">
+          <div className={`f ${timesBad ? 'bad' : ''}`}>
+            <label htmlFor="starts">{t('form.starts')}</label>
+            <DateTimeField id="starts" label={t('form.starts')} value={start} onChange={setStartKeep} />
           </div>
-          <motion.div className="planner-panel" key={step} initial={reduceMotion ? false : { opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18 }}>
-            {[details, schedule, impact, people][step]}
-          </motion.div>
-        </>
-      )}
+          <div className={`f ${timesBad ? 'bad' : ''}`}>
+            <label htmlFor="ends">{t('form.ends')}</label>
+            <DateTimeField id="ends" label={t('form.ends')} value={end} onChange={setEnd} invalid={timesBad} describedBy={timesBad ? 'time-error' : undefined} />
+          </div>
+        </div>
+        {timesBad && <p className="ferr" id="time-error" role="alert">{errors.times}</p>}
+        <div className="lenrow">
+          <span className="lenv" aria-live="polite">{t('form.length', { len: minutes > 0 ? f.duration(minutes) : '—' })}</span>
+          <span className="muted">{t('form.quick')}</span>
+          {QUICK.map((m) => (
+            <button key={m} type="button" className={`pill ${minutes === m ? 'on' : ''}`} aria-pressed={minutes === m} onClick={() => quick(m)}>
+              <Num>{f.duration(m)}</Num>
+            </button>
+          ))}
+          <button type="button" className={`pill ${night ? 'on' : ''}`} aria-pressed={night} onClick={() => quick('night')}>{t('form.allNight')}</button>
+        </div>
+        <div className="f">
+          <label htmlFor="purpose">{t('form.purpose')} <small>{t('common.optional')}</small></label>
+          <textarea id="purpose" rows={2} value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder={t('form.purposePh')} />
+        </div>
+        <div className="f">
+          <label htmlFor="meaning">{t('form.meaning')} <small>{t('common.optional')}</small></label>
+          <textarea id="meaning" rows={2} value={meaning} onChange={(e) => setMeaning(e.target.value)} placeholder={t('form.meaningPh')} />
+        </div>
+        <div className="f2">
+          <div className="f">
+            <span id="contact-label">{t('form.contact')}</span>
+            <div className="inline-row" role="group" aria-labelledby="contact-label">
+              {contact && <span className="chip solo-chip" title={contact.email}><bdi>{contact.name}</bdi></span>}
+              <button type="button" className="link" onClick={() => setPicker('contact')}>{t(contact ? 'form.contactChange' : 'form.contactPick')}</button>
+            </div>
+            <p className="hint">{t('form.contactHint')}</p>
+          </div>
+          <div className="f">
+            <span id="rb-label">{t('form.rollback')}</span>
+            <div className="inline-row" role="group" aria-labelledby="rb-label">
+              {ROLLBACK.map((m) => (
+                <button key={m} type="button" className={`pill ${rollback === m ? 'on' : ''}`} aria-pressed={rollback === m} onClick={() => setRollback(m)}>
+                  {m ? <><Num>{m}</Num> {t('x.min')}</> : t('form.rollbackNone')}
+                </button>
+              ))}
+              <input id="rollback" className="mini" type="number" min={0} step={5} inputMode="numeric" aria-label={t('form.rollbackCustom')}
+                placeholder={t('x.other')} value={ROLLBACK.includes(rollback) ? '' : rollback}
+                onChange={(e) => setRollback(Math.max(0, Math.round(Number(e.target.value) || 0)))} />
+            </div>
+            <p className={`hint ${rollback > minutes && minutes > 0 ? 'warn' : ''}`} aria-live="polite">
+              {rollback > minutes && minutes > 0 ? t('form.rollbackTooLong')
+                : rbBy ? <>{t('form.rollbackBy', { time: '' }).replace(/\.$/, '')}<Num>{rbBy}</Num>.</> : t('form.rollbackHint')}
+            </p>
+          </div>
+        </div>
+        <div className="f">
+          <span>{t('form.tags')} <small>{t('common.optional')}</small></span>
+          <TagInput items={tags} value={tagNames} onChange={setTagNames} />
+        </div>
+      </section>
 
-      <div className="planner-actions flex flex-wrap justify-end gap-3">
-        {!editing && step > 0 && (
-          <Button type="button" variant="outline" className="me-auto rounded-full" disabled={!!saving} onClick={() => setStep(step - 1)}>
-            <ArrowLeft className="rtl:rotate-180" /> {t('common.back')}
-          </Button>
-        )}
-        {isDraft && (
-          <Button type="button" variant="ghost" className="rounded-full" disabled={!!saving} aria-label={t('form.saveDraft')} onClick={() => save(true)}>
-            {saving === 'draft' && <Loader2 className="animate-spin" />} <span className="hidden sm:inline">{t('form.saveDraft')}</span><span className="sm:hidden">{t('focus.draft')}</span>
-          </Button>
-        )}
-        {!editing && step < focusSteps.length - 1 ? (
-          <Button type="submit" size="lg" className="rounded-full px-6" disabled={!!saving}>
-            {t('focus.next')} <ArrowRight className="rtl:rotate-180" />
-          </Button>
-        ) : (
-          <Button type="submit" size="lg" className="rounded-full px-6" disabled={!!saving}>
-            {saving === 'send' && <Loader2 className="animate-spin" />} {editing && existing?.status !== 'draft' ? t('form.submitEdit') : t('form.submit')}
-          </Button>
-        )}
-      </div>
+      {/* 2. What's affected */}
+      <section className="fsec" aria-labelledby="s2">
+        <h2 id="s2"><span className="stepn" aria-hidden="true">2</span>{t('form.s2').replace(/^\d+\.\s*/, '')}</h2>
+        <p className="hint lead-h">{t('form.affectedHint')}</p>
+        {rows.map((r, i) => {
+          const tid = targetOf(r)
+          const ov = tid ? overlaps.filter((o) => o.target === tid) : []
+          const rowBad = tried && needsTarget(r)
+          const sevBad = tried && !!r.target.trim() && !r.severity
+          const pubBad = tried && !!errors.systemsPublish && i === 0
+          return (
+            <div key={r.key} className={`sysrow ${rowBad || pubBad ? 'bad' : ''}`}>
+              <div className="sys-top">
+                <div className="combo">
+                  <SystemCombo items={targets} value={r.target} onChange={(v) => updateRow(r.key, { target: v })}
+                    placeholder={t('form.systemPh')} invalid={rowBad || pubBad} autoOpen={openRow === r.key} />
+                </div>
+                <button type="button" className="icon" aria-label={t('common.remove')} disabled={rows.length === 1 && !r.target && !r.note}
+                  onClick={() => setRows((rs) => (rs.length === 1 ? [newRow(defaultSeverity)] : rs.filter((x) => x.key !== r.key)))}>×</button>
+              </div>
+              <div className="seg sev-seg" role="radiogroup" aria-label={t('form.severity')} aria-invalid={sevBad || undefined}>
+                {severities.map((s) => (
+                  <button key={s.id} type="button" role="radio" aria-checked={r.severity === s.id} onClick={() => updateRow(r.key, { severity: s.id })}>
+                    <SevDot color={s.color} /> {f.severity(s)}
+                  </button>
+                ))}
+              </div>
+              <input value={r.note} onChange={(e) => updateRow(r.key, { note: e.target.value })} placeholder={t('form.notePh')} aria-label={t('form.notePh')} />
+              {rowBad && <p className="ferr" role="alert">{t('form.needTarget')}</p>}
+              {sevBad && <p className="ferr" role="alert">{t('form.needSeverity')}</p>}
+              {ov.map((o) => (
+                <p key={o.id} className="ovl">{t('form.overlap', { target: r.target, name: o.name, when: f.day(o.start) })}</p>
+              ))}
+            </div>
+          )
+        })}
+        {tried && errors.systemsPublish && <p className="ferr" role="alert">{errors.systemsPublish}</p>}
+        <button type="button" className="btn" onClick={() => { const r = newRow(defaultSeverity); setRows((rs) => [...rs, r]); setOpenRow(r.key) }}>
+          + {filled.length ? t('form.addAnother') : t('x.addSystem')}
+        </button>
+        <p className="hint">{t('form.severityHint')}</p>
+      </section>
+
+      {/* 3. Who needs to know */}
+      <section className="fsec" aria-labelledby="s3">
+        <h2 id="s3"><span className="stepn" aria-hidden="true">3</span>{t('form.s3').replace(/^\d+\.\s*/, '')}</h2>
+        <p className="hint lead-h">{t('form.peopleHint')}</p>
+        {uniqueTargets.map((tid, i) => {
+          const list = (suggestions[i]?.data ?? [])
+            .map((s) => groups.find((g) => g.id === s.groupId))
+            .filter((g, j, all) => g && all.findIndex((x) => x?.id === g.id) === j)
+            .filter((g) => !inList(approvers, g!.name, g!.expand?.members ?? []) && !inList(informed, g!.name, g!.expand?.members ?? []))
+          if (!list.length) return null
+          const sysName = targets.find((x) => x.id === tid)?.name ?? ''
+          return (
+            <div key={tid} className="sugg">
+              <span className="muted">{t('form.suggest', { systems: sysName })}</span>
+              {list.map((g) => {
+                const people = (g!.expand?.members ?? []).map((u) => personFromUser(u, g!.name))
+                return (
+                  <span key={g!.id} className="schip">
+                    <bdi>{t('pp.group', { name: g!.name, n: people.length })}</bdi>
+                    <button type="button" className="link sm" onClick={() => { addTo('approve', people); toast.success(t('x.added', { name: g!.name, list: t('form.approvers') })) }}>+ {t('x.toApprove')}</button>
+                    <button type="button" className="link sm" onClick={() => { addTo('inform', people); toast.success(t('x.added', { name: g!.name, list: t('form.informed') })) }}>+ {t('x.toInform')}</button>
+                  </span>
+                )
+              })}
+            </div>
+          )
+        })}
+        <div className="f">
+          <span>{t('form.approvers')}</span>
+          <PeopleChips value={approvers} onChange={setApprovers} onAdd={() => setPicker('approve')} />
+        </div>
+        <div className="f">
+          <span>{t('form.informed')}</span>
+          <PeopleChips value={informedOnly} onAdd={() => setPicker('inform')}
+            onChange={(v) => setInformed([...v, ...informed.filter((p) => approverEmails.has(normalizeEmail(p.email)))])} />
+          <p className="hint">{t('form.bothLists')}</p>
+        </div>
+      </section>
+
+      <footer className="formfoot">
+        <p className="summary" aria-live="polite">
+          {anyError ? <span className="neg">{t('x.fixErrors')}</span>
+            : editing && existing?.status !== 'draft' ? t('form.summaryEdit')
+              : total === 0 ? t('form.summaryNone')
+                : t('form.summary', { total: tn('common.people', total), approve: approvers.length, fresh, inform: informedOnly.length })}
+        </p>
+        <div className="btns">
+          <button type="submit" className="btn primary" disabled={!!saving}>
+            {editing && existing?.status !== 'draft' ? t('form.submitEdit') : t('form.submit')}
+          </button>
+          {isDraft && (
+            <button type="button" className="btn" disabled={!!saving} onClick={() => save(true)}>{t('form.saveDraft')}</button>
+          )}
+          <Link to={back} className="btn ghost">{t('common.cancel')}</Link>
+        </div>
+      </footer>
+
+      <PeopleSheet open={picker === 'approve' || picker === 'inform'} onOpenChange={(v) => !v && setPicker(null)}
+        title={t(picker === 'inform' ? 'form.informed' : 'form.approvers')} taken={taken}
+        onPick={(p) => {
+          if (!picker || picker === 'contact') return
+          addTo(picker, p)
+          const label = p[0]?.group ?? p[0]?.name ?? ''
+          toast.success(t('x.added', { name: label, list: t(picker === 'approve' ? 'form.approvers' : 'form.informed') }))
+        }} />
+      <PeopleSheet open={picker === 'contact'} onOpenChange={(v) => !v && setPicker(null)} title={t('form.contact')}
+        taken={new Set(contact ? [contact.email] : [])} withGroups={false} single onPick={(p) => p[0] && setContact(p[0])} />
     </form>
   )
 }
