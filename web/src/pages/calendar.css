@@ -1,0 +1,34 @@
+.schedule-calendar .fc {
+  --fc-border-color: var(--border);
+  --fc-page-bg-color: var(--card);
+  --fc-neutral-bg-color: var(--muted);
+  --fc-today-bg-color: color-mix(in srgb, var(--primary) 7%, transparent);
+  font-size: .875rem;
+}
+.schedule-calendar .fc-scrollgrid { border: none; }
+.schedule-calendar .fc-col-header-cell { background: var(--muted); padding-block: .875rem; }
+.schedule-calendar .fc-daygrid-day-frame { min-height: 7rem; }
+.schedule-calendar .fc-dayGridWeek-view .fc-daygrid-day-frame { min-height: 18rem; padding-top: .5rem; }
+.schedule-calendar .fc-daygrid-day-number { margin: .25rem; width: 2rem; text-align: center; }
+.schedule-calendar .fc-day-today .fc-daygrid-day-number {
+  background: var(--primary); color: var(--primary-foreground); border-radius: 50%;
+}
+.schedule-calendar .conflict { box-shadow: inset 0 3px var(--color-amber-500); }
+.schedule-calendar .fc .fc-daygrid-event {
+  --tone: var(--muted-foreground);
+  display: block;
+  margin: 2px 4px 4px;
+  white-space: normal;
+  border: none;
+  border-inline-start: 3px solid var(--tone);
+  border-radius: .375rem;
+  background: color-mix(in srgb, var(--tone) 13%, var(--card));
+  color: var(--foreground);
+  transition: background-color .15s;
+}
+.schedule-calendar .fc .fc-event:hover { background: color-mix(in srgb, var(--tone) 23%, var(--card)); }
+.schedule-calendar .fc .status-approved { --tone: var(--color-emerald-500); }
+.schedule-calendar .fc .status-attention { --tone: var(--color-red-500); }
+.schedule-calendar .fc .status-pending { --tone: var(--color-amber-500); }
+.schedule-calendar .fc .status-started { --tone: var(--primary); }
+.schedule-calendar .fc .fc-event-main { color: inherit; }

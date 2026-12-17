@@ -1,6 +1,6 @@
 import { celebrate } from '@/lib/celebrate'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, ArrowLeft, ArrowRight, Loader2, Mail, Plus, Sparkles, Trash2, Undo2, UserRoundPen } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, ArrowRight, Check, Loader2, Mail, Plus, Sparkles, Trash2, Undo2, UserRoundPen } from 'lucide-react'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
@@ -342,9 +342,9 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
         {heading(1, 'focus.schedule')}
         <span className="text-xs text-muted-foreground">{Intl.DateTimeFormat().resolvedOptions().timeZone.replaceAll('_', ' ')}</span>
       </div>
-      <div className="schedule-fields grid gap-3 sm:grid-cols-2">
+      <div className="schedule-fields grid items-center gap-2 sm:grid-cols-[1fr_auto_1fr]">
         <div className="min-w-0 space-y-2 rounded-2xl bg-muted/60 p-3">
-          <Label htmlFor="starts">{t('form.starts')}</Label>
+          <Label className="font-bold" htmlFor="starts">{t('form.starts')}</Label>
           <DateTimeField
             id="starts" label={t('form.starts')} empty={missing.start}
             onClear={() => setMissing({ ...missing, start: true })}
@@ -358,8 +358,9 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
             }}
           />
         </div>
+        <ArrowRight aria-hidden className="size-6 justify-self-center rotate-90 text-primary sm:rotate-0 sm:rtl:rotate-180" />
         <div className="min-w-0 space-y-2 rounded-2xl bg-muted/60 p-3">
-          <Label htmlFor="ends">{t('form.ends')}</Label>
+          <Label className="font-bold" htmlFor="ends">{t('form.ends')}</Label>
           <DateTimeField id="ends" label={t('form.ends')} empty={missing.end}
             onClear={() => setMissing({ ...missing, end: true })}
             invalid={invalid(1) && (!end || missing.end || scheduleError === 'form.needTimes')}
@@ -370,14 +371,18 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
         <span className="font-semibold">{t('form.quick')}</span>
         {!scheduleError && minutes > 0 && <span aria-live="polite" className="ms-auto text-sm font-bold text-accent-foreground">{t('form.length', { len: f.duration(minutes) })}</span>}
         <div className="flex w-full flex-wrap gap-2">
-        {[30, 60, 120, 240].map((m) => (
-          <button key={m} type="button" aria-pressed={minutes === m && !scheduleError} onClick={() => quick(m)} className={cn('rounded-full px-3 py-2 font-semibold transition max-sm:py-1.5', minutes === m && !scheduleError ? 'bg-accent text-accent-foreground' : 'bg-muted hover:bg-secondary')}>
-            {f.duration(m)}
-          </button>
-        ))}
-        <button type="button" onClick={() => quick('night')} className="rounded-full bg-muted px-3 py-2 font-semibold hover:bg-secondary max-sm:py-1.5">
-          {t('form.allNight')}
-        </button>
+          {([30, 60, 120, 240, 'night'] as const).map(m => {
+            const selected = !scheduleError && (m === 'night'
+              ? start?.getHours() === 22 && start.getMinutes() === 0 && end?.getHours() === 6 && end.getMinutes() === 0 && minutes < 1440
+              : minutes === m)
+            return (
+              <button key={m} type="button" aria-pressed={selected} onClick={() => quick(m)}
+                className="inline-flex min-h-10 items-center justify-center gap-1 rounded-full bg-muted px-3 font-semibold transition-colors hover:bg-secondary aria-pressed:bg-foreground aria-pressed:text-background">
+                {selected && <Check aria-hidden className="size-3.5" strokeWidth={3} />}
+                {m === 'night' ? t('form.allNight') : f.duration(m)}
+              </button>
+            )
+          })}
         </div>
       </div>
       {invalid(1) && scheduleError && <p role="alert" id="time-error" className="text-sm text-destructive">{t(scheduleError)}</p>}

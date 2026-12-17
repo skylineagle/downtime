@@ -1,10 +1,10 @@
 import { useAction } from '@/lib/queries'
 import { useQuery } from '@tanstack/react-query'
-import { Loader2 } from 'lucide-react'
+import { BriefcaseBusiness, Mail, KeyRound, Loader2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
 import { LanguageButton, Logo } from '@/components/app-shell'
-import { Tabs, TabsContent, TabsContents, TabsList, TabsTrigger } from '@/components/animate-ui/components/radix/tabs'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -18,7 +18,7 @@ export default function LoginPage() {
   const { state } = useLocation()
   // Only resume links to an individual downtime, never an arbitrary redirect.
   const resume = typeof state?.from === 'string' && /^\/downtimes\/[a-z0-9]{15}$/.test(state.from) ? state.from : null
-  const { t } = useI18n()
+  const { t, dir } = useI18n()
   const { data: methods, isError, refetch } = useQuery({
     queryKey: ['auth-methods'],
     queryFn: () => pb.send<{ ad: boolean }>('/api/auth/methods-extra', {}),
@@ -39,32 +39,30 @@ export default function LoginPage() {
       <div className="flex flex-col px-5 pb-5 sm:px-10 lg:px-14">
         <header className="flex items-center justify-between py-5 lg:py-10">
           <Logo className="text-lg" />
-          <LanguageButton />
+          <LanguageButton className="min-h-11" />
         </header>
         <div className="mx-auto my-auto w-full max-w-[23rem] lg:pb-20">
           <h1 className="mb-6 text-3xl font-extrabold tracking-tight sm:text-4xl">{t('login.signIn')}</h1>
-          {isError && !methods && <Button variant="outline" onClick={() => void refetch()}>{t('login.retry')}</Button>}
+          {isError && !methods && <Button variant="outline" className="min-h-11" onClick={() => void refetch()}>{t('login.retry')}</Button>}
           {!isError && !methods && <Loader2 className="mx-auto animate-spin" aria-label={t('common.loading')} />}
           {methods && (
-            <Tabs defaultValue={methods.ad ? 'ad' : 'code'}>
-              <TabsList className="mb-3 h-11 w-full">
-                {methods.ad && <TabsTrigger value="ad">{t('login.tab.ad')}</TabsTrigger>}
-                <TabsTrigger value="code">{t('login.tab.code')}</TabsTrigger>
-                <TabsTrigger value="password">{t('login.tab.password')}</TabsTrigger>
+            <Tabs dir={dir} defaultValue={methods.ad ? 'ad' : 'code'}>
+              <TabsList aria-label={t('login.signIn')} className="mb-2 w-full rounded-2xl p-1 group-data-horizontal/tabs:h-auto [&>button]:h-auto [&>button]:min-h-16 [&>button]:flex-col [&>button]:rounded-xl [&>button]:text-xs [&>button]:font-semibold [&>button]:whitespace-normal [&>button[data-state=active]]:bg-foreground [&>button[data-state=active]]:text-background">
+                {methods.ad && <TabsTrigger value="ad"><BriefcaseBusiness aria-hidden />{t('login.tab.ad')}</TabsTrigger>}
+                <TabsTrigger value="code"><Mail aria-hidden />{t('login.tab.code')}</TabsTrigger>
+                <TabsTrigger value="password"><KeyRound aria-hidden />{t('login.tab.password')}</TabsTrigger>
               </TabsList>
-              <TabsContents>
-                {methods.ad && (
-                  <TabsContent value="ad">
-                    <AdForm onDone={afterLogin} />
-                  </TabsContent>
-                )}
-                <TabsContent value="code">
-                  <CodeForm onDone={afterLogin} />
+              {methods.ad && (
+                <TabsContent value="ad">
+                  <AdForm onDone={afterLogin} />
                 </TabsContent>
-                <TabsContent value="password">
-                  <PasswordForm onDone={afterLogin} />
-                </TabsContent>
-              </TabsContents>
+              )}
+              <TabsContent value="code">
+                <CodeForm onDone={afterLogin} />
+              </TabsContent>
+              <TabsContent value="password">
+                <PasswordForm onDone={afterLogin} />
+              </TabsContent>
             </Tabs>
           )}
         </div>

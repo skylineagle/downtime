@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ArrowDown, ArrowUp, Bell, Globe, KeyRound, Loader2, Mail, Plus, Settings2, SlidersHorizontal, Trash2, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { ClientResponseError } from 'pocketbase'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { toast } from '@yusufceng1z/ding-react'
 import { errorText, PageHeader, SectionCard } from '@/components/bits'
@@ -25,22 +25,48 @@ export default function SettingsPage() {
   const [params] = useSearchParams()
   const { t } = useI18n()
   const welcome = params.get('welcome') === '1'
+  const sections = [
+    { id: 'password', icon: KeyRound, title: t(user?.password_set ? 'set.passwordChange' : 'set.password'), content: <PasswordCard highlight={welcome} /> },
+    { id: 'language', icon: Globe, title: t('set.language'), content: <LanguageCard /> },
+    { id: 'reminders', icon: Bell, title: t('set.reminderNav'), content: <RemindersCard /> },
+    ...(user && isAdmin(user) ? [
+      { id: 'defaults', icon: Settings2, title: t('set.appDefaults'), content: <AppDefaultsCard /> },
+      { id: 'email', icon: Mail, title: t('set.smtpTitle'), content: <SmtpTestCard email={user.email} /> },
+      { id: 'severity', icon: SlidersHorizontal, title: t('set.severities'), content: <SeveritiesCard /> },
+    ] : []),
+  ]
+  const [active, setActive] = useState('password')
+  useEffect(() => {
+    const panels = Array.from(document.querySelectorAll<HTMLElement>('[data-settings-panel]'))
+    function update() {
+      const current = panels.filter(panel => panel.getBoundingClientRect().top <= 170).pop()
+      setActive(current?.id ?? 'password')
+    }
+    update()
+    window.addEventListener('scroll', update, { passive: true })
+    return () => window.removeEventListener('scroll', update)
+  }, [sections.length])
   return (
-    <div className="mx-auto max-w-2xl space-y-6">
+    <div className="mx-auto max-w-5xl space-y-6">
       <PageHeader
         title={welcome ? t('set.welcome', { name: user?.name?.split(' ')[0] ?? '' }) : t('set.title')}
         subtitle={welcome ? t('set.welcomeText') : undefined}
       />
-      <PasswordCard highlight={welcome} />
-      <LanguageCard />
-      <RemindersCard />
-      {user && isAdmin(user) && (
-        <>
-          <AppDefaultsCard />
-          <SmtpTestCard email={user.email} />
-          <SeveritiesCard />
-        </>
-      )}
+      <div className="grid items-start gap-5 md:grid-cols-[13rem_minmax(0,1fr)]">
+        <nav aria-label={t('set.title')} className="sticky top-16 z-10 flex min-w-0 gap-1 overflow-x-auto bg-background py-2 md:top-24 md:flex-col">
+          {sections.map(({ id, icon: Icon, title }) => (
+            <a key={id} href={`#${id}`} aria-current={active === id ? 'location' : undefined}
+              className="flex min-h-11 shrink-0 items-center gap-3 rounded-xl px-3 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted aria-current:bg-primary/10 aria-current:text-primary md:whitespace-normal">
+              <Icon className="size-4 shrink-0" />{title}
+            </a>
+          ))}
+        </nav>
+        <div className="min-w-0 space-y-5">
+          {sections.map(({ id, content }) => (
+            <div key={id} id={id} data-settings-panel className="scroll-mt-36 md:scroll-mt-24">{content}</div>
+          ))}
+        </div>
+      </div>
     </div>
   )
 }
