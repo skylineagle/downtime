@@ -56,6 +56,7 @@ func main() {
 	registerRoutes(app, dir)
 	registerGroupRoutes(app, dir)
 	registerDev(app)
+	registerSeedCommand(app) // `make seed`; a no-op unless built with -tags devtools
 
 	// Serve the SPA (falls back to index.html for client-side routes).
 	app.OnServe().Bind(&hook.Handler[*core.ServeEvent]{
