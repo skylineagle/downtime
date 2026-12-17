@@ -226,7 +226,6 @@ function AttentionPanel({ d, onSheet }: { d: Downtime; onSheet: (k: SheetKind) =
     return (
       <section className="panel attn" aria-labelledby="attn-h">
         <h2 id="attn-h">{t('detail.attentionUnapproved')}</h2>
-        <p className="attn-why">{t('dash.unapprovedText', { ok: aps.filter((p) => p.state === 'approved').length, of: aps.length })}</p>
         <div className="choices">
           {choice(t('act.startAnyway'), t('x.d.startAnyway'), goAhead)}
           {choice(t('act.reschedule'), t('x.d.reschedule'), () => onSheet('reschedule'))}
@@ -239,7 +238,7 @@ function AttentionPanel({ d, onSheet }: { d: Downtime; onSheet: (k: SheetKind) =
   return (
     <section className="panel attn" aria-labelledby="attn-h">
       <h2 id="attn-h">{t('detail.attentionDeclined')}</h2>
-      {rej?.reason && <p className="attn-why"><bdi>{rej.expand?.user?.name}</bdi>: <q>{rej.reason}</q></p>}
+      {rej?.reason && <p className="attn-why"><bdi>{rej.expand?.user?.name}</bdi>: <q dir="auto">{rej.reason}</q></p>}
       <div className="choices">
         {choice(t('act.goAhead'), t('x.d.goAhead'), goAhead)}
         {choice(t('act.reschedule'), t('x.d.reschedule'), () => onSheet('reschedule'))}
@@ -335,7 +334,7 @@ function PersonRow({ p, d, onRecord }: { p: Participant; d: Downtime; onRecord?:
   const live = LIVE.includes(d.status)
   let line: ReactNode[] = []
   if (state !== 'pending') {
-    const via = p.via === 'manual' ? t('pvia.manual', { name: p.expand?.recorded_by?.name ?? '' }) : p.via ? t(`pvia.${p.via}` as MessageKey) : ''
+    const via = p.via === 'manual' ? t('pvia.manual', { name: `\u2068${p.expand?.recorded_by?.name ?? ''}\u2069` }) : p.via ? t(`pvia.${p.via}` as MessageKey) : ''
     line = [via, p.decided_at && f.relative(p.decided_at)]
   } else if (d.status !== 'draft') {
     line = [p.last_emailed ? t('p.emailed', { rel: f.relative(p.last_emailed) }) : t('x.notEmailed')]
@@ -378,7 +377,7 @@ function PersonRow({ p, d, onRecord }: { p: Participant; d: Downtime; onRecord?:
             ) : null}
           </small>
         )}
-        {state === 'rejected' && p.reason && <q>{p.reason}</q>}
+        {state === 'rejected' && p.reason && <q dir="auto">{p.reason}</q>}
       </span>
       <span className={`pst ps-${state}`}>{t(`pstate.${state}` as MessageKey)}</span>
     </li>

@@ -358,7 +358,7 @@
   .panel h2 { font: var(--h2); }
   .detail .panel { padding: 16px 20px; }
   .attn { border-color: color-mix(in srgb, var(--acc) 45%, var(--line)); }
-  .attn-why { margin-top: 6px; color: var(--ink2); font-size: 15px; }
+  .attn-why { overflow-wrap: anywhere; margin-top: 6px; color: var(--ink2); font-size: 15px; }
   .attn-why q { color: var(--ink); }
   .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 18px; }
   .detail .choices { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 12px; }
@@ -700,6 +700,28 @@
 
   /* motion */
   .enter { animation: dt-enter 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+  /* Match the shell edges on wide screens. Keep the columns in place when a
+     decision adds or resolves an attention panel. Long answers still wrap. */
+  @media (min-width: 1150px) {
+    .frame:has(.detail-page) { max-width: 1292px; }
+    .d-body { grid-template-columns: minmax(0, 1fr) 40%; gap: 48px; }
+    .d-side .person {
+      grid-template-columns: 28px fit-content(32%) minmax(0, 1fr) auto;
+      grid-template-areas: 'av name sub st' 'av q q q';
+    }
+    .d-side .ps-row-pending .pm > small { display: flex; flex-wrap: wrap; column-gap: 10px; }
+    .d-side .ps-row-pending .pm .p-acts { margin-inline-start: 0; }
+
+    .d-head:has(+ .attn) { border-bottom: 0; padding-bottom: 0; }
+    .detail .attn { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 24px; padding: 12px 16px; }
+    .detail .attn-why { margin-top: 0; }
+    .detail .choices { flex-basis: 100%; margin-top: 0; }
+    .detail .choice { padding: 8px 12px; }
+    .attn + .d-body :is(.d-main, .d-side) { gap: 16px; }
+    .attn + .d-body .person { padding: 5px 0; }
+    .attn + .d-body .facts > div { padding: 6px 0; }
+  }
 
   /* small screens */
   @media (max-width: 1020px) {
