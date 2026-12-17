@@ -61,40 +61,40 @@
 }
 
 :root {
-    --background: #f6f5fb;
-    --foreground: #221e33;
+    --background: #fafafa;
+    --foreground: #18181b;
     --card: #ffffff;
-    --card-foreground: #221e33;
+    --card-foreground: #18181b;
     --popover: #ffffff;
-    --popover-foreground: #221e33;
+    --popover-foreground: #18181b;
     --primary: #6937c6;
     --primary-foreground: #ffffff;
-    --secondary: #efedf7;
-    --secondary-foreground: #221e33;
-    --muted: #efedf7;
-    --muted-foreground: #696479;
-    --accent: #f0e8ff;
-    --accent-foreground: #6330ac;
+    --secondary: #f4f4f5;
+    --secondary-foreground: #18181b;
+    --muted: #f4f4f5;
+    --muted-foreground: #606069;
+    --accent: #eaeaee;
+    --accent-foreground: #27272a;
     --destructive: #dc2626;
     --success: #15803d;
     --warning: #b45309;
     --info: #2563eb;
-    --border: #e5e2ef;
-    --input: #d8d3e6;
+    --border: #e4e4e7;
+    --input: #c8c8cf;
     --ring: var(--primary);
     --chart-1: #6937c6;
     --chart-2: #16a34a;
     --chart-3: #2563eb;
     --chart-4: #ca8a04;
-    --chart-5: #696479;
+    --chart-5: #606069;
     --radius: 0.9rem;
-    --sidebar: #f1eef8;
-    --sidebar-foreground: #221e33;
+    --sidebar: #ffffff;
+    --sidebar-foreground: #18181b;
     --sidebar-primary: #6937c6;
     --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: #f0e8ff;
-    --sidebar-accent-foreground: #6330ac;
-    --sidebar-border: #e5e2ef;
+    --sidebar-accent: #eaeaee;
+    --sidebar-accent-foreground: #27272a;
+    --sidebar-border: #e4e4e7;
     --sidebar-ring: #c9afff;
     --destructive-foreground: var(--color-red-800);
     --success-foreground: var(--color-emerald-900);
@@ -105,39 +105,39 @@
 }
 
 .dark {
-    --background: #14121e;
-    --foreground: #f7f4ff;
-    --card: #201d2d;
-    --card-foreground: #f7f4ff;
-    --popover: #201d2d;
-    --popover-foreground: #f7f4ff;
+    --background: #101012;
+    --foreground: #fafafa;
+    --card: #19191c;
+    --card-foreground: #fafafa;
+    --popover: #19191c;
+    --popover-foreground: #fafafa;
     --primary: #c9afff;
-    --primary-foreground: #14121e;
-    --secondary: #302b42;
-    --secondary-foreground: #f7f4ff;
-    --muted: #302b42;
-    --muted-foreground: #b8b2ca;
-    --accent: #392e54;
-    --accent-foreground: #d6bfff;
+    --primary-foreground: #101012;
+    --secondary: #262629;
+    --secondary-foreground: #fafafa;
+    --muted: #262629;
+    --muted-foreground: #b4b4bc;
+    --accent: #323236;
+    --accent-foreground: #f4f4f5;
     --destructive: #f87171;
     --success: #4ade80;
     --warning: #fbbf24;
     --info: #60a5fa;
-    --border: #393447;
-    --input: #534968;
+    --border: #343438;
+    --input: #505057;
     --ring: var(--primary);
     --chart-1: #c9afff;
     --chart-2: #4ade80;
     --chart-3: #60a5fa;
     --chart-4: #facc15;
-    --chart-5: #b8b2ca;
-    --sidebar: #1b1729;
-    --sidebar-foreground: #f7f4ff;
+    --chart-5: #b4b4bc;
+    --sidebar: #161618;
+    --sidebar-foreground: #fafafa;
     --sidebar-primary: #c9afff;
-    --sidebar-primary-foreground: #14121e;
-    --sidebar-accent: #392e54;
-    --sidebar-accent-foreground: #d6bfff;
-    --sidebar-border: #393447;
+    --sidebar-primary-foreground: #101012;
+    --sidebar-accent: #323236;
+    --sidebar-accent-foreground: #f4f4f5;
+    --sidebar-border: #343438;
     --sidebar-ring: #c9afff;
     --destructive-foreground: var(--color-red-600);
     --success-foreground: var(--color-emerald-600);
@@ -235,7 +235,6 @@ main:has(> .planner) { padding-block: 0; }
   .planner .planner-actions { flex-wrap: nowrap; }
   .planner .planner-actions button { padding-inline: .5rem; gap: .25rem; }
   .planner .planner-actions button:last-child { flex-shrink: 1; white-space: normal; line-height: 1.2; min-width: 0; }
-  .planner-panel input[type=time] { height: 2.25rem; }
 }
 @media (max-height: 710px) {
   .planner-panel > section > h2 { position: absolute; clip-path: inset(50%); }
@@ -247,7 +246,7 @@ main:has(> .planner) { padding-block: 0; }
   .duration-options > div { gap: .25rem; }
   .duration-options button { flex: auto; padding-inline: .375rem; }
 }
-@media (max-height: 620px) and (max-width: 639px) {
+@media (max-height: 710px) and (max-width: 639px) {
   .planner-panel .schedule-fields > div {
     display: grid;
     grid-template-columns: auto 1fr;
@@ -280,4 +279,11 @@ main:has(> .planner) { padding-block: 0; }
 }
 @media (max-width: 380px) {
   .signin [role=tab] { font-size: .75rem; padding-inline: .25rem; }
+}
+
+@media (max-height: 620px) and (max-width: 639px) {
+  .planner { gap: .375rem; padding-block: .375rem max(.5rem, env(safe-area-inset-bottom)); }
+  .planner-panel textarea { min-height: 3.75rem; padding-block: .375rem; }
+  .planner-panel .schedule-fields :is(input, button[aria-haspopup]) { height: 2.25rem; }
+  .planner-panel #rollback { height: 2.25rem; width: 4.5rem; }
 }

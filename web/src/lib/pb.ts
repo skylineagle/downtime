@@ -4,6 +4,20 @@ import PocketBase, { type RecordModel } from 'pocketbase'
 export const pb = new PocketBase('/')
 pb.autoCancellation(false)
 
+// A persisted record can outlive its token, including in an idle tab.
+function clearExpiredSession() {
+  if (pb.authStore.token && !pb.authStore.isValid) pb.authStore.clear()
+}
+clearExpiredSession()
+window.addEventListener('focus', clearExpiredSession)
+pb.beforeSend = (url, options) => {
+  if (pb.authStore.token && !pb.authStore.isValid) {
+    pb.authStore.clear()
+    throw new Error('Session expired')
+  }
+  return { url, options }
+}
+
 export type Role = 'admin' | 'viewer' | 'user'
 export type Lang = 'en' | 'he'
 export type Status = 'draft' | 'pending' | 'approved' | 'attention' | 'started' | 'finished' | 'postponed' | 'cancelled'

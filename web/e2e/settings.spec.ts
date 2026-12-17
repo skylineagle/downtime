@@ -177,7 +177,11 @@ test('creates, renames and deletes a severity level', async ({ page }) => {
   await page.goto('/settings')
   const severity = settingsCard(page, /Severity levels/)
   await severity.getByRole('button', { name: 'Add level' }).click()
+  await severity.locator('[name="name_en"]').fill('New level')
+  await severity.locator('[name="name_he"]').fill('חדש')
+  await severity.getByRole('button', { name: 'Save', exact: true }).click()
   const newLevel = severity.locator('input[value="New level"]')
+  await expect(severity.locator('input[value="חדש"]')).toBeVisible()
   const englishName = 'E2E test severity'
   const hebrewName = 'בדיקת חומרה'
   const renamedLevel = severity.locator(`input[value="${englishName}"]`)
@@ -270,4 +274,20 @@ test('requires authentication and keeps admin routes out of a regular account', 
   await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Remind me before a downtime starts' })).toBeVisible()
   await expect(page.getByRole('heading', { name: /App defaults|Severity levels/ })).toHaveCount(0)
+})
+
+test('expired sessions return to login before loading protected settings', async ({ page }) => {
+  await login(page)
+  await page.evaluate(() => {
+    const auth = JSON.parse(localStorage.getItem('pocketbase_auth')!)
+    auth.token = 'header.' + btoa(JSON.stringify({ exp: 1 })) + '.signature'
+    localStorage.setItem('pocketbase_auth', JSON.stringify(auth))
+  })
+  const requests: string[] = []
+  page.on('request', request => {
+    if (request.url().includes('/api/collections/app_settings/')) requests.push(request.url())
+  })
+  await page.goto('/settings')
+  await expect(page).toHaveURL(/\/login$/)
+  expect(requests).toEqual([])
 })

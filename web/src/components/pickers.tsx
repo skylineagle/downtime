@@ -1,3 +1,4 @@
+import { fieldSurface } from '@/components/ui/field-styles'
 import { useQuery } from '@tanstack/react-query'
 import { Check, ChevronsUpDown, Mail, Plus, Users, X } from 'lucide-react'
 import { useEffect, useState, type ClipboardEvent, type ReactNode } from 'react'
@@ -49,7 +50,7 @@ export function CatalogCombobox({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button type="button" variant="outline" role="combobox" aria-invalid={!!errorId} aria-describedby={errorId} className={cn('justify-between font-normal', !value && 'text-muted-foreground', className)}>
+        <Button type="button" variant="outline" role="combobox" aria-invalid={!!errorId} aria-describedby={errorId} className={cn(fieldSurface, 'h-11 justify-between font-normal', !value && 'text-muted-foreground', className)}>
           <span className="truncate">{value || placeholder}</span>
           <ChevronsUpDown className="opacity-50" />
         </Button>

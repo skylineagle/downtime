@@ -362,10 +362,26 @@ function SeveritiesCard() {
     await Promise.all([pb.collection('severities').update(a.id, { order: b.order }), pb.collection('severities').update(b.id, { order: a.order })])
     refresh()
   }
-  const add = async () => {
-    const min = Math.min(...data.map((s) => s.order), 100)
-    await pb.collection('severities').create({ name_en: 'New level', name_he: '', color: '#78716c', order: min - 10 })
-    refresh()
+  const [adding, setAdding] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const add = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const fields = new FormData(event.currentTarget)
+    setSaving(true)
+    try {
+      await pb.collection('severities').create({
+        name_en: String(fields.get('name_en')).trim(),
+        name_he: String(fields.get('name_he')).trim(),
+        color: fields.get('color'),
+        order: Math.min(...data.map((s) => s.order), 100) - 10,
+      })
+      setAdding(false)
+      await refresh()
+    } catch (e) {
+      toast.error(errorText(e, t('common.error')))
+    } finally {
+      setSaving(false)
+    }
   }
   const remove = async (s: Severity) => {
     try {
@@ -389,7 +405,7 @@ function SeveritiesCard() {
       <div className="space-y-2">
         <AnimatePresence initial={false}>
           {data.map((s, i) => (
-            <motion.div key={s.id} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="grid grid-cols-[auto_44px_1fr_1fr_auto] items-center gap-2">
+            <motion.div key={s.id} layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="grid grid-cols-[auto_1fr_auto] sm:grid-cols-[auto_44px_1fr_1fr_auto] items-center gap-2">
               <span className="flex w-14">
                 <Button variant="ghost" size="icon-sm" disabled={i === 0} onClick={() => move(i, -1)} aria-label="↑">
                   <ArrowUp />
@@ -398,9 +414,9 @@ function SeveritiesCard() {
                   <ArrowDown />
                 </Button>
               </span>
-              <input type="color" defaultValue={s.color} onBlur={(e) => e.target.value !== s.color && patch(s, { color: e.target.value })} className="h-9 w-11 cursor-pointer rounded-lg border bg-card p-1" />
-              <Input defaultValue={s.name_en} dir="ltr" onBlur={(e) => e.target.value.trim() && e.target.value !== s.name_en && patch(s, { name_en: e.target.value.trim() })} />
-              <Input defaultValue={s.name_he} dir="rtl" onBlur={(e) => e.target.value !== s.name_he && patch(s, { name_he: e.target.value.trim() })} />
+              <input aria-label={t('set.sevColor')} type="color" defaultValue={s.color} onBlur={(e) => e.target.value !== s.color && patch(s, { color: e.target.value })} className="h-11 w-11 cursor-pointer rounded-xl border border-input shadow-xs bg-card p-1" />
+              <Input aria-label={t('set.sevNameEn')} placeholder={t('set.sevNameEn')} maxLength={60} className="max-sm:col-span-full max-sm:order-last" defaultValue={s.name_en} dir="ltr" onBlur={(e) => e.target.value.trim() && e.target.value !== s.name_en && patch(s, { name_en: e.target.value.trim() })} />
+              <Input aria-label={t('set.sevNameHe')} placeholder={t('set.sevNameHe')} maxLength={60} className="max-sm:col-span-full max-sm:order-last" defaultValue={s.name_he} dir="rtl" onBlur={(e) => e.target.value !== s.name_he && patch(s, { name_he: e.target.value.trim() })} />
               <Button variant="ghost" size="icon" onClick={() => remove(s)} aria-label={t('common.delete')}>
                 <Trash2 />
               </Button>
@@ -408,9 +424,27 @@ function SeveritiesCard() {
           ))}
         </AnimatePresence>
       </div>
-      <Button variant="outline" className="mt-3 rounded-full" onClick={add}>
-        <Plus /> {t('set.addLevel')}
-      </Button>
+      {adding ? (
+        <form onSubmit={add} className="mt-4 grid gap-3 border-t pt-4 sm:grid-cols-[auto_1fr_1fr]">
+          <label className="grid gap-2 text-sm">{t('set.sevColor')}
+            <input name="color" type="color" defaultValue="#78716c" className="size-11 cursor-pointer rounded-xl border bg-card p-1" />
+          </label>
+          <label className="grid gap-2 text-sm">{t('set.sevNameEn')}
+            <Input autoFocus required pattern=".*\S.*" maxLength={60} name="name_en" dir="ltr" />
+          </label>
+          <label className="grid gap-2 text-sm">{t('set.sevNameHe')}
+            <Input maxLength={60} name="name_he" dir="rtl" />
+          </label>
+          <div className="flex justify-end gap-2 sm:col-span-full">
+            <Button type="button" variant="ghost" disabled={saving} onClick={() => setAdding(false)}>{t('common.cancel')}</Button>
+            <Button type="submit" disabled={saving}>{t('common.save')}</Button>
+          </div>
+        </form>
+      ) : (
+        <Button variant="outline" className="mt-3 rounded-full" onClick={() => setAdding(true)}>
+          <Plus /> {t('set.addLevel')}
+        </Button>
+      )}
     </SectionCard>
   )
 }

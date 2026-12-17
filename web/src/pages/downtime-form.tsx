@@ -320,13 +320,13 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
         <Label htmlFor="purpose">
           {t('form.purpose')} <span className="font-normal text-muted-foreground">{t('common.optional')}</span>
         </Label>
-        <Textarea id="purpose" rows={2} className="min-h-14 sm:min-h-16" value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder={t('form.purposePh')} />
+        <Textarea id="purpose" rows={2} className="min-h-20 sm:min-h-28" value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder={t('form.purposePh')} />
       </div>
       <div className="space-y-2">
         <Label htmlFor="meaning">
           {t('form.meaning')} <span className="font-normal text-muted-foreground">{t('common.optional')}</span>
         </Label>
-        <Textarea id="meaning" rows={2} className="min-h-14 sm:min-h-16" value={meaning} onChange={(e) => setMeaning(e.target.value)} placeholder={t('form.meaningPh')} />
+        <Textarea id="meaning" rows={2} className="min-h-20 sm:min-h-28" value={meaning} onChange={(e) => setMeaning(e.target.value)} placeholder={t('form.meaningPh')} />
       </div>
       </div>
       <div className="space-y-2">
@@ -400,7 +400,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
           </div>
           <span className="inline-flex items-center gap-1.5 text-xs max-sm:ms-auto">
             <Input id="rollback" type="number" inputMode="numeric" min={0} step={5} aria-describedby="rollback-hint rollback-note"
-              aria-label={t('form.rollbackCustom')} className="h-9 w-20 bg-card text-center max-sm:h-7 max-sm:w-16"
+              aria-label={t('form.rollbackCustom')} className="w-24 text-center"
               value={rollback || ''} placeholder="0"
               onChange={(e) => setRollback(Math.max(0, Math.round(Number(e.target.value) || 0)))} />
             <span className="text-muted-foreground">{t('form.minutes')}</span>
@@ -423,7 +423,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
         {rows.map((r) => (
           <motion.div key={r.key} layout={!reduceMotion} initial={reduceMotion ? false : { opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={reduceMotion ? undefined : { opacity: 0, height: 0 }} className="overflow-hidden">
             <div className="space-y-2 rounded-2xl bg-muted/60 p-3">
-              <div className="grid grid-cols-[minmax(0,1fr)_36px] gap-2 max-sm:[&>*:first-child]:col-span-2 sm:grid-cols-[minmax(0,1fr)_180px_36px]">
+              <div className="grid grid-cols-[minmax(0,1fr)_44px] items-center gap-2 max-sm:[&>*:first-child]:col-span-2 sm:grid-cols-[minmax(0,1fr)_180px_44px]">
                 <CatalogCombobox errorId={invalid(2) && needsTarget(r) ? `target-error-${r.key}` : undefined} items={targets} value={r.target} onChange={(v) => updateRow(r.key, { target: v })} placeholder={t('form.systemPh')} />
                 <Select value={r.severity} onValueChange={(v) => updateRow(r.key, { severity: v })}>
                   <SelectTrigger aria-label={t('form.severity')} aria-invalid={invalid(2) && !!r.target.trim() && !r.severity} aria-describedby={invalid(2) && !!r.target.trim() && !r.severity ? `severity-error-${r.key}` : undefined} className="w-full bg-card">
@@ -565,33 +565,25 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
         </>
       ) : (
         <>
-          <div className="space-y-3">
-            <ol className="grid grid-cols-4 gap-1 sm:gap-2">
+          <div>
+            <div className="sr-only" role="progressbar" aria-label={t(focusSteps[step])} aria-valuemin={0} aria-valuemax={focusSteps.length} aria-valuenow={step + 1} />
+            <ol className="grid grid-cols-4">
               {focusSteps.map((label, index) => (
-                <li key={label}>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    aria-current={index === step ? 'step' : undefined}
-                    className={cn('h-auto w-full whitespace-normal rounded-xl px-1 py-2 text-xs sm:text-sm', invalid(index) && 'text-destructive ring-1 ring-destructive', index === step && 'border-primary bg-accent text-accent-foreground')}
-                    disabled={!!saving}
-                    onClick={() => setStep(index)}
-                  >
+                <li key={label} className="relative">
+                  {index > 0 && <span aria-hidden className={cn('absolute end-[calc(50%+1rem)] top-3.5 h-0.5 w-[calc(100%-2rem)] sm:top-4', index <= step ? 'bg-primary' : 'bg-input')} />}
+                  <button type="button" aria-current={index === step ? 'step' : undefined}
+                    className={cn('relative flex w-full flex-col items-center gap-1 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground sm:text-sm', index === step && 'font-bold text-primary', invalid(index) && 'text-destructive')}
+                    disabled={!!saving} onClick={() => setStep(index)}>
+                    <span aria-hidden className={cn('grid size-7 place-items-center rounded-full border bg-background text-sm font-semibold sm:size-8',
+                      index < step && 'border-primary text-primary', index === step && 'border-primary bg-primary text-primary-foreground ring-4 ring-primary/15',
+                      invalid(index) && 'border-destructive bg-card text-destructive')}>
+                      {invalid(index) ? '!' : index < step && !errors[index] ? '✓' : index + 1}
+                    </span>
                     {t(label)}
-                  </Button>
+                  </button>
                 </li>
               ))}
             </ol>
-            <div
-              role="progressbar"
-              aria-label={t(focusSteps[step])}
-              aria-valuemin={0}
-              aria-valuemax={focusSteps.length}
-              aria-valuenow={step + 1}
-              className="flex h-1.5 overflow-hidden rounded-full bg-muted"
-            >
-              <div className="rounded-full bg-primary motion-safe:transition-[width]" style={{ width: `${((step + 1) / focusSteps.length) * 100}%` }} />
-            </div>
           </div>
           <motion.div className="planner-panel" key={step} initial={reduceMotion ? false : { opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.18 }}>
             {[details, schedule, impact, people][step]}

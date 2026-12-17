@@ -166,7 +166,7 @@ export default function DashboardPage() {
           <div className="flex w-full flex-wrap items-center gap-2 sm:ms-auto sm:w-auto">
             {systems.length > 0 && (
               <Select value={system} onValueChange={setSystem}>
-                <SelectTrigger aria-label={t('dash.allSystems')} className="w-auto min-w-36 rounded-full">
+                <SelectTrigger aria-label={t('dash.allSystems')} className="w-auto min-w-36">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -181,7 +181,7 @@ export default function DashboardPage() {
             )}
             {tags.length > 0 && (
               <Select value={tag} onValueChange={setTag}>
-                <SelectTrigger aria-label={t('dash.allTags')} className="w-auto min-w-32 rounded-full">
+                <SelectTrigger aria-label={t('dash.allTags')} className="w-auto min-w-32">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -194,9 +194,9 @@ export default function DashboardPage() {
                 </SelectContent>
               </Select>
             )}
-            <div className="relative w-full sm:w-64">
-              <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input type="search" aria-label={t('dash.searchPh')} className="rounded-full ps-9" placeholder={t('dash.searchPh')} value={q} onChange={(e) => setQ(e.target.value)} />
+            <div className="relative w-full sm:w-80">
+              <Search className="pointer-events-none absolute start-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input type="search" aria-label={t('dash.searchPh')} className="rounded-xl ps-11" placeholder={t('dash.searchPh')} value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
           </div>
         </div>
@@ -369,10 +369,26 @@ export function DowntimeCard({ d }: { d: Downtime }) {
   const rel =
     d.status === 'started' ? t('dash.endsRel', { rel: f.relative(d.end) }) : d.start && startTime(d) > now ? t('dash.startsRel', { rel: f.relative(d.start) }) : ''
   return (
-    <Link to={`/downtimes/${d.id}`} className="relative grid gap-x-4 gap-y-1 rounded-xl py-3 pe-2 ps-7 transition-colors hover:bg-accent/60 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none md:grid-cols-[minmax(8rem,11rem)_minmax(0,1fr)]">
+    <Link to={`/downtimes/${d.id}`} className="relative grid gap-x-4 gap-y-2 rounded-xl py-3 pe-2 ps-7 transition-colors hover:bg-accent/60 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none md:grid-cols-[12rem_minmax(0,1fr)]">
       <span aria-hidden="true" className="absolute start-2 top-4 size-2.5 rounded-full border-2 border-primary bg-card group-first:bg-primary" />
       <div className="text-xs tabular-nums">
-        <p className="font-semibold">{f.range(d.start, d.end)}</p>
+        {d.start && d.end ? (
+          <div className="flex items-end gap-2">
+            <time dateTime={new Date(d.start).toISOString()}>
+              <span className="sr-only">{t('form.starts')} </span>
+              <span className="block whitespace-nowrap text-muted-foreground">{f.date(d.start, 'EEE d MMM')}</span>
+              <bdi dir="ltr" className="block text-lg/6 font-semibold">{f.date(d.start, 'HH:mm')}</bdi>
+            </time>
+            <ArrowRight aria-hidden="true" className="mb-1 size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
+            <time dateTime={new Date(d.end).toISOString()}>
+              <span className="sr-only">{t('form.ends')} </span>
+              <span className="block whitespace-nowrap text-muted-foreground">{f.date(d.end, 'EEE d MMM')}</span>
+              <bdi dir="ltr" className="block text-lg/6 font-semibold">{f.date(d.end, 'HH:mm')}</bdi>
+            </time>
+          </div>
+        ) : (
+          <p className="font-semibold">{t('common.tbd')}</p>
+        )}
         {rel && <p className="mt-0.5 text-muted-foreground">{rel}</p>}
       </div>
       <div className="min-w-0 [&_.animate-pulse]:motion-reduce:animate-none">
