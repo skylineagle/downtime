@@ -1,18 +1,11 @@
-import { DetailList, ExpandableText } from '@/components/detail-content'
-import { MilestoneStamp } from '@/components/milestone'
-import { useAction } from '@/lib/queries'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Loader2, Mail, Undo2, X } from 'lucide-react'
-import { AnimatePresence, motion } from 'motion/react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { LanguageButton, Logo } from '@/components/app-shell'
-import { StatusBadge } from '@/components/bits'
-import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
-import { Textarea } from '@/components/ui/textarea'
+import { LanguageButton } from '@/components/app-shell'
+import { BigList, MoreText, SevDot, Skel } from '@/components/bits'
 import { I18nProvider, storedLang, useFormat, useI18n } from '@/lib/i18n'
 import { pb, type Lang, type Status } from '@/lib/pb'
+import { useAction } from '@/lib/queries'
 
 interface ApprovalView {
   state: 'pending' | 'approved' | 'rejected' | ''
@@ -50,157 +43,112 @@ function ApproveInner({ token, q }: { token: string; q: ReturnType<typeof useQue
   const setView = (v: ApprovalView) => qc.setQueryData(['approve', token], v)
   const { run, busy } = useAction()
   const [reason, setReason] = useState('')
-  const [reasonSaved, setReasonSaved] = useState(false)
-  const [reviewedHere, setReviewedHere] = useState(false)
   const [changing, setChanging] = useState(false)
   const v = q.data
 
-  const decide = async (decision: 'approved' | 'rejected') => {
-    await run(decision, async () => {
-      setView(await pb.send<ApprovalView>(`/api/approve/${token}`, { method: 'POST', body: { decision } }))
-      setReviewedHere(true)
-      setChanging(false)
-      setReasonSaved(false)
-    })
-  }
-  const sendReason = async () => {
-    await run('reason', async () => {
-      setView(await pb.send<ApprovalView>(`/api/approve/${token}/reason`, { method: 'POST', body: { reason } }))
-      setReasonSaved(true)
-    })
-  }
+  const decide = (decision: 'approved' | 'rejected') => run(decision, async () => {
+    setView(await pb.send<ApprovalView>(`/api/approve/${token}`, { method: 'POST', body: { decision } }))
+    setChanging(false)
+  })
+  const sendReason = () => run('reason', async () => {
+    setView(await pb.send<ApprovalView>(`/api/approve/${token}/reason`, { method: 'POST', body: { reason } }))
+  })
 
-  const closed = v && ['finished', 'cancelled'].includes(v.downtime.status)
-  const answered = v && v.state !== 'pending' && !changing
+  let body
+  if (q.isLoading) body = <Skel h={280} />
+  else if (q.isError || !v) body = <><h1>{t('x.linkTitle')}</h1><p className="muted lead">{t('ap.invalid')}</p></>
+  else {
+    const closed = ['finished', 'cancelled'].includes(v.downtime.status)
+    const first = v.person.split(' ')[0]
+    const facts = <Facts v={v} />
+    if (closed)
+      body = <><h1>{t('x.nothingToDo')}</h1><p className="muted lead">{t('ap.closed', { status: f.status(v.downtime.status) })}</p>{facts}</>
+    else if (v.kind === 'inform')
+      body = <><p className="muted">{t('ap.hi', { name: first })}</p><h1>{t('x.fyi')}</h1><p className="muted lead">{t('ap.informOnly')}</p>{facts}</>
+    else if (v.state === 'pending' || v.state === '' || changing)
+      body = <>
+        <p className="muted">{t('ap.hi', { name: first })} {v.by && t('ap.askedBy', { name: v.by })}</p>
+        <h1>{t('ap.question')}</h1>
+        {facts}
+        <div className="btns big-btns sticky">
+          <button type="button" className="btn primary" disabled={!!busy} onClick={() => decide('approved')}>{t('act.approve')}</button>
+          <button type="button" className="btn" disabled={!!busy} onClick={() => decide('rejected')}>{t('act.decline')}</button>
+          {changing && <button type="button" className="btn ghost" onClick={() => setChanging(false)}>{t('common.cancel')}</button>}
+        </div>
+        <p className="hint">{t('ap.noLogin')}</p>
+      </>
+    else if (v.state === 'approved')
+      body = <>
+        <p className="okmark" aria-hidden="true">✓</p>
+        <h1>{t('ap.thanks')}</h1><p className="muted lead">{t('ap.thanksText')}</p>
+        {facts}
+        <button type="button" className="link" onClick={() => setChanging(true)}>{t('ap.changeMind')}</button>
+      </>
+    else
+      body = <>
+        <h1>{t('ap.declined')}</h1><p className="muted lead">{t('ap.declinedText')}</p>
+        {v.reason ? (
+          <p className="note">{t('ap.reasonSaved')} <span className="muted">“{v.reason}”</span></p>
+        ) : (
+          <form className="f apr" onSubmit={(e) => { e.preventDefault(); if (reason.trim()) void sendReason() }}>
+            <label htmlFor="apr">{t('ap.reasonLabel')} <small>{t('ap.reasonHint')}</small></label>
+            <textarea id="apr" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('ap.reasonPh')} />
+            <div><button className="btn" disabled={busy === 'reason' || !reason.trim()}>{t('ap.reasonSend')}</button></div>
+          </form>
+        )}
+        {facts}
+        <button type="button" className="link" onClick={() => setChanging(true)}>{t('ap.changeMind')}</button>
+      </>
+  }
 
   return (
-    <div className="mx-auto flex min-h-svh w-full max-w-lg flex-col justify-center gap-4 px-4 py-4 wrap-anywhere">
-      <div className="flex items-center justify-between">
-        <Logo />
-        <LanguageButton />
-      </div>
-      <div className="w-full">
-        <div className="rounded-3xl border bg-card p-4 sm:p-7">
-          {q.isLoading && <Skeleton className="h-64 rounded-2xl" />}
-          {q.isError && <p className="py-8 text-center text-muted-foreground">{t('ap.invalid')}</p>}
-          {v && (
-            <AnimatePresence mode="wait" initial={false}>
-              {!answered || closed || v.kind === 'inform' ? (
-                <motion.div key="ask" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} className="space-y-5">
-                  <div>
-                    <p className="text-sm text-muted-foreground">{t('ap.hi', { name: v.person.split(' ')[0] })}</p>
-                    <h1 className="mt-1 text-xl font-bold">{t('ap.question')}</h1>
-                    {v.by && <p className="mt-1 text-sm text-muted-foreground">{t('ap.askedBy', { name: v.by })}</p>}
-                  </div>
-                  <Summary v={v} />
-                  {closed ? (
-                    <p className="text-sm text-muted-foreground">{t('ap.closed', { status: f.status(v.downtime.status) })}</p>
-                  ) : v.kind === 'inform' ? (
-                    <p className="text-sm text-muted-foreground">{t('ap.informOnly')}</p>
-                  ) : (
-                    <div className="sticky bottom-0 z-10 grid grid-cols-2 gap-2 bg-card py-2">
-                      <Button variant="outline" size="lg" className="rounded-full" disabled={!!busy} onClick={() => decide('rejected')}>
-                        {busy === 'rejected' ? <Loader2 className="animate-spin" /> : <X />} {t('act.decline')}
-                      </Button>
-                      <Button variant="outline" size="lg" className="rounded-full" disabled={!!busy} onClick={() => decide('approved')}>
-                        {busy === 'approved' ? <Loader2 className="animate-spin" /> : <Check />} {t('act.approve')}
-                      </Button>
-                    </div>
-                  )}
-                  <p className="text-xs text-muted-foreground">{t('ap.noLogin')}</p>
-                </motion.div>
-              ) : (
-                <motion.div key="done" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} className="py-4 text-center">
-                  <div className="mb-4"><MilestoneStamp kind="review" animate={reviewedHere} /></div>
-                  <h1 className="text-xl font-bold">{t(v.state === 'approved' ? 'ap.thanks' : 'ap.declined')}</h1>
-                  <p className="mt-1 text-sm text-muted-foreground">{t(v.state === 'approved' ? 'ap.thanksText' : 'ap.declinedText')}</p>
-                  {v.state === 'rejected' && (
-                    <div className="mt-5 space-y-2 text-start">
-                      {reasonSaved || v.reason ? (
-                        <p className="rounded-2xl bg-muted p-3 text-sm">
-                          {t('ap.reasonSaved')} {v.reason && <span className="text-muted-foreground">“{v.reason}”</span>}
-                        </p>
-                      ) : (
-                        <>
-                          <label className="text-sm font-semibold">
-                            {t('ap.reasonLabel')} <span className="font-normal text-muted-foreground">{t('ap.reasonHint')}</span>
-                          </label>
-                          <Textarea rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('ap.reasonPh')} />
-                          <Button variant="outline" className="w-full" disabled={busy === 'reason' || !reason.trim()} onClick={sendReason}>
-                            {busy === 'reason' && <Loader2 className="animate-spin" />} {t('ap.reasonSend')}
-                          </Button>
-                        </>
-                      )}
-                    </div>
-                  )}
-                  <button className="mt-5 text-sm underline" onClick={() => setChanging(true)}>
-                    {t('ap.changeMind')}
-                  </button>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          )}
-        </div>
-        <p className="mt-4 text-center text-sm text-muted-foreground">
-          <Link to="/login" className="underline">
-            {t('login.signIn')}
-          </Link>{' '}
-          · {t('ap.signIn')}
+    <div className="solo approve">
+      <main className="solo-in" aria-live="polite">
+        <p className="wordmark">{t('app')}</p>
+        {body}
+        <p className="foot hint">
+          {t('ap.signIn')} <Link to="/login" className="link">{t('login.signIn')}</Link>
+          <span className="sep" aria-hidden="true"> · </span><LanguageButton />
         </p>
-      </div>
+      </main>
     </div>
   )
 }
 
-function Summary({ v }: { v: ApprovalView }) {
+function Facts({ v }: { v: ApprovalView }) {
+  const { t, lang } = useI18n()
   const f = useFormat()
-  const { lang, t } = useI18n()
+  const d = v.downtime
+  const mins = Math.round((+new Date(d.end) - +new Date(d.start)) / 60000)
   return (
-    <div className="space-y-3 rounded-2xl bg-muted p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <p className="font-semibold">{v.downtime.name}</p>
-        <StatusBadge d={{ status: v.downtime.status, attention_reason: '' }} />
-      </div>
-      <p className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
-        <span>{f.range(v.downtime.start, v.downtime.end, true)}</span>
-        {v.downtime.rollback_minutes > 0 && (
-          <span className="inline-flex items-center gap-1.5"><Undo2 className="size-3.5" />{t('detail.rollback', { len: f.duration(v.downtime.rollback_minutes) })}</span>
-        )}
-      </p>
+    <dl className="apfacts">
+      <div><dt>{t('x.what')}</dt><dd><b>{d.name}</b></dd></div>
+      {d.start && (
+        <div><dt>{t('x.when')}</dt><dd>
+          {f.longDay(d.start)} · <bdi className="num" dir="ltr">{f.hm(d.start)}–{f.hm(d.end)}</bdi> · {f.duration(mins)}
+        </dd></div>
+      )}
       {v.affected.length > 0 && (
-        <DetailList items={v.affected} size={3} label={t('detail.servicesSearch')}
-          searchText={a => [a.target, a.severity_en, a.severity_he, a.note].join(' ')}>
-          {visible => <ul className="space-y-1.5 border-t pt-3 text-sm">
-          {visible.map((a, i) => (
-            <li key={i} className="flex justify-between gap-3">
-              <div className="min-w-0">
-                <bdi>{a.target}</bdi>
-                {a.note && <ExpandableText key={a.target} text={a.note} className="text-xs text-muted-foreground" />}
-              </div>
-              <span className="flex max-w-[45%] shrink-0 items-center gap-1.5 self-start text-xs text-muted-foreground">
-                <span className="size-2 rounded-full" style={{ background: a.color || '#a8a29e' }} />
-                {(lang === 'he' && a.severity_he) || a.severity_en || a.severity}
+        <div><dt>{t('detail.whatsAffected')}</dt><dd>
+          <BigList items={v.affected} label={t('detail.servicesSearch')}
+            searchText={(a) => [a.target, a.severity_en, a.severity_he, a.note].join(' ')}>
+            {(visible) => visible.map((a, i) => (
+              <span key={a.target + i} className="block">
+                <SevDot color={a.color} /> <bdi>{a.target}</bdi> <small className="muted">{(lang === 'he' && a.severity_he) || a.severity_en || a.severity}</small>
+                {a.note && <small className="block muted">{a.note}</small>}
               </span>
-            </li>
-          ))}
-          </ul>}
-        </DetailList>
+            ))}
+          </BigList>
+        </dd></div>
       )}
-      {(['purpose', 'meaning'] as const).map((k) => v.downtime[k] && (
-        <div key={k} className="border-t pt-3 text-sm">
-          <p className="mb-1 text-xs font-bold text-muted-foreground">{t(k === 'purpose' ? 'detail.purpose' : 'detail.meaning')}</p>
-          <ExpandableText text={v.downtime[k]} />
-        </div>
-      ))}
-      {v.downtime.contact && (
-        <p className="flex flex-wrap items-center gap-x-2 border-t pt-3 text-sm">
-          <span className="text-muted-foreground">{t('detail.contact')}</span>
-          <span className="font-medium">{v.downtime.contact.name}</span>
-          <a href={`mailto:${v.downtime.contact.email}`} dir="ltr" className="inline-flex items-center gap-1 text-accent-foreground hover:underline">
-            <Mail className="size-3.5" /> {v.downtime.contact.email}
-          </a>
-        </p>
+      {d.purpose && <div><dt>{t('detail.purpose')}</dt><dd><MoreText text={d.purpose} /></dd></div>}
+      {d.meaning && <div><dt>{t('detail.meaning')}</dt><dd><MoreText text={d.meaning} /></dd></div>}
+      {d.rollback_minutes > 0 && <div><dt>{t('form.rollback')}</dt><dd>{f.duration(d.rollback_minutes)}</dd></div>}
+      {d.contact && (
+        <div><dt>{t('detail.contact')}</dt><dd>
+          {d.contact.name} · <a className="link" href={`mailto:${d.contact.email}`} dir="ltr">{d.contact.email}</a>
+        </dd></div>
       )}
-    </div>
+    </dl>
   )
 }

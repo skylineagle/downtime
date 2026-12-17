@@ -1,220 +1,217 @@
-import { useAction } from '@/lib/queries'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from '@yusufceng1z/ding-react'
-import { Link2, Loader2, Pencil, Plus, RefreshCw, Search, Trash2, Users } from 'lucide-react'
-import { AnimatePresence, motion } from 'motion/react'
-import { useState } from 'react'
-import { Chip, Empty, PageHeader, UserAvatar } from '@/components/bits'
-import { ensureUsers, PeopleChips, PeopleSearch, personFromUser, useDebounced, type PickedPerson } from '@/components/pickers'
-import {
-  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
-} from '@/components/animate-ui/components/radix/dialog'
-import { AvatarStack } from '@/components/kibo-ui/avatar-stack'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { useState, type FormEvent } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
+import { Av, Empty, SearchIcon, Sheet, Skel } from '@/components/bits'
+import { ensureUsers, PeopleSheet, useDebounced } from '@/components/pickers'
 import { useFormat, useI18n } from '@/lib/i18n'
 import { pb, type DirectoryGroup, type Group } from '@/lib/pb'
-import { useGroups } from '@/lib/queries'
+import { useAction, useGroups } from '@/lib/queries'
 
 export default function GroupsPage() {
-  const { t } = useI18n()
   const { data = [], isLoading } = useGroups()
-  const [edit, setEdit] = useState<Group | 'new' | null>(null)
-  const [linking, setLinking] = useState(false)
+  const [params] = useSearchParams()
+  const sel = params.get('g')
+  const g = sel ? data.find((x) => x.id === sel) : undefined
+  if (sel && isLoading) return <Skel h={240} />
+  if (g) return <GroupDetail key={g.id} g={g} />
+  return <GroupList groups={data} loading={isLoading} />
+}
+
+function GroupList({ groups, loading }: { groups: Group[]; loading: boolean }) {
+  const { t, tn } = useI18n()
+  const f = useFormat()
+  const [sheet, setSheet] = useState<null | 'new' | 'link'>(null)
   return (
-    <div className="space-y-6">
-      <PageHeader title={t('grp.title')} subtitle={t('grp.subtitle')}>
-        <Button variant="outline" className="rounded-full" onClick={() => setLinking(true)}>
-          <Link2 /> {t('grp.link')}
-        </Button>
-        <Button className="rounded-full" onClick={() => setEdit('new')}>
-          <Plus /> {t('grp.new')}
-        </Button>
-      </PageHeader>
-      {!isLoading && data.length === 0 && <Empty icon={<Users className="size-5" />} title={t('grp.empty')} />}
-      <div className="grid gap-3 sm:grid-cols-2">
-        <AnimatePresence initial={false}>
-          {data.map((g) => (
-            <motion.div key={g.id} layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97 }}>
-              <GroupCard g={g} onEdit={() => setEdit(g)} />
-            </motion.div>
-          ))}
-        </AnimatePresence>
-      </div>
-      {edit && <GroupDialog group={edit === 'new' ? null : edit} onClose={() => setEdit(null)} />}
-      {linking && <LinkDialog onClose={() => setLinking(false)} />}
+    <div className="page groups">
+      <header className="pagehead row-head">
+        <div><h1>{t('grp.title')}</h1><p className="muted">{t('grp.subtitle')}</p></div>
+        <div className="btns">
+          <button type="button" className="btn primary" onClick={() => setSheet('new')}>{t('grp.new')}</button>
+          <button type="button" className="btn" onClick={() => setSheet('link')}>{t('grp.link')}</button>
+        </div>
+      </header>
+      {loading ? <Skel h={160} /> : groups.length === 0 ? <Empty>{t('grp.empty')}</Empty> : (
+        <ol className="rows">
+          {groups.map((g) => {
+            const members = g.expand?.members ?? []
+            return (
+              <li key={g.id}>
+                <Link to={`/groups?g=${g.id}`} className="row">
+                  <span className="r-main">
+                    <b className="r-name">{g.name}</b>
+                    <span className="r-when">{members.slice(0, 6).map((m) => m.name).join(', ')}{members.length > 6 && ` +${members.length - 6}`}</span>
+                  </span>
+                  <span className="r-side">
+                    <span>{tn('common.people', members.length)}</span>
+                    {g.outlook_dn && <span className="r-meta">{t('grp.linked')}{g.synced_at && ` · ${t('grp.synced', { rel: f.relative(g.synced_at) })}`}</span>}
+                  </span>
+                </Link>
+              </li>
+            )
+          })}
+        </ol>
+      )}
+      <NewGroupSheet open={sheet === 'new'} onClose={() => setSheet(null)} />
+      <LinkSheet open={sheet === 'link'} onClose={() => setSheet(null)} />
     </div>
   )
 }
 
-function GroupCard({ g, onEdit }: { g: Group; onEdit: () => void }) {
-  const { t, tn } = useI18n()
+function GroupDetail({ g }: { g: Group }) {
+  const { t } = useI18n()
   const f = useFormat()
   const qc = useQueryClient()
-  const { run, busy: syncing } = useAction()
+  const navigate = useNavigate()
+  const { run, busy } = useAction({ invalidate: [['groups']] })
+  const [name, setName] = useState(g.name)
+  const [adding, setAdding] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const members = g.expand?.members ?? []
   const linked = !!g.outlook_dn
 
+  const saveName = () => {
+    const n = name.trim()
+    if (!n || n === g.name) return setName(g.name)
+    void run('name', () => pb.collection('groups').update(g.id, { name: n }), t('common.saved'))
+  }
+  const setMembers = (ids: string[]) => run('members', () => pb.collection('groups').update(g.id, { members: ids }))
   const sync = async () => {
-    const notification = toast.loading(t('grp.syncing'), { description: g.name, progress: 0 })
-    const ok = await run('run', async () => {
+    const ok = await run('sync', async () => {
       await pb.send(`/api/groups/${g.id}/sync`, { method: 'POST' })
-      toast.update(notification, { progress: 0.5 })
       await qc.invalidateQueries({ queryKey: ['groups'] })
     })
-    if (ok) {
-      toast.update(notification, { type: 'success', title: t('grp.syncComplete'), progress: null })
-    } else {
-      toast.dismiss(notification)
-    }
+    if (ok) toast.success(t('grp.syncComplete'))
   }
-  const remove = async () => {
-    if (!confirm(t('grp.confirmDelete', { name: g.name }))) return
+  const remove = () => run('delete', async () => {
     await pb.collection('groups').delete(g.id)
-    qc.invalidateQueries({ queryKey: ['groups'] })
-  }
+    navigate('/groups')
+    toast.success(t('x.deleted'))
+  })
 
   return (
-    <div className={`space-y-3 rounded-3xl border bg-card p-6 ${linked ? 'border-dashed' : ''}`}>
-      <div className="flex items-start gap-2">
-        <div className="min-w-0 flex-1">
-          <h3 className="flex flex-wrap items-center gap-2 font-semibold">
-            {g.name}
-            {linked && <Chip className="bg-sky-100 text-sky-900 dark:bg-sky-400/15 dark:text-sky-200">{t('grp.linked')}</Chip>}
-          </h3>
-          <p className="text-xs text-muted-foreground">
-            {tn('common.people', members.length)}
-            {linked && g.synced_at && ` · ${t('grp.synced', { rel: f.relative(g.synced_at) })}`}
+    <div className="page groups">
+      <Link to="/groups" className="back"><span className="flip">←</span> {t('grp.title')}</Link>
+      <header className="pagehead">
+        <h1>{g.name}</h1>
+        {linked && <>
+          <p className="muted">
+            {t('grp.linked')}{g.synced_at && ` · ${t('grp.synced', { rel: f.relative(g.synced_at) })}`} · {' '}
+            <button type="button" className="link" disabled={busy === 'sync'} onClick={sync}>{t('grp.syncNow')}</button>
           </p>
-        </div>
-        {linked ? (
-          <Button variant="ghost" size="icon-sm" title={t('grp.syncNow')} onClick={sync} disabled={!!syncing}>
-            <RefreshCw className={syncing ? 'animate-spin' : ''} />
-          </Button>
-        ) : (
-          <Button variant="ghost" size="icon-sm" title={t('common.edit')} onClick={onEdit}>
-            <Pencil />
-          </Button>
-        )}
-        <Button variant="ghost" size="icon-sm" title={t('common.delete')} onClick={remove}>
-          <Trash2 />
-        </Button>
+          <p className="hint">{t('grp.linkedText', { email: g.outlook_email ?? '' })}</p>
+        </>}
+      </header>
+      <div className="f">
+        <label htmlFor="gname">{t('grp.name')}</label>
+        <input id="gname" value={name} disabled={linked} onChange={(e) => setName(e.target.value)} onBlur={saveName}
+          onKeyDown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()} />
       </div>
-      {members.length > 0 && (
-        <AvatarStack size={32} animate className="-space-x-2 rtl:space-x-reverse">
-          {members.slice(0, 6).map((m) => (
-            <UserAvatar key={m.id} name={m.name} className="size-8 ring-2 ring-card" />
-          ))}
-        </AvatarStack>
-      )}
-      <p className="text-sm text-muted-foreground">
-        {linked ? t('grp.linkedText', { email: g.outlook_email ?? '' }) : members.slice(0, 4).map((m) => m.name).join(', ') + (members.length > 4 ? ` +${members.length - 4}` : '')}
-      </p>
+      <h2 className="sec-h">{t('grp.members')} <span className="count">{members.length}</span></h2>
+      <ul className="people">
+        {members.map((m) => (
+          <li key={m.id} className="person">
+            <Av name={m.name} />
+            <span className="pm"><b><bdi>{m.name || m.email}</bdi></b><small dir="ltr">{m.email}</small></span>
+            <span />
+            {linked ? <span /> : (
+              <button type="button" className="link sm" disabled={busy === 'members'}
+                onClick={() => setMembers(members.filter((x) => x.id !== m.id).map((x) => x.id))}>{t('common.remove')}</button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {!linked && <p className="btns"><button type="button" className="btn" onClick={() => setAdding(true)}>+ {t('common.add')}</button></p>}
+      <p className="danger-zone"><button type="button" className="link danger" onClick={() => setDeleting(true)}>{t('x.deleteGroup')}</button></p>
+
+      <PeopleSheet open={adding} onOpenChange={setAdding} title={t('grp.members')} withGroups={false}
+        taken={new Set(members.map((m) => m.email))}
+        onPick={async (people) => {
+          const ids = await ensureUsers(people)
+          await setMembers([...members.map((m) => m.id), ...people.map((p) => ids.get(p.email)!).filter(Boolean)])
+        }} />
+      <Sheet open={deleting} onOpenChange={setDeleting} title={t('x.deleteGroup')}>
+        <p className="muted">{t('grp.confirmDelete', { name: g.name })}</p>
+        <div className="btns">
+          <button type="button" className="btn danger-btn" disabled={busy === 'delete'} onClick={remove}>{t('common.delete')}</button>
+          <button type="button" className="btn ghost" onClick={() => setDeleting(false)}>{t('common.cancel')}</button>
+        </div>
+      </Sheet>
     </div>
   )
 }
 
-function GroupDialog({ group, onClose }: { group: Group | null; onClose: () => void }) {
+function NewGroupSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useI18n()
+  const navigate = useNavigate()
   const qc = useQueryClient()
-  const [name, setName] = useState(group?.name ?? '')
-  const [members, setMembers] = useState<PickedPerson[]>((group?.expand?.members ?? []).map((u) => personFromUser(u)))
   const { run, busy } = useAction()
-  const save = async () => {
+  const [name, setName] = useState('')
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
     if (!name.trim()) return
-    await run('run', async () => {
-      const ids = await ensureUsers(members)
-      const body = { name: name.trim(), members: members.map((m) => ids.get(m.email)) }
-      if (group) await pb.collection('groups').update(group.id, body)
-      else await pb.collection('groups').create(body)
-      qc.invalidateQueries({ queryKey: ['groups'] })
+    void run('new', async () => {
+      const rec = await pb.collection('groups').create<Group>({ name: name.trim(), members: [] })
+      await qc.invalidateQueries({ queryKey: ['groups'] })
+      setName('')
       onClose()
+      navigate(`/groups?g=${rec.id}`)
     })
   }
   return (
-    <Dialog open onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{group ? group.name : t('grp.new')}</DialogTitle>
-        </DialogHeader>
-        <div className="space-y-2">
-          <Label htmlFor="gname">{t('grp.name')}</Label>
-          <Input id="gname" value={name} onChange={(e) => setName(e.target.value)} />
+    <Sheet open={open} onOpenChange={(v) => !v && onClose()} title={t('grp.new')}>
+      <form onSubmit={submit}>
+        <div className="f">
+          <label htmlFor="new-gname">{t('grp.name')}</label>
+          <input id="new-gname" value={name} onChange={(e) => setName(e.target.value)} required autoFocus />
         </div>
-        <div className="space-y-2">
-          <Label>{t('grp.members')}</Label>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <PeopleChips value={members} onChange={setMembers} />
-            <PeopleSearch
-              label={t('common.add')}
-              withGroups={false}
-              taken={new Set(members.map((m) => m.email))}
-              onPick={(p) => setMembers((cur) => [...cur, ...p.filter((x) => !cur.some((c) => c.email === x.email))])}
-            />
-          </div>
+        <div className="btns">
+          <button className="btn primary" disabled={!!busy || !name.trim()}>{t('common.save')}</button>
+          <button type="button" className="btn ghost" onClick={onClose}>{t('common.cancel')}</button>
         </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            {t('common.cancel')}
-          </Button>
-          <Button onClick={save} disabled={!!busy || !name.trim()}>
-            {busy && <Loader2 className="animate-spin" />} {t('common.save')}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      </form>
+    </Sheet>
   )
 }
 
-function LinkDialog({ onClose }: { onClose: () => void }) {
+function LinkSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useI18n()
   const qc = useQueryClient()
+  const navigate = useNavigate()
   const [q, setQ] = useState('')
-  const dq = useDebounced(q)
+  const dq = useDebounced(q).trim()
   const { run, busy } = useAction()
   const { data = [], isFetching } = useQuery({
     queryKey: ['dir-groups', dq],
-    enabled: dq.trim().length >= 2,
-    queryFn: () => pb.send<DirectoryGroup[]>('/api/directory/groups', { query: { q: dq.trim() } }),
+    enabled: open && dq.length >= 2,
+    queryFn: () => pb.send<DirectoryGroup[]>('/api/directory/groups', { query: { q: dq } }),
   })
-  const link = async (g: DirectoryGroup) => {
-    await run(g.dn, async () => {
-      const rec = await pb.collection('groups').create({ name: g.name, outlook_email: g.email, outlook_dn: g.dn })
-      await pb.send(`/api/groups/${rec.id}/sync`, { method: 'POST' })
-      qc.invalidateQueries({ queryKey: ['groups'] })
-      onClose()
-    })
-  }
+  const link = (g: DirectoryGroup) => run(g.dn, async () => {
+    const rec = await pb.collection('groups').create({ name: g.name, outlook_email: g.email, outlook_dn: g.dn })
+    await pb.send(`/api/groups/${rec.id}/sync`, { method: 'POST' })
+    await qc.invalidateQueries({ queryKey: ['groups'] })
+    onClose()
+    navigate(`/groups?g=${rec.id}`)
+  })
   return (
-    <Dialog open onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{t('grp.linkTitle')}</DialogTitle>
-          <DialogDescription>{t('grp.linkText')}</DialogDescription>
-        </DialogHeader>
-        <div className="relative">
-          <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input className="ps-9" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('grp.searchOutlook')} />
-        </div>
-        <div className="max-h-72 space-y-1 overflow-y-auto">
-          {isFetching && <Loader2 className="mx-auto my-4 animate-spin text-muted-foreground" />}
-          {!isFetching && dq.trim().length >= 2 && data.length === 0 && <p className="py-4 text-center text-sm text-muted-foreground">{t('grp.noGroups')}</p>}
-          {data.map((g) => (
-            <button key={g.dn} onClick={() => link(g)} disabled={!!busy} className="flex w-full items-center gap-3 rounded-2xl p-2 text-start hover:bg-muted">
-              <span className="grid size-8 place-items-center rounded-full bg-accent text-accent-foreground">
-                {busy === g.dn ? <Loader2 className="size-4 animate-spin" /> : <Users className="size-4" />}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium">{g.name}</span>
-                <span className="block truncate text-xs text-muted-foreground" dir="ltr">
-                  {g.email}
-                </span>
-              </span>
+    <Sheet open={open} onOpenChange={(v) => !v && onClose()} title={t('grp.linkTitle')}>
+      <p className="muted">{t('grp.linkText')}</p>
+      <label className="search">
+        <span className="sr">{t('grp.searchOutlook')}</span>
+        <SearchIcon />
+        <input type="search" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('grp.searchOutlook')} />
+      </label>
+      <div className="ppbox"><ul className="pplist" aria-busy={isFetching}>
+        {!isFetching && dq.length >= 2 && data.length === 0 && <li className="muted">{t('grp.noGroups')}</li>}
+        {data.map((g) => (
+          <li key={g.dn}>
+            <button type="button" disabled={!!busy} onClick={() => link(g)}>
+              <span className="av">#</span>
+              <span className="pm"><b>{g.name}</b><small dir="ltr">{g.email}</small></span>
             </button>
-          ))}
-        </div>
-      </DialogContent>
-    </Dialog>
+          </li>
+        ))}
+      </ul></div>
+    </Sheet>
   )
 }

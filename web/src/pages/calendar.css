@@ -1,34 +1,40 @@
-.schedule-calendar .fc {
-  --fc-border-color: var(--border);
-  --fc-page-bg-color: var(--card);
-  --fc-neutral-bg-color: var(--muted);
-  --fc-today-bg-color: color-mix(in srgb, var(--primary) 7%, transparent);
-  font-size: .875rem;
+/* FullCalendar month view, restyled to the margin design (.cell / .dn / .ev). */
+.fc-month .fc {
+  --fc-border-color: var(--line);
+  --fc-page-bg-color: var(--panel);
+  --fc-neutral-bg-color: transparent;
+  --fc-today-bg-color: transparent;
+  font-size: 14px;
 }
-.schedule-calendar .fc-scrollgrid { border: none; }
-.schedule-calendar .fc-col-header-cell { background: var(--muted); padding-block: .875rem; }
-.schedule-calendar .fc-daygrid-day-frame { min-height: 7rem; }
-.schedule-calendar .fc-dayGridWeek-view .fc-daygrid-day-frame { min-height: 18rem; padding-top: .5rem; }
-.schedule-calendar .fc-daygrid-day-number { margin: .25rem; width: 2rem; text-align: center; }
-.schedule-calendar .fc-day-today .fc-daygrid-day-number {
-  background: var(--primary); color: var(--primary-foreground); border-radius: 50%;
+.fc-month .fc-theme-standard .fc-scrollgrid { border: 0; border-top: 1px solid var(--line); border-inline-start: 1px solid var(--line); }
+.fc-month .fc-theme-standard th { border: 0; }
+.fc-month .fc-col-header-cell-cushion { font-size: 12.5px; font-weight: 400; color: var(--mute); padding: 6px 8px; }
+.fc-month .fc-col-header-cell { text-align: start; }
+.fc-month .fc-theme-standard td { border-color: var(--line); }
+.fc-month .fc-daygrid-day { background: var(--panel); cursor: pointer; transition: background 0.15s; }
+.fc-month .fc-daygrid-day:hover { background: var(--soft); }
+.fc-month .fc-day-disabled { background: transparent; cursor: default; }
+.fc-month .fc-day-disabled:hover { background: transparent; }
+.fc-month .fc-daygrid-day.sel { box-shadow: inset 0 0 0 1.5px var(--ink); }
+.fc-month .fc-daygrid-day-frame { min-height: 108px; padding: 6px; }
+.fc-month .fc-daygrid-day-top { flex-direction: row; }
+.fc-month .fc-daygrid-day-number { padding: 0; }
+.fc-month .dn { font-size: 12.5px; color: var(--mute); width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; }
+.fc-month .fc-day-today .dn { color: #fff; background: var(--acc); font-weight: 600; }
+.fc-month .fc-daygrid-day-events { margin: 3px 0 0; }
+.fc-month .fc-daygrid-event-harness { margin-bottom: 3px; }
+.fc-month .fc .fc-daygrid-event { background: none; border: 0; margin: 0; padding: 0; display: block; }
+.fc-month .fc-daygrid-day:hover .ev { background: var(--panel); }
+.fc-month .fc-daygrid-more-link { font-size: 11.5px; color: var(--mute); padding-inline: 6px; }
+.fc-month .fc-daygrid-day-bottom { margin: 0; }
+
+@media (max-width: 700px) {
+  .fc-month .fc-daygrid-day-frame { min-height: 56px; padding: 3px; }
+  .fc-month .fc-col-header-cell { text-align: center; }
+  .fc-month .fc-col-header-cell-cushion { padding: 4px 2px; font-size: 11.5px; }
+  .fc-month .fc-daygrid-day-top { justify-content: center; }
+  .fc-month .fc-daygrid-event-harness { margin-bottom: 2px; }
+  .fc-month .ev { font-size: 0; padding: 0; height: 5px; border: 0; background: var(--c) !important; border-radius: 3px; pointer-events: none; }
+  .fc-month .ev * { display: none; }
+  .fc-month .fc-daygrid-more-link { display: none; }
 }
-.schedule-calendar .conflict { box-shadow: inset 0 3px var(--color-amber-500); }
-.schedule-calendar .fc .fc-daygrid-event {
-  --tone: var(--muted-foreground);
-  display: block;
-  margin: 2px 4px 4px;
-  white-space: normal;
-  border: none;
-  border-inline-start: 3px solid var(--tone);
-  border-radius: .375rem;
-  background: color-mix(in srgb, var(--tone) 13%, var(--card));
-  color: var(--foreground);
-  transition: background-color .15s;
-}
-.schedule-calendar .fc .fc-event:hover { background: color-mix(in srgb, var(--tone) 23%, var(--card)); }
-.schedule-calendar .fc .status-approved { --tone: var(--color-emerald-500); }
-.schedule-calendar .fc .status-attention { --tone: var(--color-red-500); }
-.schedule-calendar .fc .status-pending { --tone: var(--color-amber-500); }
-.schedule-calendar .fc .status-started { --tone: var(--primary); }
-.schedule-calendar .fc .fc-event-main { color: inherit; }
