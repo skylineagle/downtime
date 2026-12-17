@@ -82,7 +82,10 @@ test('large SMTP service lists fit both email layouts and preserve all services 
       await expect(rendered.locator('body')).toHaveCSS('direction', dir)
       await expect(rendered.locator('bdi')).toHaveCount(preview.length)
       expect((await rendered.locator('bdi').allTextContents()).sort()).toEqual([...preview].sort())
-      await expect(rendered.getByText(more, { exact: true })).toBeVisible()
+      // "N more affected services" and the link to all of them read as one line.
+      const moreLine = rendered.locator('p').filter({ hasText: more })
+      await expect(moreLine).toBeVisible()
+      await expect(moreLine.getByRole('link', { name: all })).toBeVisible()
       await expect(rendered.locator('img, script')).toHaveCount(0)
 
       const fullList = rendered.getByRole('link', { name: all })

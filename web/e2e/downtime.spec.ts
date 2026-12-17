@@ -203,9 +203,12 @@ test('external approver and informed person receive distinct invites, approve by
   expect(notice.subject).toBe('השבתה מתוכננת: ' + name)
   for (const message of [invite, notice]) {
     expect(message.html).toContain('<html lang="he" dir="rtl">')
-    expect(message.html).toContain('<td lang="he" dir="rtl" align="right"')
+    // The card's content cell carries the language and direction for clients that drop <html> attributes.
+    expect(message.html).toMatch(/<td\b[^>]*\blang="he" dir="rtl" align="right"/)
     expect(message.html).toContain('direction:rtl;text-align:right')
-    expect(message.html).toMatch(/dir="ltr"[^>]*>\d{2}:\d{2}–\d{2}:\d{2}</)
+    // Start and end times stay left-to-right inside the Hebrew layout.
+    const times = [...message.html.matchAll(/dir="ltr"[^>]*>(\d{2}:\d{2})</g)].map((m) => m[1])
+    expect(times.length).toBeGreaterThanOrEqual(2)
     expect(message.attachments.join()).toContain('BEGIN:VEVENT')
   }
   expect(invite.html).toContain('צפייה ואישור')
