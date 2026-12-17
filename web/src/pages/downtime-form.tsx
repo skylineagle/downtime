@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } 
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Av, MoreText, Num, SevDot, Skel } from '@/components/bits'
 import { DateTimeField } from '@/components/date-time'
-import { Facts, SystemItem, WhenLine } from '@/components/downtime-view'
+import { Facts, SystemItem } from '@/components/downtime-view'
 import {
   ensureUsers, PeopleChips, PeopleSheet, personFromUser, SystemCombo, TagInput, type CatalogItem, type PickedPerson,
 } from '@/components/pickers'
@@ -14,6 +14,7 @@ import { celebrate } from '@/lib/celebrate'
 import { useFormat, useI18n } from '@/lib/i18n'
 import { affected, participants, pb, type Downtime } from '@/lib/pb'
 import { fetchGroupSuggestions, fetchOverlaps, useAction, useDowntime, useGroups, useSeverities, useTags, useTargets } from '@/lib/queries'
+import './downtime-form.css'
 import { normalizeEmail } from '@/lib/utils'
 
 interface AffectedRow {
@@ -187,13 +188,13 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
    * with every step folded ("review"), so changing one part is one click.
    */
   const [current, setCurrent] = useState<Step | null>(editing ? null : 0)
-  const [done, setDone] = useState<Set<Step>>(() => new Set<Step>(editing ? [0, 1, 2] : copyId ? [1] : []))
+  const [done, setDone] = useState<Set<Step>>(() => new Set<Step>(editing ? STEPS : copyId ? [2] : []))
   const [tried, setTried] = useState<Set<Step>>(() => new Set())
   const [focusReq, setFocusReq] = useState<{ step: Step; kind: 'heading' | 'error' } | null>(null)
   const reduce = useReducedMotion() ?? false
 
-  const stepErrors = (s: Step) => (s === 0 ? [errors.name, errors.times] : s === 1 ? [errors.systems] : []).filter(Boolean)
-  const valid = (s: Step) => stepErrors(s).length === 0
+  const stepError = (s: Step) => [errors.name, errors.times, errors.systems, null][s]
+  const valid = (s: Step) => !stepError(s)
   const fail = (s: Step) => {
     setTried((cur) => new Set(cur).add(s))
     setFocusReq({ step: s, kind: 'error' })
@@ -354,7 +355,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
     if (saving) return
     // Enter inside a step means "Next"; the send button, the last step or the review send.
     const viaSend = (e.nativeEvent as SubmitEvent).submitter?.hasAttribute('data-send')
-    if (!viaSend && current !== null && current < 2) next()
+    if (!viaSend && current !== null && current < 3) next()
     else void save(false)
   }
 
@@ -371,7 +372,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
     : total === 0 ? t('form.summaryNone')
       : t('form.summary', { total: tn('common.people', total), approve: approvers.length, fresh, inform: informedOnly.length })
   // Editing: saving is always one click away. Planning: the actions come with the last step.
-  const showFoot = editing || current === null || current === 2
+  const showFoot = editing || current === null || current === 3
   const sevOf = (sid: string) => severities.find((s) => s.id === sid)
 
   /* ---------------------------------------------------------------- step bodies */
@@ -384,6 +385,31 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
           aria-invalid={nameBad || undefined} aria-describedby={nameBad ? 'name-error' : undefined} />
         {err('name', 0, 'name-error')}
       </div>
+      <div className="f">
+        <label htmlFor="purpose">{t('form.purpose')} <small>{t('common.optional')}</small></label>
+        <textarea id="purpose" rows={2} value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder={t('form.purposePh')} />
+      </div>
+      <div className="f">
+        <label htmlFor="meaning">{t('form.meaning')} <small>{t('common.optional')}</small></label>
+        <textarea id="meaning" rows={2} value={meaning} onChange={(e) => setMeaning(e.target.value)} placeholder={t('form.meaningPh')} />
+      </div>
+      <div className="f">
+        <span id="contact-label">{t('form.contact')}</span>
+        <div className="inline-row" role="group" aria-labelledby="contact-label">
+          {contact && <span className="chip solo-chip" title={contact.email}><bdi>{contact.name}</bdi></span>}
+          <button type="button" className="link" onClick={() => setPicker('contact')}>{t(contact ? 'form.contactChange' : 'form.contactPick')}</button>
+        </div>
+        <p className="hint">{t('form.contactHint')}</p>
+      </div>
+      <div className="f">
+        <span>{t('form.tags')} <small>{t('common.optional')}</small></span>
+        <TagInput items={tags} value={tagNames} onChange={setTagNames} />
+      </div>
+    </>
+  )
+
+  const editSchedule = (
+    <>
       <div className="f2">
         <div className={`f ${timesBad ? 'bad' : ''}`}>
           <label htmlFor="starts">{t('form.starts')}</label>
@@ -406,43 +432,21 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
         <button type="button" className={`pill ${night ? 'on' : ''}`} aria-pressed={night} onClick={() => quick('night')}>{t('form.allNight')}</button>
       </div>
       <div className="f">
-        <label htmlFor="purpose">{t('form.purpose')} <small>{t('common.optional')}</small></label>
-        <textarea id="purpose" rows={2} value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder={t('form.purposePh')} />
-      </div>
-      <div className="f">
-        <label htmlFor="meaning">{t('form.meaning')} <small>{t('common.optional')}</small></label>
-        <textarea id="meaning" rows={2} value={meaning} onChange={(e) => setMeaning(e.target.value)} placeholder={t('form.meaningPh')} />
-      </div>
-      <div className="f2">
-        <div className="f">
-          <span id="contact-label">{t('form.contact')}</span>
-          <div className="inline-row" role="group" aria-labelledby="contact-label">
-            {contact && <span className="chip solo-chip" title={contact.email}><bdi>{contact.name}</bdi></span>}
-            <button type="button" className="link" onClick={() => setPicker('contact')}>{t(contact ? 'form.contactChange' : 'form.contactPick')}</button>
-          </div>
-          <p className="hint">{t('form.contactHint')}</p>
+        <span id="rb-label">{t('form.rollback')}</span>
+        <div className="inline-row" role="group" aria-labelledby="rb-label">
+          {ROLLBACK.map((m) => (
+            <button key={m} type="button" className={`pill ${rollback === m ? 'on' : ''}`} aria-pressed={rollback === m} onClick={() => setRollback(m)}>
+              {m ? <><Num>{m}</Num> {t('x.min')}</> : t('form.rollbackNone')}
+            </button>
+          ))}
+          <input id="rollback" className="mini" type="number" min={0} step={5} inputMode="numeric" aria-label={t('form.rollbackCustom')}
+            placeholder={t('x.other')} value={ROLLBACK.includes(rollback) ? '' : rollback}
+            onChange={(e) => setRollback(Math.max(0, Math.round(Number(e.target.value) || 0)))} />
         </div>
-        <div className="f">
-          <span id="rb-label">{t('form.rollback')}</span>
-          <div className="inline-row" role="group" aria-labelledby="rb-label">
-            {ROLLBACK.map((m) => (
-              <button key={m} type="button" className={`pill ${rollback === m ? 'on' : ''}`} aria-pressed={rollback === m} onClick={() => setRollback(m)}>
-                {m ? <><Num>{m}</Num> {t('x.min')}</> : t('form.rollbackNone')}
-              </button>
-            ))}
-            <input id="rollback" className="mini" type="number" min={0} step={5} inputMode="numeric" aria-label={t('form.rollbackCustom')}
-              placeholder={t('x.other')} value={ROLLBACK.includes(rollback) ? '' : rollback}
-              onChange={(e) => setRollback(Math.max(0, Math.round(Number(e.target.value) || 0)))} />
-          </div>
-          <p className={`hint ${rollback > minutes && minutes > 0 ? 'warn' : ''}`} aria-live="polite">
-            {rollback > minutes && minutes > 0 ? t('form.rollbackTooLong')
-              : rbBy ? <>{t('form.rollbackBy', { time: '' }).replace(/\.$/, '')}<Num>{rbBy}</Num>.</> : t('form.rollbackHint')}
-          </p>
-        </div>
-      </div>
-      <div className="f">
-        <span>{t('form.tags')} <small>{t('common.optional')}</small></span>
-        <TagInput items={tags} value={tagNames} onChange={setTagNames} />
+        <p className={`hint ${rollback > minutes && minutes > 0 ? 'warn' : ''}`} aria-live="polite">
+          {rollback > minutes && minutes > 0 ? t('form.rollbackTooLong')
+            : rbBy ? <>{t('form.rollbackBy', { time: '' }).replace(/\.$/, '')}<Num>{rbBy}</Num>.</> : t('form.rollbackHint')}
+        </p>
       </div>
     </>
   )
@@ -450,14 +454,25 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   const viewDetails = (
     <div className="wsum">
       <p className="s-title"><bdi>{name.trim() || t('form.untitled')}</bdi></p>
-      <WhenLine start={end > start ? start : undefined} end={end} />
       {(purpose.trim() || meaning.trim()) && (
         <div className="prose-d">
           {purpose.trim() && <><h3 className="sec-h">{t('detail.purpose')}</h3><MoreText text={purpose} /></>}
           {meaning.trim() && <><h3 className="sec-h">{t('detail.meaning')}</h3><MoreText text={meaning} /></>}
         </div>
       )}
-      <Facts contact={contact} rollback={rollback} end={end} tags={tagNames.map((n) => ({ key: n, name: n }))} />
+      <Facts contact={contact} hideRollback end={end} tags={tagNames.map((n) => ({ key: n, name: n }))} />
+    </div>
+  )
+
+  const viewSchedule = (
+    <div className="wsum">
+      <div className="schedule-range">
+        <div><Num>{f.hm(start)}</Num><span>{f.day(start)}</span></div>
+        <span className="flip" aria-hidden="true">→</span>
+        <div><Num>{f.hm(end)}</Num><span>{f.day(end)}</span></div>
+        <span className="pill">{f.duration(minutes)}</span>
+      </div>
+      <Facts rollback={rollback} end={end} tags={[]} />
     </div>
   )
 
@@ -467,8 +482,8 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
       {rows.map((r) => {
         const tid = targetOf(r)
         const ov = tid ? overlaps.filter((o) => o.target === tid) : []
-        const rowBad = triedOn(1) && needsTarget(r)
-        const sevBad = triedOn(1) && !!r.target.trim() && !r.severity
+        const rowBad = triedOn(2) && needsTarget(r)
+        const sevBad = triedOn(2) && !!r.target.trim() && !r.severity
         return (
           <div key={r.key} className={`sysrow ${rowBad ? 'bad' : ''}`}>
             <div className="sys-top">
@@ -595,12 +610,14 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
 
   const bodies: Record<Step, { edit: ReactNode; view: ReactNode }> = {
     0: { edit: editDetails, view: viewDetails },
-    1: { edit: editSystems, view: viewSystems },
-    2: { edit: editPeople, view: viewPeople },
+    1: { edit: editSchedule, view: viewSchedule },
+    2: { edit: editSystems, view: viewSystems },
+    3: { edit: editPeople, view: viewPeople },
   }
 
   return (
     <form ref={formRef} onSubmit={submit} noValidate className="page form wiz-page">
+      {current !== null && current < 3 && <button type="submit" hidden />}
       <Link to={back} className="back"><span className="flip">←</span> {editing || copyId ? t('common.back') : t('detail.back')}</Link>
       <header className="pagehead">
         <h1>{title}</h1>
@@ -615,7 +632,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
             const mode = current === s ? 'edit' : done.has(s) ? 'view' : null
             const bad = triedOn(s) && !valid(s)
             const nk = nextOf(s)
-            const primary = nk !== undefined ? t('form.next') : s < 2 || editing ? t('form.doneStep') : null
+            const primary = nk !== undefined ? t('form.next') : s < 3 || editing ? t('form.doneStep') : null
             return (
               <AnimatePresence key={s} initial={false}>
                 {mode && (
@@ -683,9 +700,9 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
 
 /* ------------------------------------------------------------------ steps + motion */
 
-type Step = 0 | 1 | 2
-const STEPS: Step[] = [0, 1, 2]
-const STEP_KEYS = ['form.s1', 'form.s2', 'form.s3'] as const
+type Step = 0 | 1 | 2 | 3
+const STEPS: Step[] = [0, 1, 2, 3]
+const STEP_KEYS = ['form.s1', 'form.s2', 'form.s3', 'form.s4'] as const
 
 // The app's ease-out (see .enter / .pop in index.css). Everything in a step change
 // shares it, so the fold, the new step and the stepper read as one motion.
@@ -738,14 +755,14 @@ function Check() {
 
 /**
  * Side stepper (inline-start, so it flips in Hebrew). On small screens it becomes a
- * compact three-part progress bar at the top. Every step can be opened from here.
+ * compact four-part progress bar at the top. Every step can be opened from here.
  */
 function Stepper({ titles, current, done, onGo }: { titles: string[]; current: Step | null; done: Set<Step>; onGo: (s: Step) => void }) {
   const { t } = useI18n()
-  const reached = current ?? 2
+  const reached = current ?? 3
   return (
     <nav className="stepper" aria-label={t('form.steps')}>
-      <p className="st-of" aria-hidden="true">{t('form.stepOf', { n: (current ?? 2) + 1, total: STEPS.length })}</p>
+      <p className="st-of" aria-hidden="true">{t('form.stepOf', { n: reached + 1, total: STEPS.length })}</p>
       <ol>
         {STEPS.map((s) => {
           const state = current === s ? 'current' : done.has(s) ? 'done' : 'todo'

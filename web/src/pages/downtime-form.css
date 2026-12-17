@@ -1,0 +1,16 @@
+.schedule-range {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 3vw, 24px);
+  flex-wrap: wrap;
+  color: var(--mute);
+}
+.schedule-range > div { display: grid; gap: 2px; font-size: 14px; }
+.schedule-range > div > :first-child { color: var(--ink); font-size: 22px; font-weight: 600; }
+.schedule-range .flip { font-size: 20px; }
+
+@media (max-width: 700px) {
+  .wiz .stepper ol { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .wiz .st { min-width: 0; align-items: start; }
+  .wiz .st-l { white-space: normal; text-wrap: balance; }
+}
