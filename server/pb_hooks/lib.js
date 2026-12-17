@@ -222,67 +222,70 @@ function affectedList(downtimeId, lang) {
 const AFFECTED_PREVIEW_LIMIT = 5
 
 function emailHtml(o, lang) {
+  // Margin style: warm paper, ink text, one terracotta accent. Approval mails use the accent
+  // for the button; inform mails use ink.
   const rtl = lang === "he"
   const dir = rtl ? "rtl" : "ltr"
   const align = rtl ? "right" : "left"
   const link = o.link || settings().appUrl
   const rows = o.affected || []
-  const accent = o.approveUrl ? "#6135bd" : "#08685f"
-  const tint = o.approveUrl ? "#f3efff" : "#e7f7f3"
-  const edge = rtl ? "right" : "left"
+  const ink = "#1c1b19", mute = "#77736b", line = "#e6e2da", paper = "#f6f4ef", acc = "#b4441f"
+  const btn = o.approveUrl ? acc : ink
+  const font = "Assistant,'Segoe UI',Arial,sans-serif"
   const affected = rows.slice(0, AFFECTED_PREVIEW_LIMIT).map((a) => {
-    const color = /^#[0-9a-f]{6}$/i.test(a.color) ? a.color : accent
+    const color = /^#[0-9a-f]{6}$/i.test(a.color) ? a.color : mute
     return `<tr>
-<td dir="${dir}" style="padding:10px 0;border-bottom:1px solid #e8e8f0;font-weight:600"><bdi dir="auto">${esc(a.target)}</bdi></td>
-<td align="${rtl ? "left" : "right"}" style="padding:10px 0;border-bottom:1px solid #e8e8f0"><span style="display:inline-block;background:#f5f6fa;color:#38394c;padding:3px 8px;border-radius:8px;font-size:12px;font-weight:600"><span style="color:${color}">&#9679;</span> ${esc(a.severity)}</span></td>
+<td dir="${dir}" style="padding:10px 0;border-bottom:1px solid ${line};font-weight:600"><bdi dir="auto">${esc(a.target)}</bdi></td>
+<td align="${rtl ? "left" : "right"}" style="padding:10px 0;border-bottom:1px solid ${line};color:${mute};font-size:13px;white-space:nowrap"><span style="color:${color}">&#9679;</span> ${esc(a.severity)}</td>
 </tr>`
   }).join("")
   const more = rows.length - AFFECTED_PREVIEW_LIMIT
   const affectedMore = more > 0 ? `
-<p style="margin:10px 0 0"><span>${esc(t(lang, more === 1 ? "affectedMoreOne" : "affectedMore", { count: more }))}</span><br>
-<a href="${esc(o.approveUrl || link)}" style="color:${accent}">${esc(t(lang, "affectedAll"))}</a></p>` : ""
-  const action = `<a class="action" href="${esc(o.approveUrl || link)}" style="display:block;text-align:center;padding:13px 10px;background:${accent};border-radius:11px;color:#fff;text-decoration:none;font-size:16px;font-weight:700">${esc(t(lang, o.approveUrl ? "approveBtn" : "viewBtn"))}</a>`
-  const note = (key) => `<p style="margin:9px 0 0;font-size:13px;color:#626377">${esc(t(lang, key))}</p>`
+<p style="margin:10px 0 0;color:${mute};font-size:14px">${esc(t(lang, more === 1 ? "affectedMoreOne" : "affectedMore", { count: more }))}
+<a href="${esc(o.approveUrl || link)}" style="color:${ink}">${esc(t(lang, "affectedAll"))}</a></p>` : ""
+  const action = `<a class="action" href="${esc(o.approveUrl || link)}" style="display:inline-block;min-width:200px;text-align:center;padding:12px 28px;background:${btn};border-radius:8px;color:#fff;text-decoration:none;font-size:16px;font-weight:600">${esc(t(lang, o.approveUrl ? "approveBtn" : "viewBtn"))}</a>`
+  const note = (key) => `<p style="margin:10px 0 0;font-size:13px;color:${mute}">${esc(t(lang, key))}</p>`
   const clip = (v) => (v.length > 400 ? v.slice(0, 400).trimEnd() + "…" : v)
-  const label = (key) => `<span style="color:${accent};font-size:13px;font-weight:600">${esc(t(lang, key))}</span>`
+  const label = (key) => `<span style="color:${mute};font-size:13px;font-weight:600">${esc(t(lang, key))}</span>`
   const text = (key, v) => v ? `
-<p style="margin:12px 0 0">${label(key)}<br><span dir="auto" style="white-space:pre-wrap;unicode-bidi:isolate">${esc(clip(v))}</span></p>` : ""
+<p style="margin:16px 0 0">${label(key)}<br><span dir="auto" style="white-space:pre-wrap;unicode-bidi:isolate">${esc(clip(v))}</span></p>` : ""
   const facts = [
     o.rollback ? `${label("rollback")} ${esc(o.rollback)}` : "",
-    o.contact ? `${label("contact")} <span dir="auto" style="unicode-bidi:isolate">${esc(o.contact.name)}</span> <a dir="ltr" href="mailto:${esc(o.contact.email)}" style="color:${accent}">${esc(o.contact.email)}</a>` : "",
+    o.contact ? `${label("contact")} <span dir="auto" style="unicode-bidi:isolate">${esc(o.contact.name)}</span> <a dir="ltr" href="mailto:${esc(o.contact.email)}" style="color:${ink}">${esc(o.contact.email)}</a>` : "",
   ].filter(Boolean).map((x) => `<p style="margin:6px 0 0">${x}</p>`).join("")
   const when = esc(o.when).replace(/\d{2}:\d{2}(?:–\d{2}:\d{2})?/g, '<span dir="ltr" style="direction:ltr;display:inline-block">$&</span>')
   // Pause-window logo in plain HTML (many mail clients drop SVG): a frame holding two bars, the second in the accent.
   const bar = (c) => `<span style="display:inline-block;vertical-align:middle;background:${c};width:3px;height:9px;margin:0 1.5px;border-radius:1px"></span>`
-  const mark = `<span style="display:inline-block;vertical-align:middle;border:2px solid #fff;border-radius:5px;padding:3px 4px;line-height:0">${bar("#fff")}${bar("#e58a63")}</span>`
+  const mark = `<span style="display:inline-block;vertical-align:middle;border:2px solid ${ink};border-radius:5px;padding:3px 4px;line-height:0">${bar(ink)}${bar(acc)}</span>`
+  const gap = rtl ? "left" : "right"
   return `<!doctype html><html lang="${lang}" dir="${dir}"><head>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 a:hover{text-decoration:underline!important}
-.action:hover,.action:focus{background:#24243e!important}
-a:focus{outline:3px solid #e6a432;outline-offset:3px}
-@media(max-width:480px){.inset{padding:20px!important}}
+.action:hover,.action:focus{opacity:.9;text-decoration:none!important}
+a:focus{outline:2px solid ${acc};outline-offset:3px}
+@media(max-width:480px){.inset{padding:22px 20px!important}.action{display:block!important}}
 </style></head>
-<body dir="${dir}" style="direction:${dir};margin:0;background:#f2f3f8;font-family:Segoe UI,Arial,sans-serif;color:#23243b">
+<body dir="${dir}" style="direction:${dir};margin:0;background:${paper};font-family:${font};color:${ink}">
 <div style="display:none;max-height:0;overflow:hidden;mso-hide:all">${esc(o.downtime)} · ${esc(o.when)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" dir="${dir}"><tr><td align="center" style="padding:16px">
-<table role="presentation" width="100%" dir="${dir}" cellpadding="0" cellspacing="0" style="max-width:560px;table-layout:fixed;background:#fff;border-radius:18px;box-shadow:0 5px 22px #2020440d;direction:${dir};text-align:${align};word-wrap:break-word;overflow-wrap:anywhere;line-height:1.5;font-size:15px">
-<tr><td lang="${lang}" dir="${dir}" align="${align}" class="inset" bgcolor="${accent}" style="padding:25px 30px;background-image:linear-gradient(115deg,#222441,${accent});color:#fff;border-radius:18px 18px 0 0;direction:${dir};text-align:${align}">
-<div style="font-size:14px;font-weight:600"><span aria-hidden="true" dir="ltr" style="display:inline-block; margin-${edge === "left" ? "right" : "left"}:8px">${mark}</span>${esc(settings().senderName)}</div>
-<h1 style="margin:14px 0 0;font-size:26px;line-height:1.2">${esc(o.heading)}</h1>
-</td></tr>
-<tr><td class="inset" dir="${dir}" align="${align}" style="padding:26px 30px">
-<p style="margin:0 0 18px">${esc(t(lang, "hi", { name: o.person }))}<br>${esc(o.intro)}</p>
-<div style="background:${tint};border-${edge}:4px solid ${accent};border-radius:10px;padding:14px 16px">
-<h2 dir="auto" style="margin:0 0 4px;font-size:19px;line-height:1.35">${esc(o.downtime)}</h2>
-<div style="color:${accent};font-weight:600">${when}</div></div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" dir="${dir}" style="background:${paper}"><tr><td align="center" style="padding:28px 16px">
+<table role="presentation" width="100%" dir="${dir}" cellpadding="0" cellspacing="0" style="max-width:560px;table-layout:fixed;direction:${dir};text-align:${align}">
+<tr><td dir="${dir}" align="${align}" style="padding:0 4px 16px;font-size:15px;font-weight:600;color:${ink}"><span aria-hidden="true" dir="ltr" style="display:inline-block;margin-${gap}:8px">${mark}</span>${esc(settings().senderName)}</td></tr>
+<tr><td><table role="presentation" width="100%" dir="${dir}" cellpadding="0" cellspacing="0" style="table-layout:fixed;background:#ffffff;border:1px solid ${line};border-radius:12px;direction:${dir};text-align:${align};word-wrap:break-word;overflow-wrap:anywhere;line-height:1.55;font-size:15px">
+<tr><td class="inset" lang="${lang}" dir="${dir}" align="${align}" style="padding:30px 32px">
+<h1 style="margin:0;font-size:24px;line-height:1.25;font-weight:600">${esc(o.heading)}</h1>
+<p style="margin:12px 0 22px;color:${ink}">${esc(t(lang, "hi", { name: o.person }))}<br>${esc(o.intro)}</p>
+<div style="background:${paper};border-radius:10px;padding:16px 18px">
+<h2 dir="auto" style="margin:0 0 4px;font-size:18px;line-height:1.35;font-weight:600">${esc(o.downtime)}</h2>
+<div style="color:${mute};font-variant-numeric:tabular-nums">${when}</div></div>
 ${text("purpose", o.purpose)}${text("meaning", o.meaning)}
-${affected ? `<h3 style="margin:21px 0 0;font-size:15px">${esc(t(lang, "services"))} (${rows.length})</h3>
+${affected ? `<p style="margin:22px 0 0">${label("services")} <span style="color:${mute};font-size:13px">(${rows.length})</span></p>
 <table role="presentation" dir="${dir}" width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed;font-size:14px;text-align:${align}">${affected}</table>${affectedMore}` : ""}
-${facts ? `<div style="margin-top:12px">${facts}</div>` : ""}
-<div style="margin-top:24px;text-align:center">${action}${o.approveUrl ? note("approveNote") : ""}${o.ics ? note("icsNote") : ""}</div>
-${o.approveUrl ? `<p style="margin:18px 0 0;text-align:center;font-size:13px"><a href="${esc(link)}" style="color:${accent}">${esc(t(lang, "footer"))}</a></p>` : ""}
-</td></tr></table></td></tr></table></body></html>`
+${facts ? `<div style="margin-top:14px">${facts}</div>` : ""}
+<div style="margin-top:28px;text-align:center">${action}${o.approveUrl ? note("approveNote") : ""}${o.ics ? note("icsNote") : ""}</div>
+</td></tr></table></td></tr>
+${o.approveUrl ? `<tr><td align="center" style="padding:18px 4px 0;font-size:13px"><a href="${esc(link)}" style="color:${mute}">${esc(t(lang, "footer"))}</a></td></tr>` : ""}
+</table></td></tr></table></body></html>`
 }
 
 // ---------------------------------------------------------------- calendar invite
