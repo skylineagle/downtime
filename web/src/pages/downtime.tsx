@@ -55,19 +55,29 @@ function Detail({ d }: { d: Downtime }) {
     queryFn: () => fetchOverlaps(targetIds, d.start, d.end, d.id),
   })
 
+  const facts = (
+    <Facts contact={contact} mailSubject={d.name} rollback={d.rollback_minutes} end={d.end} hideRollback
+      tags={tags.map((tg) => ({ key: tg.id, name: tg.name }))} />
+  )
+
   return (
     <div className="page detail-page">
       <article className="detail">
         <Link to="/" className="back"><span className="flip">←</span> {t('detail.back')}</Link>
         <header className="d-head">
-          <StatusPill d={d} full />
-          <h1 className="d-title"><bdi>{d.name}</bdi></h1>
-          <WhenLine start={d.start} end={d.end} />
-          <p className="d-by muted">
-            {d.expand?.creator && t('detail.plannedBy', { name: d.expand.creator.name })}
-            {aps.length > 0 && d.status !== 'draft' && <> · {t('dash.approvedCount', { ok, of: aps.length })}</>}
-          </p>
-          {admin && <AdminBar d={d} onSheet={open} />}
+          <div className="d-head-main">
+            <StatusPill d={d} full />
+            <h1 className="d-title"><bdi>{d.name}</bdi></h1>
+            <WhenLine start={d.start} end={d.end} rollback={d.rollback_minutes} />
+            <p className="d-by muted">
+              {d.expand?.creator && t('detail.plannedBy', { name: d.expand.creator.name })}
+              {aps.length > 0 && d.status !== 'draft' && <> · {t('dash.approvedCount', { ok, of: aps.length })}</>}
+            </p>
+          </div>
+          <div className="d-head-acts">
+            <MyDecision d={d} />
+            {admin && <AdminBar d={d} onSheet={open} />}
+          </div>
         </header>
 
         {d.status === 'draft' && <p className="note">{t('detail.draftNote')}</p>}
@@ -79,43 +89,45 @@ function Detail({ d }: { d: Downtime }) {
           </p>
         )}
         {admin && d.status === 'attention' && <AttentionPanel d={d} onSheet={open} />}
-        <MyDecision d={d} />
 
-        {(d.purpose?.trim() || d.meaning?.trim()) && (
-          <section className="prose-d">
-            {d.purpose?.trim() && <><h2 className="sec-h">{t('detail.purpose')}</h2><MoreText text={d.purpose} /></>}
-            {d.meaning?.trim() && <><h2 className="sec-h">{t('detail.meaning')}</h2><MoreText text={d.meaning} /></>}
-          </section>
-        )}
+        <div className="d-body">
+          <div className="d-main">
+            {(d.purpose?.trim() || d.meaning?.trim()) && (
+              <section className="prose-d">
+                {d.purpose?.trim() && <div><h2 className="sec-h">{t('detail.purpose')}</h2><MoreText text={d.purpose} /></div>}
+                {d.meaning?.trim() && <div><h2 className="sec-h">{t('detail.meaning')}</h2><MoreText text={d.meaning} /></div>}
+              </section>
+            )}
 
-        <Facts contact={contact} mailSubject={d.name} rollback={d.rollback_minutes} end={d.end}
-          tags={tags.map((tg) => ({ key: tg.id, name: tg.name }))} />
-
-        {systems.length > 0 && (
-          <section aria-labelledby="sys-h">
-            <h2 className="sec-h" id="sys-h">{t('detail.whatsAffected')}</h2>
-            {overlaps.map((o) => (
-              <Link key={o.id + o.target} to={`/downtimes/${o.id}`} className="ovl">
-                {t('detail.overlap', { target: systems.find((a) => a.target === o.target)?.expand?.target?.name ?? '', name: o.name, when: f.day(o.start) })}
-              </Link>
-            ))}
-            <BigList items={systems} label={t('detail.servicesSearch')}
-              searchText={(a) => [a.expand?.target?.name, a.note, a.expand?.severity?.name_en, a.expand?.severity?.name_he].join(' ')}>
-              {(visible) => (
-                <ul className="systems">
-                  {visible.map((a) => (
-                    <SystemItem key={a.id} name={a.expand?.target?.name} color={a.expand?.severity?.color}
-                      severity={f.severity(a.expand?.severity)} note={a.note} />
-                  ))}
-                </ul>
-              )}
-            </BigList>
-          </section>
-        )}
-
-        <Approvals d={d} onRecord={(p) => open('record', p)} />
-        <Informed d={d} />
-        <ActivityFeed d={d} activity={activity} />
+            {systems.length > 0 && (
+              <section aria-labelledby="sys-h">
+                <h2 className="sec-h" id="sys-h">{t('detail.whatsAffected')} <span className="count">{systems.length}</span></h2>
+                {overlaps.map((o) => (
+                  <Link key={o.id + o.target} to={`/downtimes/${o.id}`} className="ovl">
+                    {t('detail.overlap', { target: systems.find((a) => a.target === o.target)?.expand?.target?.name ?? '', name: o.name, when: f.day(o.start) })}
+                  </Link>
+                ))}
+                <BigList items={systems} size={6} label={t('detail.servicesSearch')}
+                  searchText={(a) => [a.expand?.target?.name, a.note, a.expand?.severity?.name_en, a.expand?.severity?.name_he].join(' ')}>
+                  {(visible) => (
+                    <ul className="systems">
+                      {visible.map((a) => (
+                        <SystemItem key={a.id} name={a.expand?.target?.name} color={a.expand?.severity?.color}
+                          severity={f.severity(a.expand?.severity)} note={a.note} />
+                      ))}
+                    </ul>
+                  )}
+                </BigList>
+              </section>
+            )}
+            <ActivityFeed d={d} activity={activity} />
+          </div>
+          <aside className="d-side">
+            <Approvals d={d} onRecord={(p) => open('record', p)} />
+            <Informed d={d} />
+            {facts}
+          </aside>
+        </div>
       </article>
       <ActionSheets d={d} open={sheet} person={person} onClose={() => setSheet(null)} />
     </div>
@@ -287,8 +299,10 @@ function MyDecision({ d }: { d: Downtime }) {
   if (me.state === 'pending' || !me.state || changing) {
     return (
       <section className="panel decide" aria-labelledby="decide-h">
-        <h2 id="decide-h">{t('detail.canGoAhead')}</h2>
-        {by && <p className="muted">{t('dash.requestedBy', { name: by })}</p>}
+        <div>
+          <h2 id="decide-h">{t('detail.canGoAhead')}</h2>
+          {by && <p className="muted d-req">{t('dash.requestedBy', { name: by })}</p>}
+        </div>
         <div className="btns">
           <button type="button" className="btn primary" disabled={!!busy} onClick={() => go('approved')}>{t('act.approve')}</button>
           <button type="button" className="btn" disabled={!!busy} onClick={() => go('rejected')}>{t('act.decline')}</button>
@@ -356,24 +370,28 @@ function PersonRow({ p, d, onRecord }: { p: Participant; d: Downtime; onRecord?:
     qc.invalidateQueries({ queryKey: ['downtimes'] })
   })
   return (
-    <li className="person">
+    <li className={`person ps-row-${state}`}>
       <Av name={u?.name} />
       <span className="pm">
         <b><bdi>{u?.name || u?.email}</bdi>{p.user === user?.id && <> <small>({t('common.you')})</small></>}</b>
-        {line.length > 0 && <small>{line.map((x, i) => <span key={i}>{i > 0 && ' · '}{x}</span>)}</small>}
+        {(line.length > 0 || canAct || canUndo) && (
+          <small>
+            {line.map((x, i) => <span key={i}>{i > 0 && ' · '}{x}</span>)}
+            {canAct ? (
+              <span className="p-acts">
+                <button type="button" className="link sm" onClick={() => onRecord?.(p)}>{t('act.record')}</button>
+                <button type="button" className="link sm" disabled={!!busy} onClick={again}>{t('act.sendAgain')}</button>
+              </span>
+            ) : canUndo ? (
+              <span className="p-acts">
+                <button type="button" className="link sm" disabled={!!busy} onClick={undoRecorded}>{t('x.undoRecorded')}</button>
+              </span>
+            ) : null}
+          </small>
+        )}
         {state === 'rejected' && p.reason && <q>{p.reason}</q>}
       </span>
       <span className={`pst ps-${state}`}>{t(`pstate.${state}` as MessageKey)}</span>
-      {canAct ? (
-        <span className="p-acts">
-          <button type="button" className="link sm" onClick={() => onRecord?.(p)}>{t('act.record')}</button>
-          <button type="button" className="link sm" disabled={!!busy} onClick={again}>{t('act.sendAgain')}</button>
-        </span>
-      ) : canUndo ? (
-        <span className="p-acts">
-          <button type="button" className="link sm" disabled={!!busy} onClick={undoRecorded}>{t('x.undoRecorded')}</button>
-        </span>
-      ) : <span />}
     </li>
   )
 }
@@ -397,7 +415,7 @@ function Approvals({ d, onRecord }: { d: Downtime; onRecord: (p: Participant) =>
       <h2 className="sec-h" id="ap-h">{t('detail.approvals')} <span className="count">{ok}/{aps.length}</span></h2>
       {(
         <>
-          <BigList items={items} size={12} label={t('detail.approversSearch')} searchText={(it) => it.kind === 'p'
+          <BigList items={items} size={8} label={t('detail.approversSearch')} searchText={(it) => it.kind === 'p'
             ? [it.p.expand?.user?.name, it.p.expand?.user?.email].join(' ')
             : [it.name, ...groups.get(it.name)!.flatMap((m) => [m.expand?.user?.name, m.expand?.user?.email])].join(' ')}>
           {(visible) => <ul className="people">
@@ -445,7 +463,7 @@ function Informed({ d }: { d: Downtime }) {
       <h2 className="sec-h" id="inf-h">{t('detail.informed')}</h2>
       {(
         <>
-          <BigList items={chips} size={24} label={t('detail.peopleSearch')} searchText={(c) => c.search}>
+          <BigList items={chips} size={12} label={t('detail.peopleSearch')} searchText={(c) => c.search}>
             {(visible) => <ul className="chips">{visible.map((c) => <li key={c.key} className="chip" title={c.title}><bdi>{c.label}</bdi></li>)}</ul>}
           </BigList>
         </>
@@ -461,7 +479,7 @@ function ActivityFeed({ d, activity }: { d: Downtime; activity: Activity[] }) {
   const { t } = useI18n()
   const f = useFormat()
   const qc = useQueryClient()
-  const [limit, setLimit] = useState(10)
+  const [limit, setLimit] = useState(1)
   const [text, setText] = useState('')
   const { run, busy } = useAction()
 
@@ -493,8 +511,8 @@ function ActivityFeed({ d, activity }: { d: Downtime; activity: Activity[] }) {
   }
 
   return (
-    <section aria-labelledby="act-h">
-      <h2 className="sec-h" id="act-h">{t('detail.activity')}</h2>
+    <section className="d-activity" aria-labelledby="act-h">
+      <h2 className="sec-h" id="act-h">{t('detail.activity')} {activity.length > 0 && <span className="count">{activity.length}</span>}</h2>
       {user?.role !== 'viewer' || participants(d).some((p) => p.user === user?.id) ? (
         <form className="comment" onSubmit={post}>
           <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t('detail.commentPh')} aria-label={t('detail.commentPh')} />
@@ -512,7 +530,9 @@ function ActivityFeed({ d, activity }: { d: Downtime; activity: Activity[] }) {
           </li>
         ))}
       </ol>
-      {limit < activity.length && <button type="button" className="link sm more-link" onClick={() => setLimit(limit + 10)}>{t('detail.older')}</button>}
+      {limit < activity.length && <button type="button" className="link sm more-link" onClick={() => setLimit(limit + 10)}>
+        {limit === 1 ? t('detail.allActivity', { n: activity.length }) : t('detail.older')}
+      </button>}
     </section>
   )
 }

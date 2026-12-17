@@ -10,26 +10,30 @@ import { useFormat, useI18n } from '@/lib/i18n'
 type When = Date | string | undefined
 
 /** "Tuesday 18 March · 20:00–22:00 · 2h" */
-export function WhenLine({ start, end, className = 'd-when' }: { start: When; end: When; className?: string }) {
+export function WhenLine({ start, end, rollback, className = 'd-when' }: { start: When; end: When; rollback?: number; className?: string }) {
   const { t } = useI18n()
   const f = useFormat()
+  const rollbackAt = (e: Date | string, m: number) => f.hm(new Date(new Date(e).getTime() - m * 60000))
   const minutes = start && end ? (new Date(end).getTime() - new Date(start).getTime()) / 60000 : 0
   return (
     <p className={className}>
       {start
-        ? <>{f.longDay(start)} · <Num>{f.hm(start)}–{f.hm(end!)}</Num>{minutes > 0 && <> · {f.duration(minutes)}</>}</>
+        ? <>{f.longDay(start)} · <Num>{f.hm(start)}–{f.hm(end!)}</Num>{minutes > 0 && <> · {f.duration(minutes)}</>}
+            {!!rollback && end && <span className="d-rb"> · {t('detail.rollbackBy', { time: '' })}<Num>{rollbackAt(end, rollback)}</Num></span>}</>
         : t('common.tbd')}
     </p>
   )
 }
 
 /** Contact, rollback and tags as a definition list. */
-export function Facts({ contact, mailSubject, rollback, end, tags }: {
+export function Facts({ contact, mailSubject, rollback, end, tags, hideRollback }: {
   contact?: { name?: string; email?: string } | null
   mailSubject?: string
   rollback?: number
   end: When
   tags: { key: string; name: string }[]
+  /** The downtime page shows rollback in its time line instead. */
+  hideRollback?: boolean
 }) {
   const { t } = useI18n()
   const f = useFormat()
@@ -47,14 +51,14 @@ export function Facts({ contact, mailSubject, rollback, end, tags }: {
           </dd>
         </div>
       )}
-      <div>
+      {!hideRollback && <div>
         <dt>{t('form.rollback')}</dt>
         <dd>
           {rollback
             ? <>{t('detail.rollback', { len: f.duration(rollback) })}{end && <> · {t('detail.rollbackBy', { time: '' })}<Num>{f.hm(new Date(new Date(end).getTime() - rollback * 60000))}</Num></>}</>
             : t('form.rollbackNone')}
         </dd>
-      </div>
+      </div>}
       {tags.length > 0 && (
         <div>
           <dt>{t('form.tags')}</dt>

@@ -53,6 +53,7 @@ test('approver undoes an answer from home and from the downtime page', async ({ 
   await expect(dana.getByText(/You answered: Approved/)).toBeVisible()
   await dana.locator('.tst-action').filter({ hasText: 'Undo' }).last().click()
   await expect(button(dana, 'Approve')).toBeVisible()
+  await dana.getByRole('button', { name: /Show more/ }).click()
   await expect(dana.getByText(/took back their answer/)).toHaveCount(3)
   await button(dana, 'Decline').click()
   await button(dana, 'Change').click()
