@@ -96,7 +96,7 @@ export const SheetClose = D.Close
 /* ------------------------------------------------------------------ menu */
 
 export interface MenuItem {
-  label: string
+  label: ReactNode
   onSelect: () => void
   danger?: boolean
   sep?: boolean // separator before this item

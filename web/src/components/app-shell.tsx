@@ -1,8 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Link, NavLink, useLocation, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import { initials, Menu } from '@/components/bits'
 import { isAdmin, logout, updateMe, useUser } from '@/lib/auth'
 import { useI18n, type MessageKey } from '@/lib/i18n'
+import './app-shell.css'
 
 const THEME_KEY = 'downtime.theme'
 
@@ -69,6 +70,23 @@ export function LanguageButton({ className = 'link sm' }: { className?: string }
   )
 }
 
+const icons = {
+  plan: 'M12 5v14M5 12h14',
+  settings: 'M4 7h6m4 0h6M4 17h10m4 0h2M10 4v6m6 4v6',
+  theme: 'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z',
+  language: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M2 12h20M12 2q-8 10 0 20 8-10 0-20',
+  logout: 'M10 4H4v16h6M9 12h12m-5-5 5 5-5 5',
+}
+
+function ShellIcon({ name }: { name: keyof typeof icons }) {
+  return (
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+      <path d={icons[name]} />
+    </svg>
+  )
+}
+
 const NAV: { to: string; key: MessageKey; admin?: boolean }[] = [
   { to: '/', key: 'nav.downtimes' },
   { to: '/calendar', key: 'nav.calendar' },
@@ -91,23 +109,25 @@ export function AppShell({ children }: { children: ReactNode }) {
   const onDowntime = loc.pathname.startsWith('/downtimes')
 
   return (
-    <div className="frame">
-      <header className="top">
-        <Link to="/" className="word">{t('app')}</Link>
-        <nav className="mainnav" aria-label={t('nav.downtimes')}>
-          {NAV.filter((n) => !n.admin || admin).map((n) => (
-            <NavLink key={n.to} to={n.to} end={n.to === '/'}
-              className={({ isActive }) => `nav ${isActive || (n.to === '/' && onDowntime) ? 'on' : ''}`}>
-              {t(n.key)}
-            </NavLink>
-          ))}
+    <div className="app-shell">
+      <header className="shell-bar">
+        <Link to="/" className="shell-brand"><Logo className="shell-logo" /></Link>
+        <nav className="switchboard" aria-label={t('app')}>
+          {NAV.filter((n) => !n.admin || admin).map(({ to, key }) => {
+            const current = loc.pathname === to || (to === '/' ? onDowntime : loc.pathname.startsWith(to + '/'))
+            return (
+              <Link key={to} to={to} aria-current={current ? 'page' : undefined}>
+                {t(key)}
+              </Link>
+            )
+          })}
         </nav>
-        <div className="right">
-          {user?.role === 'viewer' && <span className="badge">{t('role.viewerBadge')}</span>}
+        <div className="shell-account">
+          {user?.role === 'viewer' && <span className="shell-viewer">{t('role.viewerBadge')}</span>}
           {admin && (
-            <Link to="/downtimes/new" className="btn primary plan" aria-label={t('nav.plan')}>
-              <span className="plus" aria-hidden="true">+</span>
-              <span className="pl">{t('nav.plan')}</span>
+            <Link to="/downtimes/new" className="shell-plan" aria-label={t('nav.plan')}>
+              <ShellIcon name="plan" />
+              <span>{t('nav.plan')}</span>
             </Link>
           )}
           <Menu
@@ -118,15 +138,15 @@ export function AppShell({ children }: { children: ReactNode }) {
               </button>
             }
             items={[
-              { label: t('nav.settings'), onSelect: () => navigate('/settings') },
-              { label: dark ? t('x.lightMode') : t('x.darkMode'), onSelect: () => { toggleTheme(); setDark(!dark) } },
-              { label: lang === 'he' ? 'English' : 'עברית', onSelect: switchLang },
-              { label: t('nav.logout'), onSelect: () => logout(), sep: true },
+              { label: <><ShellIcon name="settings" />{t('nav.settings')}</>, onSelect: () => navigate('/settings') },
+              { label: <><ShellIcon name="theme" />{dark ? t('x.lightMode') : t('x.darkMode')}</>, onSelect: () => { toggleTheme(); setDark(!dark) } },
+              { label: <><ShellIcon name="language" />{lang === 'he' ? 'English' : 'עברית'}</>, onSelect: switchLang },
+              { label: <><ShellIcon name="logout" />{t('nav.logout')}</>, onSelect: () => logout(), sep: true },
             ]}
           />
         </div>
       </header>
-      <main key={loc.pathname} className="view enter">{children}</main>
+      <main key={loc.pathname} className="frame view enter">{children}</main>
     </div>
   )
 }
