@@ -155,7 +155,9 @@ export function MoreText({ text, className }: { text: string; className?: string
       <p ref={ref} id={id} dir="auto" className={cn('whitespace-pre-wrap wrap-anywhere', !open && 'line-clamp-4')}>{text}</p>
       {(clipped || open) && (
         <button type="button" className="link sm" aria-controls={id} aria-expanded={open} onClick={() => {
-          if (open && ref.current && ref.current.getBoundingClientRect().top < 64) ref.current.scrollIntoView({ block: 'start' })
+          // Folding a long text back up: bring its start back into view, below the sticky header.
+          const under = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0
+          if (open && ref.current && ref.current.getBoundingClientRect().top < under) ref.current.scrollIntoView({ block: 'start' })
           setOpen(!open)
         }}>{t(open ? 'detail.less' : 'detail.more')}</button>
       )}

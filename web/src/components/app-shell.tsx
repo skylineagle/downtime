@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { initials, Menu } from '@/components/bits'
 import { isAdmin, logout, updateMe, useUser } from '@/lib/auth'
@@ -87,6 +87,30 @@ function ShellIcon({ name }: { name: keyof typeof icons }) {
   )
 }
 
+/**
+ * Marks the sticky bar once the page has scrolled under it, so its backdrop and
+ * hairline show only when there is something to separate. Set on the element
+ * directly: a scroll never re-renders the shell.
+ */
+function useStuck() {
+  const ref = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    let stuck: boolean | undefined
+    const update = () => {
+      const now = window.scrollY > 2
+      if (now === stuck) return
+      stuck = now
+      el.toggleAttribute('data-stuck', now)
+    }
+    update()
+    window.addEventListener('scroll', update, { passive: true })
+    return () => window.removeEventListener('scroll', update)
+  }, [])
+  return ref
+}
+
 const NAV: { to: string; key: MessageKey; admin?: boolean }[] = [
   { to: '/', key: 'nav.downtimes' },
   { to: '/calendar', key: 'nav.calendar' },
@@ -106,44 +130,47 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [loc.pathname])
+  const barRef = useStuck()
   const onDowntime = loc.pathname.startsWith('/downtimes')
 
   return (
     <div className="app-shell">
-      <header className="shell-bar">
-        <Link to="/" className="shell-brand"><Logo className="shell-logo" /></Link>
-        <nav className="switchboard" aria-label={t('app')}>
-          {NAV.filter((n) => !n.admin || admin).map(({ to, key }) => {
-            const current = loc.pathname === to || (to === '/' ? onDowntime : loc.pathname.startsWith(to + '/'))
-            return (
-              <Link key={to} to={to} aria-current={current ? 'page' : undefined}>
-                {t(key)}
+      <header ref={barRef} className="shell-bar">
+        <div className="shell-in">
+          <Link to="/" className="shell-brand"><Logo className="shell-logo" /></Link>
+          <nav className="switchboard" aria-label={t('app')}>
+            {NAV.filter((n) => !n.admin || admin).map(({ to, key }) => {
+              const current = loc.pathname === to || (to === '/' ? onDowntime : loc.pathname.startsWith(to + '/'))
+              return (
+                <Link key={to} to={to} aria-current={current ? 'page' : undefined}>
+                  {t(key)}
+                </Link>
+              )
+            })}
+          </nav>
+          <div className="shell-account">
+            {user?.role === 'viewer' && <span className="shell-viewer">{t('role.viewerBadge')}</span>}
+            {admin && (
+              <Link to="/downtimes/new" className="shell-plan" aria-label={t('nav.plan')}>
+                <ShellIcon name="plan" />
+                <span>{t('nav.plan')}</span>
               </Link>
-            )
-          })}
-        </nav>
-        <div className="shell-account">
-          {user?.role === 'viewer' && <span className="shell-viewer">{t('role.viewerBadge')}</span>}
-          {admin && (
-            <Link to="/downtimes/new" className="shell-plan" aria-label={t('nav.plan')}>
-              <ShellIcon name="plan" />
-              <span>{t('nav.plan')}</span>
-            </Link>
-          )}
-          <Menu
-            header={<>{user?.name}<small><bdi dir="ltr">{user?.email}</bdi> · {user ? t(`role.${user.role}`) : ''}</small></>}
-            trigger={
-              <button type="button" className="avatar" aria-label={user?.name || t('nav.settings')}>
-                {initials(user?.name)}
-              </button>
-            }
-            items={[
-              { label: <><ShellIcon name="settings" />{t('nav.settings')}</>, onSelect: () => navigate('/settings') },
-              { label: <><ShellIcon name="theme" />{dark ? t('x.lightMode') : t('x.darkMode')}</>, onSelect: () => { toggleTheme(); setDark(!dark) } },
-              { label: <><ShellIcon name="language" />{lang === 'he' ? 'English' : 'עברית'}</>, onSelect: switchLang },
-              { label: <><ShellIcon name="logout" />{t('nav.logout')}</>, onSelect: () => logout(), sep: true },
-            ]}
-          />
+            )}
+            <Menu
+              header={<>{user?.name}<small><bdi dir="ltr">{user?.email}</bdi> · {user ? t(`role.${user.role}`) : ''}</small></>}
+              trigger={
+                <button type="button" className="avatar" aria-label={user?.name || t('nav.settings')}>
+                  {initials(user?.name)}
+                </button>
+              }
+              items={[
+                { label: <><ShellIcon name="settings" />{t('nav.settings')}</>, onSelect: () => navigate('/settings') },
+                { label: <><ShellIcon name="theme" />{dark ? t('x.lightMode') : t('x.darkMode')}</>, onSelect: () => { toggleTheme(); setDark(!dark) } },
+                { label: <><ShellIcon name="language" />{lang === 'he' ? 'English' : 'עברית'}</>, onSelect: switchLang },
+                { label: <><ShellIcon name="logout" />{t('nav.logout')}</>, onSelect: () => logout(), sep: true },
+              ]}
+            />
+          </div>
         </div>
       </header>
       <main key={loc.pathname} className="frame view enter">{children}</main>

@@ -576,7 +576,7 @@
   .form.wiz-page { max-width: none; }
   .wiz { display: grid; grid-template-columns: 156px minmax(0, 1fr); gap: 44px; align-items: start; }
   .wiz-main { min-width: 0; }
-  .stepper { position: sticky; top: 24px; padding-top: 22px; }
+  .stepper { position: sticky; top: calc(var(--shell-h, 0px) + 24px); padding-top: 22px; }
   .stepper ol { display: grid; gap: 4px; position: relative; z-index: 1; }
   .st-of { display: none; }
   .st button { display: flex; gap: 10px; align-items: center; width: 100%; text-align: start; padding: 6px 0; border-radius: var(--r); color: var(--mute); font-size: 15px; }
@@ -595,7 +595,7 @@
   .st-rail { position: absolute; inset-inline-start: 11.25px; top: 40px; bottom: 18px; width: 1.5px; background: var(--line); }
   .st-fill { position: absolute; inset: 0; background: var(--ink2); transform-origin: top; }
 
-  .wstep { border-top: 1px solid var(--line); scroll-margin-top: 24px; }
+  .wstep { border-top: 1px solid var(--line); scroll-margin-top: 8px; }
   .wstep-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 24px; }
   .wstep-h h2 { font: var(--h2); display: flex; align-items: center; gap: 10px; outline: none; border-radius: 4px; }
   .wstep-h h2:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
