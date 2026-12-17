@@ -115,7 +115,6 @@ function Detail({ d }: { d: Downtime }) {
 
         <Approvals d={d} onRecord={(p) => open('record', p)} />
         <Informed d={d} />
-        {d.status === 'finished' && <Handoff d={d} activity={activity} />}
         <ActivityFeed d={d} activity={activity} />
       </article>
       <ActionSheets d={d} open={sheet} person={person} onClose={() => setSheet(null)} />
@@ -455,52 +454,7 @@ function Informed({ d }: { d: Downtime }) {
   )
 }
 
-/* ------------------------------------------------------------------ handoff + activity */
-
-function Handoff({ d, activity }: { d: Downtime; activity: Activity[] }) {
-  const user = useUser()
-  const { t } = useI18n()
-  const qc = useQueryClient()
-  const { run, busy } = useAction()
-  const [text, setText] = useState('')
-  const [open, setOpen] = useState(false)
-  const saved = activity.find((a) => a.type === 'handoff')
-  const edit = () => {
-    setText(saved?.text ?? '')
-    setOpen(true)
-  }
-  const save = async () => {
-    const ok = await run('handoff', () => pb.send(`/api/downtimes/${d.id}/handoff`, { method: 'POST', body: { text: text.trim() } }),
-      saved ? t('handoff.updated') : undefined)
-    if (ok) {
-      if (!saved) celebrate('handoff', t('stamp.handoff'), d.name)
-      setOpen(false)
-      qc.invalidateQueries({ queryKey: ['activity', d.id] })
-    }
-  }
-  return (
-    <section className="handoff" aria-labelledby="ho-h">
-      <h2 className="sec-h" id="ho-h">{t('handoff.title')}</h2>
-      {open ? (
-        <div className="mt-3 grid gap-2.5">
-          <label htmlFor="handoff" className="sr">{t('handoff.title')}</label>
-          <textarea id="handoff" rows={3} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} autoFocus />
-          <div className="flex gap-2">
-            <button type="button" className="btn" disabled={!!busy || !text.trim()} onClick={save}>{t('handoff.save')}</button>
-            {saved && <button type="button" className="btn ghost" onClick={() => setOpen(false)}>{t('common.cancel')}</button>}
-          </div>
-        </div>
-      ) : (
-        <>
-          {saved ? <p>{saved.text}</p> : <p className="muted">{t('handoff.hint')}</p>}
-          {isAdmin(user) && (saved
-            ? <button type="button" className="link mt-2.5" onClick={edit}>{t('handoff.edit')}</button>
-            : <button type="button" className="link mt-2.5" onClick={() => setOpen(true)}>{t('x.addHandoff')}</button>)}
-        </>
-      )}
-    </section>
-  )
-}
+/* ------------------------------------------------------------------ activity */
 
 function ActivityFeed({ d, activity }: { d: Downtime; activity: Activity[] }) {
   const user = useUser()
@@ -552,7 +506,7 @@ function ActivityFeed({ d, activity }: { d: Downtime; activity: Activity[] }) {
           <li key={a.id}>
             <span className="a-t">
               {describe(a)}
-              {a.type !== 'handoff' && a.text && <small>{a.type === 'comment' ? a.text : `“${a.text}”`}</small>}
+              {a.text && <small>{a.type === 'comment' ? a.text : `“${a.text}”`}</small>}
             </span>
             <time dateTime={a.created}>{f.day(a.created)} <Num>{f.hm(a.created)}</Num></time>
           </li>

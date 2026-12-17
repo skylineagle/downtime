@@ -422,7 +422,6 @@
   .a-t { min-width: 0; overflow-wrap: anywhere; }
   .a-t small { display: block; font-size: 14px; white-space: pre-wrap; }
   .feed time { color: var(--mute); font-size: 13.5px; white-space: nowrap; }
-  .handoff p { max-width: 62ch; white-space: pre-wrap; }
   .more-link { margin-top: 8px; }
   .biglist-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; }
   .biglist-bar .search { flex: 1 1 200px; }

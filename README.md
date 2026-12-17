@@ -24,7 +24,7 @@ Resending an approval request replaces its previous link. Approvers can change t
 
 Use **Details**, **Schedule**, **Impact** and **People** to create or copy a downtime. Schedule uses local time and supports exact entry, 15-minute adjustments and duration presets. Changing the start keeps the selected duration. You can move between steps and save a draft from any step. Editing an existing record keeps all fields on one page.
 
-The dashboard ring counts people who responded, including those who declined. Check the status badge to see whether the window is approved. Once a window finishes, an admin can save a handoff note in Activity and edit it later; each edit is logged. Everyone with access to that downtime can read the note.
+The dashboard ring counts people who responded, including those who declined. Check the status badge to see whether the window is approved.
 
 Downtime notifications default to Hebrew with right-to-left formatting. A recipient’s saved language takes priority. Admins can change **Settings → App defaults → Default email language** independently of the interface. The SMTP test follows the same preference.
 

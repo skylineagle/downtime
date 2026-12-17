@@ -228,37 +228,3 @@ routerAdd("POST", "/api/me/password", (e) => {
   $app.save(u)
   return $apis.recordAuthResponse(e, u, "password")
 }, $apis.requireAuth("users"))
-
-// A single, attributed closing note for a finished window. Comments stay separate.
-// Saving again edits the note in place and logs who edited it.
-routerAdd("POST", "/api/downtimes/{id}/handoff", (e) => {
-  const lib = require(`${__hooks}/lib.js`)
-  lib.adminOnly(e)
-  const id = e.request.pathValue("id")
-  const text = String(e.requestInfo().body.text || "").trim()
-  if (!text || text.length > 2000) throw new BadRequestError("Enter a note of up to 2000 characters.")
-  $app.runInTransaction((app) => {
-    const d = app.findRecordById("downtimes", id)
-    if (d.getString("status") !== "finished") throw new BadRequestError("The window has not finished.")
-    const notes = app.findRecordsByFilter("activity", "downtime = {:id} && type = 'handoff'", "", 1, 0, { id })
-    const activity = app.findCollectionByNameOrId("activity")
-    if (notes.length) {
-      if (notes[0].getString("text") === text) return
-      notes[0].set("text", text)
-      app.save(notes[0])
-      const ev = new Record(activity)
-      ev.set("downtime", id)
-      ev.set("actor", e.auth.id)
-      ev.set("type", "handoff_edited")
-      app.save(ev)
-      return
-    }
-    const note = new Record(activity)
-    note.set("downtime", id)
-    note.set("actor", e.auth.id)
-    note.set("type", "handoff")
-    note.set("text", text)
-    app.save(note)
-  })
-  return e.noContent(204)
-}, $apis.requireAuth("users"))

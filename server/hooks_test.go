@@ -272,27 +272,3 @@ func TestUndoGoAhead(t *testing.T) {
 		t.Fatalf("undo after start time: %d", code)
 	}
 }
-
-func TestHandoffEdit(t *testing.T) {
-	f := newFixture(t)
-	_, userTok := f.user("dana@example.com", "user")
-	d := f.downtime(time.Now().Add(-2*time.Hour), "finished")
-	path := "/api/downtimes/" + d.Id + "/handoff"
-	if code, _ := f.call("POST", path, f.admin, `{"text":"All good"}`); code != 204 {
-		t.Fatalf("save: %d", code)
-	}
-	if code, _ := f.call("POST", path, userTok, `{"text":"Mine"}`); code != 403 {
-		t.Fatalf("non-admin edit: %d", code)
-	}
-	if code, _ := f.call("POST", path, f.admin, `{"text":"All good, one port flapped"}`); code != 204 {
-		t.Fatalf("edit: %d", code)
-	}
-	notes, _ := f.app.FindRecordsByFilter("activity", "downtime = {:d} && type = 'handoff'", "", 0, 0, map[string]any{"d": d.Id})
-	if len(notes) != 1 || notes[0].GetString("text") != "All good, one port flapped" {
-		t.Fatalf("want one edited note, got %d", len(notes))
-	}
-	ev := f.events(d)
-	if !has(ev, "handoff_edited") {
-		t.Fatalf("no handoff_edited event: %v", ev)
-	}
-}
