@@ -6,7 +6,7 @@ const adminEmail = 'noa.peretz@corp.local'
 
 test('sends an SMTP test from Settings only to the signed-in admin', async ({ page }) => {
   await login(page)
-  await page.goto('/settings')
+  await page.goto('/settings?tab=smtp')
   const card = page.locator('section').filter({ has: page.getByRole('heading', { name: 'SMTP test' }) })
   await expect(card.getByText(adminEmail)).toBeVisible()
   await page.route(endpoint, route => route.continue({
@@ -25,14 +25,14 @@ test('sends an SMTP test from Settings only to the signed-in admin', async ({ pa
 test('rejects unauthenticated and non-admin SMTP tests', async ({ page }) => {
   expect((await page.request.post(endpoint)).status()).toBe(401)
   await login(page, 'okatz')
-  await page.goto('/settings')
+  await page.goto('/settings?tab=smtp')
   await expect(page.getByRole('heading', { name: 'SMTP test' })).toHaveCount(0)
   expect((await page.request.post(endpoint, { headers: await authHeaders(page) })).status()).toBe(403)
 })
 
 test('reports disabled SMTP and relay failures with safe retry guidance', async ({ page }) => {
   await login(page)
-  await page.goto('/settings')
+  await page.goto('/settings?tab=smtp')
   const card = page.locator('section').filter({ has: page.getByRole('heading', { name: 'SMTP test' }) })
   const send = card.getByRole('button', { name: 'Send test email' })
 

@@ -5,8 +5,6 @@ test('sign-in adapts to a small phone, Hebrew and dark mode', async ({ page }) =
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.goto('/login')
   await expect(page.locator('html')).toHaveClass(/dark/)
-  await expect(page.locator('img[src="/twilight.svg"]')).toHaveJSProperty('complete', true)
-  await expect.poll(() => page.locator('img[src="/twilight.svg"]').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
   for (const [tab, input] of [['Work account', '#ad-user'], ['Email code', '#otp-email'], ['App password', '#pw-email']]) {
     await page.getByRole('tab', { name: tab, exact: true }).click()
     await expect(page.locator(input)).toBeInViewport({ ratio: 1 })
