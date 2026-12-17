@@ -29,7 +29,23 @@ function toggleTheme() {
 
 export function Logo({ className = 'word' }: { className?: string }) {
   const { t } = useI18n()
-  return <span className={className}>{t('app')}</span>
+  return (
+    <span className={className} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45em' }}>
+      <LogoMark />
+      {t('app')}
+    </span>
+  )
+}
+
+/** Pause-window mark: a window frame holding a pause, second bar in the accent. */
+export function LogoMark({ size = '1.25em' }: { size?: string }) {
+  return (
+    <svg viewBox="0 0 32 32" width={size} height={size} aria-hidden="true" style={{ flex: 'none' }}>
+      <rect x="7" y="8" width="18" height="16" rx="3.5" fill="none" stroke="currentColor" strokeWidth="2.2" />
+      <rect x="12" y="12" width="2.6" height="8" rx="1" fill="currentColor" />
+      <rect x="17.4" y="12" width="2.6" height="8" rx="1" fill="var(--acc, #b4441f)" />
+    </svg>
+  )
 }
 
 /** Switch language: saved on the user (also used for their emails) when signed in. */
