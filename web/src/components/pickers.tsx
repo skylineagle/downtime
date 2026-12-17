@@ -1,15 +1,11 @@
-import { fieldSurface } from '@/components/ui/field-styles'
 import { useQuery } from '@tanstack/react-query'
-import { Check, ChevronsUpDown, Mail, Plus, Users, X } from 'lucide-react'
-import { useEffect, useState, type ClipboardEvent, type ReactNode } from 'react'
-import { UserAvatar } from '@/components/bits'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/animate-ui/components/radix/popover'
-import { Button } from '@/components/ui/button'
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
+import { Popover as P } from 'radix-ui'
+import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { initials, Sheet } from '@/components/bits'
 import { useI18n } from '@/lib/i18n'
 import { pb, type DirectoryPerson, type Group, type User } from '@/lib/pb'
 import { useGroups } from '@/lib/queries'
-import { cn, normalizeEmail } from '@/lib/utils'
+import { normalizeEmail } from '@/lib/utils'
 
 export function useDebounced<T>(value: T, ms = 200) {
   const [v, setV] = useState(value)
@@ -27,114 +23,94 @@ export interface CatalogItem {
   name: string
 }
 
-/** Single-select combobox over a catalog collection; typing a new name offers "Add". */
-export function CatalogCombobox({
-  items, value, onChange, placeholder, className, errorId,
-}: {
+/** Pick a system used before, or type a new one. Filters as you type. */
+export function SystemCombo({ items, value, onChange, placeholder, invalid, autoOpen }: {
   items: CatalogItem[]
   value: string
   onChange: (name: string) => void
   placeholder: string
-  errorId?: string
-  className?: string
+  invalid?: boolean
+  autoOpen?: boolean
 }) {
-  const { t } = useI18n()
-  const [open, setOpen] = useState(false)
+  const { t, dir } = useI18n()
+  const [open, setOpen] = useState(!!autoOpen)
   const [q, setQ] = useState('')
-  const exists = items.some((i) => i.name.toLowerCase() === q.trim().toLowerCase())
+  const [active, setActive] = useState(0)
+  const ql = q.trim().toLowerCase()
+  const matches = items.filter((i) => !ql || i.name.toLowerCase().includes(ql))
+  const exact = items.some((i) => i.name.toLowerCase() === ql)
+  const options = [...matches.map((i) => i.name), ...(ql && !exact ? [`__new__${q.trim()}`] : [])]
   const pick = (name: string) => {
-    onChange(name)
+    onChange(name.startsWith('__new__') ? name.slice(7) : name)
     setQ('')
     setOpen(false)
   }
+  const keys = (e: KeyboardEvent) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(a + 1, options.length - 1)) }
+    if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)) }
+    if (e.key === 'Enter') { e.preventDefault(); if (options[active]) pick(options[active]) }
+  }
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button type="button" variant="outline" role="combobox" aria-invalid={!!errorId} aria-describedby={errorId} className={cn(fieldSurface, 'h-11 justify-between font-normal', !value && 'text-muted-foreground', className)}>
-          <span className="truncate">{value || placeholder}</span>
-          <ChevronsUpDown className="opacity-50" />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className="w-(--radix-popover-trigger-width) min-w-64 p-0" align="start">
-        <Command>
-          <CommandInput placeholder={t('cat.searchPh')} value={q} onValueChange={setQ} />
-          <CommandList>
-            <CommandEmpty>{t('cat.nothing')}</CommandEmpty>
-            {q.trim() && !exists && (
-              <CommandGroup>
-                <CommandItem value={`__add__${q}`} onSelect={() => pick(q.trim())}>
-                  <Plus /> {t('cat.addNew', { name: q.trim() })}
-                </CommandItem>
-              </CommandGroup>
-            )}
-            {items.length > 0 && (
-              <CommandGroup heading={t('cat.usedBefore')}>
-                {items.map((i) => (
-                  <CommandItem key={i.id} value={i.name} onSelect={() => pick(i.name)}>
-                    <Check className={cn(value === i.name ? 'opacity-100' : 'opacity-0')} />
-                    {i.name}
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            )}
-          </CommandList>
-        </Command>
-      </PopoverContent>
-    </Popover>
+    <P.Root open={open} onOpenChange={(v) => { setOpen(v); setQ(''); setActive(0) }}>
+      <P.Trigger asChild>
+        <button type="button" className={`field ${value ? '' : 'ph'}`} aria-invalid={invalid || undefined} aria-haspopup="listbox">
+          <bdi className="min-w-0 truncate">{value || placeholder}</bdi>
+          <span aria-hidden="true">▾</span>
+        </button>
+      </P.Trigger>
+      <P.Portal>
+        <P.Content className="pop" align="start" sideOffset={6} dir={dir}>
+          <input value={q} onChange={(e) => { setQ(e.target.value); setActive(0) }} onKeyDown={keys}
+            placeholder={t('cat.searchPh')} aria-label={t('cat.searchPh')} autoComplete="off" autoFocus />
+          <div className="pop-list" role="listbox">
+            {matches.length > 0 && <p className="pop-h">{t('cat.usedBefore')}</p>}
+            {options.map((o, i) => (
+              <button key={o} type="button" role="option" aria-selected={o === value} data-active={i === active}
+                className={o.startsWith('__new__') ? 'acc' : undefined} onClick={() => pick(o)} onMouseEnter={() => setActive(i)}>
+                {o.startsWith('__new__') ? `+ ${t('cat.addNew', { name: o.slice(7) })}` : <bdi>{o}</bdi>}
+              </button>
+            ))}
+            {!options.length && <p className="muted pad">{t('cat.nothing')}</p>}
+          </div>
+        </P.Content>
+      </P.Portal>
+    </P.Root>
   )
 }
 
-/** Multi-select chips for tags (names); new names are created on save. */
-export function TagPicker({ items, value, onChange }: { items: CatalogItem[]; value: string[]; onChange: (names: string[]) => void }) {
+/** Tags: chips plus a dashed input; Enter or picking a suggestion adds. */
+export function TagInput({ items, value, onChange }: { items: CatalogItem[]; value: string[]; onChange: (names: string[]) => void }) {
   const { t } = useI18n()
-  const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const lower = value.map((v) => v.toLowerCase())
-  const add = (name: string) => {
-    if (!lower.includes(name.toLowerCase())) onChange([...value, name])
+  const add = (raw: string) => {
+    const name = raw.trim()
+    if (name && !lower.includes(name.toLowerCase())) onChange([...value, name])
     setQ('')
   }
-  const canAdd = q.trim() && !items.some((i) => i.name.toLowerCase() === q.trim().toLowerCase())
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <ul className="chips">
       {value.map((tag) => (
-        <span key={tag} className="flex items-center gap-1 rounded-full bg-secondary py-1 ps-3 pe-1.5 text-sm">
-          {tag}
-          <button type="button" aria-label={t('common.remove')} className="rounded-full p-0.5 hover:bg-background" onClick={() => onChange(value.filter((v) => v !== tag))}>
-            <X className="size-3.5" />
-          </button>
-        </span>
+        <li key={tag} className="chip">
+          <bdi>{tag}</bdi>
+          <button type="button" className="x" aria-label={`${t('common.remove')} ${tag}`} onClick={() => onChange(value.filter((v) => v !== tag))}>×</button>
+        </li>
       ))}
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <Button type="button" variant="ghost" size="sm" className="rounded-full text-muted-foreground">
-            <Plus /> {t('form.addTag')}
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent className="w-64 p-0" align="start">
-          <Command>
-            <CommandInput placeholder={t('cat.searchPh')} value={q} onValueChange={setQ} />
-            <CommandList>
-              <CommandEmpty>{t('cat.nothing')}</CommandEmpty>
-              {canAdd && (
-                <CommandGroup>
-                  <CommandItem value={`__add__${q}`} onSelect={() => add(q.trim())}>
-                    <Plus /> {t('cat.addNew', { name: q.trim() })}
-                  </CommandItem>
-                </CommandGroup>
-              )}
-              <CommandGroup>
-                {items.filter((i) => !lower.includes(i.name.toLowerCase())).map((i) => (
-                  <CommandItem key={i.id} value={i.name} onSelect={() => add(i.name)}>
-                    {i.name}
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            </CommandList>
-          </Command>
-        </PopoverContent>
-      </Popover>
-    </div>
+      <li>
+        <input className="taginput" list="tag-options" value={q} placeholder={`+ ${t('form.addTag')}`} aria-label={t('form.addTag')}
+          onChange={(e) => {
+            const v = e.target.value
+            // Picking from the datalist fills the whole value at once.
+            if (items.some((i) => i.name === v)) add(v)
+            else setQ(v)
+          }}
+          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); add(q) } }}
+          onBlur={() => q.trim() && add(q)} />
+        <datalist id="tag-options">
+          {items.filter((i) => !lower.includes(i.name.toLowerCase())).map((i) => <option key={i.id} value={i.name} />)}
+        </datalist>
+      </li>
+    </ul>
   )
 }
 
@@ -152,14 +128,18 @@ export const personFromUser = (u: User, group?: string): PickedPerson => ({ emai
 
 const emailAddress = /^[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/
 
-function isEmailAddress(email: string) {
+export function isEmailAddress(email: string) {
   return email.length <= 254 && email.indexOf('@') <= 64 && emailAddress.test(email)
 }
 
-/** Chips for picked people; people who came from a group collapse into one expandable chip. */
-export function PeopleChips({ value, onChange }: { value: PickedPerson[]; onChange: (v: PickedPerson[]) => void }) {
+/** Chips for picked people; people who came from a group collapse into one chip. */
+export function PeopleChips({ value, onChange, addLabel, onAdd }: {
+  value: PickedPerson[]
+  onChange: (v: PickedPerson[]) => void
+  addLabel?: string
+  onAdd?: () => void
+}) {
   const { t } = useI18n()
-  const [open, setOpen] = useState<string | null>(null)
   const groups = new Map<string, PickedPerson[]>()
   const single: PickedPerson[] = []
   for (const p of value) {
@@ -168,188 +148,154 @@ export function PeopleChips({ value, onChange }: { value: PickedPerson[]; onChan
   }
   const remove = (emails: string[]) => onChange(value.filter((v) => !emails.includes(v.email)))
   return (
-    <>
+    <ul className="chips">
       {[...groups.entries()].map(([g, members]) => (
-        <span key={`g-${g}`} className="flex items-center gap-1 rounded-full bg-muted py-1 ps-1 pe-1.5 text-sm">
-          <button type="button" className="flex items-center gap-2" onClick={() => setOpen(open === g ? null : g)}>
-            <span className="grid size-6 place-items-center rounded-full bg-accent text-accent-foreground">
-              <Users className="size-3.5" />
-            </span>
-            {t('pp.group', { name: g, n: members.length })}
-          </button>
-          <button type="button" aria-label={t('common.remove')} className="rounded-full p-0.5 hover:bg-background" onClick={() => remove(members.map((m) => m.email))}>
-            <X className="size-3.5" />
-          </button>
-        </span>
+        <li key={`g-${g}`} className="chip" title={members.map((m) => m.name).join(', ')}>
+          <bdi>{t('pp.group', { name: g, n: members.length })}</bdi>
+          <button type="button" className="x" aria-label={`${t('common.remove')} ${g}`} onClick={() => remove(members.map((m) => m.email))}>×</button>
+        </li>
       ))}
       {single.map((p) => (
-        <PersonChip key={p.email} p={p} onRemove={() => remove([p.email])} />
+        <li key={p.email} className="chip" title={p.email}>
+          <bdi>{p.name || p.email}</bdi>
+          {!p.userId && <small className="new">{t('x.newToApp')}</small>}
+          <button type="button" className="x" aria-label={`${t('common.remove')} ${p.name || p.email}`} onClick={() => remove([p.email])}>×</button>
+        </li>
       ))}
-      {open && groups.get(open) && (
-        <div className="flex w-full flex-wrap gap-1.5 rounded-2xl bg-muted/60 p-2">
-          {groups.get(open)!.map((p) => (
-            <PersonChip key={p.email} p={p} onRemove={() => remove([p.email])} />
-          ))}
-        </div>
+      {onAdd && (
+        <li><button type="button" className="btn sm" onClick={onAdd}>+ {addLabel ?? t('form.addPerson')}</button></li>
       )}
-    </>
-  )
-}
-
-function PersonChip({ p, onRemove }: { p: PickedPerson; onRemove: () => void }) {
-  const { t } = useI18n()
-  return (
-    <span className="flex items-center gap-2 rounded-full bg-muted py-1 ps-1 pe-1.5 text-sm">
-      <UserAvatar name={p.name} className="size-6" />
-      <span title={p.email}>{p.name || p.email}</span>
-      {!p.userId && <span className="text-[10px] font-semibold text-primary">{t('common.new')}</span>}
-      <button type="button" aria-label={t('common.remove')} className="rounded-full p-0.5 hover:bg-background" onClick={onRemove}>
-        <X className="size-3.5" />
-      </button>
-    </span>
+    </ul>
   )
 }
 
 /**
- * Search Outlook / AD (via the server) and app users, plus one-click groups.
- * People not yet in the app are created on save (ensureUsers).
+ * Search Outlook / AD (via the server) and app users, plus groups, or paste an email.
+ * Results render as a list; picking calls onPick (one person, or a whole group).
  */
-export function PeopleSearch({
-  onPick, taken, label, withGroups = true, allowEmail = false, align = 'start', single = false, icon = <Plus />,
-}: {
+export function PeopleList({ onPick, taken, withGroups = true, allowEmail = true, autoFocus = true }: {
   onPick: (people: PickedPerson[]) => void
   taken: Set<string>
-  label: string
   withGroups?: boolean
   allowEmail?: boolean
-  align?: 'start' | 'end'
-  /** Pick one person and close, instead of adding several. */
-  single?: boolean
-  icon?: ReactNode
+  autoFocus?: boolean
 }) {
   const { t } = useI18n()
-  const [open, setOpen] = useState(false)
   const [q, setQ] = useState('')
   const dq = useDebounced(q)
+  const input = useRef<HTMLInputElement>(null)
   const { data: results = [], isFetching } = useQuery({
     queryKey: ['directory', dq],
     enabled: dq.trim().length >= 2,
     queryFn: () => pb.send<DirectoryPerson[]>('/api/directory/search', { query: { q: dq.trim() } }),
   })
   const { data: groups = [] } = useGroups()
-  const filteredGroups = groups.filter((g: Group) => !q.trim() || g.name.toLowerCase().includes(q.trim().toLowerCase()))
+  const ql = q.trim().toLowerCase()
+  const shownGroups = withGroups ? groups.filter((g: Group) => !ql || g.name.toLowerCase().includes(ql)) : []
   const takenEmails = new Set(Array.from(taken, normalizeEmail))
   const email = normalizeEmail(q)
-  const invalidEmail = allowEmail && email.includes('@') && !isEmailAddress(email) && dq === q && !isFetching && !results.length
-  const addByEmail = allowEmail && isEmailAddress(email) && dq === q && !isFetching &&
-    !results.some((r) => normalizeEmail(r.email) === email)
+  const settled = dq === q && !isFetching
+  const addByEmail = allowEmail && isEmailAddress(email) && settled && !results.some((r) => normalizeEmail(r.email) === email)
+  const invalidEmail = allowEmail && email.includes('@') && !isEmailAddress(email) && settled && !results.length
+  const app = results.filter((r) => r.source === 'app')
+  const outlook = results.filter((r) => r.source !== 'app')
 
-  const pickEmail = (address: string) => {
-    if (takenEmails.has(address)) return
-    onPick([{ email: address, name: address, emailOnly: true }])
-    setOpen(false)
+  const pick = (people: PickedPerson[]) => {
+    onPick(people)
     setQ('')
+    input.current?.focus()
   }
-
-  const pasteEmail = (event: ClipboardEvent<HTMLInputElement>) => {
-    const address = normalizeEmail(event.clipboardData.getData('text'))
-    if (!isEmailAddress(address)) return
-    event.preventDefault()
-    if (takenEmails.has(address)) {
-      setQ(address)
-      return
-    }
-    pickEmail(address)
+  const paste = (e: ClipboardEvent<HTMLInputElement>) => {
+    if (!allowEmail) return
+    const address = normalizeEmail(e.clipboardData.getData('text'))
+    if (!isEmailAddress(address) || takenEmails.has(address)) return
+    e.preventDefault()
+    pick([{ email: address, name: address, emailOnly: true }])
   }
+  const first = () => {
+    if (addByEmail) return pick([{ email, name: email, emailOnly: true }])
+    const r = results.find((x) => !takenEmails.has(normalizeEmail(x.email)))
+    if (r) return pick([{ email: r.email, name: r.name, userId: r.userId }])
+  }
+  const row = (key: string, label: ReactNode, sub: ReactNode, onClick: () => void, disabled: boolean, mark: string) => (
+    <li key={key}>
+      <button type="button" disabled={disabled} onClick={onClick}>
+        <span className="av" aria-hidden="true">{mark}</span>
+        <span className="pm"><b>{label}</b><small>{sub}</small></span>
+        {disabled && <span className="ms-auto muted" aria-hidden="true">✓</span>}
+      </button>
+    </li>
+  )
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button type="button" variant="outline" size="sm" className="rounded-full">
-          {icon} {label}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className="w-80 p-0" align={align}>
-        <Command shouldFilter={false}>
-          <CommandInput
-            placeholder={t('pp.searchPh')}
-            value={q}
-            onValueChange={setQ}
-            aria-invalid={invalidEmail}
-            aria-describedby={invalidEmail ? 'email-error' : undefined}
-            className="aria-invalid:text-destructive"
-            onPaste={allowEmail ? pasteEmail : undefined}
-          />
-          <CommandList>
-            {invalidEmail && <p role="alert" id="email-error" className="p-3 text-sm text-destructive">{t('pp.invalidEmail')}</p>}
-            {!invalidEmail && dq === q && dq.trim().length >= 2 && !isFetching && !addByEmail && results.length === 0 &&
-              (!withGroups || filteredGroups.length === 0) && <CommandEmpty>{t('pp.noOne')}</CommandEmpty>}
-            {addByEmail && (
-              <CommandGroup>
-                <CommandItem value={`email-${email}`} disabled={takenEmails.has(email)} onSelect={() => pickEmail(email)}>
-                  <Mail />
-                  <span className="min-w-0 flex-1 truncate" title={email}>
-                    {t('pp.addByEmail', { email })}
-                  </span>
-                  {takenEmails.has(email) && <Check className="text-muted-foreground" />}
-                </CommandItem>
-              </CommandGroup>
-            )}
-            {results.length > 0 && (
-              <CommandGroup heading={t('pp.people')}>
-                {results.map((r) => (
-                  <CommandItem
-                    key={r.email}
-                    value={r.email}
-                    disabled={takenEmails.has(normalizeEmail(r.email))}
-                    onSelect={() => {
-                      onPick([{ email: r.email, name: r.name, userId: r.userId }])
-                      if (single) setOpen(false)
-                      setQ('')
-                    }}
-                  >
-                    <UserAvatar name={r.name} className="size-7" />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium">
-                        {r.name}{' '}
-                        {r.source === 'directory' && <span className="text-[10px] font-semibold text-muted-foreground">{t('pp.notInApp')}</span>}
-                      </p>
-                      <p className="truncate text-xs text-muted-foreground" dir="ltr">
-                        {r.email}
-                        {r.department ? ` · ${r.department}` : ''}
-                      </p>
-                    </div>
-                    {takenEmails.has(normalizeEmail(r.email)) && <Check className="text-muted-foreground" />}
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            )}
-            {withGroups && filteredGroups.length > 0 && (
-              <CommandGroup heading={t('pp.groups')}>
-                {filteredGroups.map((g) => (
-                  <CommandItem
-                    key={g.id}
-                    value={`group-${g.id}`}
-                    onSelect={() => {
-                      onPick((g.expand?.members ?? []).map((u) => personFromUser(u, g.name)))
-                      setOpen(false)
-                      setQ('')
-                    }}
-                  >
-                    <Users />
-                    <span className="flex-1">{g.name}</span>
-                    <span className="text-xs text-muted-foreground">{g.members.length}</span>
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            )}
-            {q.trim().length < 2 && (!withGroups || groups.length === 0) && (
-              <div className="p-4 text-center text-sm text-muted-foreground">{t(allowEmail ? 'pp.startTypingOrPaste' : 'pp.startTyping')}</div>
-            )}
-          </CommandList>
-        </Command>
-      </PopoverContent>
-    </Popover>
+    <>
+      <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} onPaste={paste} autoFocus={autoFocus}
+        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); first() } }}
+        placeholder={t('pp.searchPh')} aria-label={t('pp.searchPh')} autoComplete="off"
+        aria-invalid={invalidEmail || undefined} aria-describedby={invalidEmail ? 'pp-email-error' : undefined} />
+      <div className="ppbox" aria-live="polite">
+        {invalidEmail && <p role="alert" id="pp-email-error" className="ferr pad">{t('pp.invalidEmail')}</p>}
+        {addByEmail && (
+          <ul className="pplist">
+            {row(`e-${email}`, t('pp.addByEmail', { email }), <span className="new">{t('pp.notInApp')}</span>,
+              () => pick([{ email, name: email, emailOnly: true }]), takenEmails.has(email), '@')}
+          </ul>
+        )}
+        {app.length > 0 && <>
+          <p className="pop-h">{t('pp.people')}</p>
+          <ul className="pplist">
+            {app.map((r) => row(r.email, <bdi>{r.name}</bdi>, <span dir="ltr">{r.email}{r.department ? ` · ${r.department}` : ''}</span>,
+              () => pick([{ email: r.email, name: r.name, userId: r.userId }]), takenEmails.has(normalizeEmail(r.email)), initials(r.name)))}
+          </ul>
+        </>}
+        {shownGroups.length > 0 && <>
+          <p className="pop-h">{t('pp.groups')}</p>
+          <ul className="pplist">
+            {shownGroups.map((g) => {
+              const members = g.expand?.members ?? []
+              const all = members.length > 0 && members.every((m) => takenEmails.has(normalizeEmail(m.email)))
+              return row(`g-${g.id}`, <bdi>{g.name}</bdi>, members.map((m) => m.name.split(' ')[0]).join(', ') || '—',
+                () => pick(members.map((u) => personFromUser(u, g.name))), all || !members.length, '#')
+            })}
+          </ul>
+        </>}
+        {outlook.length > 0 && <>
+          <p className="pop-h">{t('pp.fromOutlook')}</p>
+          <ul className="pplist">
+            {outlook.map((r) => row(r.email, <bdi>{r.name}</bdi>,
+              <><span dir="ltr">{r.email}</span> · <span className="new">{t('pp.notInApp')}</span></>,
+              () => pick([{ email: r.email, name: r.name, userId: r.userId }]), takenEmails.has(normalizeEmail(r.email)), initials(r.name)))}
+          </ul>
+        </>}
+        {ql.length >= 2 && settled && !results.length && !addByEmail && !invalidEmail && !shownGroups.length && (
+          <p className="muted pad">{t('pp.noOne')} {allowEmail ? t('pp.startTypingOrPaste') : ''}</p>
+        )}
+        {ql.length < 2 && <p className="hint pad">{t(allowEmail ? 'pp.startTypingOrPaste' : 'pp.startTyping')}</p>}
+      </div>
+    </>
+  )
+}
+
+/** People picker in a sheet. Stays open to add several; `single` closes after one. */
+export function PeopleSheet({ open, onOpenChange, title, onPick, taken, withGroups = true, allowEmail = true, single = false }: {
+  open: boolean
+  onOpenChange: (v: boolean) => void
+  title: string
+  onPick: (people: PickedPerson[]) => void
+  taken: Set<string>
+  withGroups?: boolean
+  allowEmail?: boolean
+  single?: boolean
+}) {
+  const { t } = useI18n()
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange} title={title}>
+      <PeopleList taken={taken} withGroups={withGroups} allowEmail={allowEmail}
+        onPick={(p) => { onPick(p); if (single) onOpenChange(false) }} />
+      <div className="btns">
+        <button type="button" className="btn ghost" onClick={() => onOpenChange(false)}>{t('common.close')}</button>
+      </div>
+    </Sheet>
   )
 }
 

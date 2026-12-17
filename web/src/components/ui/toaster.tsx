@@ -7,6 +7,6 @@ const labels = {
 }
 
 export function AppToaster() {
-  const { lang } = useI18n()
-  return <Toaster position="top-center" labels={labels[lang]} />
+  const { lang, dir } = useI18n()
+  return <Toaster position={dir === "rtl" ? "bottom-right" : "bottom-left"} labels={labels[lang]} />
 }

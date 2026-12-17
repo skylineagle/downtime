@@ -1,2 +1,0 @@
-export const fieldSurface =
-  "rounded-xl border border-input bg-card shadow-xs transition-[border-color,box-shadow,background-color] outline-none enabled:hover:border-primary/45 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/15 enabled:focus-visible:hover:border-ring disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive enabled:aria-invalid:hover:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:bg-input/30"
