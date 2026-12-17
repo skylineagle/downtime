@@ -50,6 +50,7 @@ make dev
 - Noa Peretz is made an app admin. To pick someone else: `DEV_ADMIN_EMAIL=dana.levi@corp.local make dev`.
 - SMTP, the superuser and the app URL are set up by `server/dev.go` from `DEV_*` variables. These are dev only; production never sets them.
 - Localhost only, without Tailscale: `make dev-server` and `make dev-web`.
+- Demo data for looking at the app with real volume: `make seed` (60 downtimes across every status, 24 people, 8 groups, 30 systems). It only writes to this checkout's `server/pb_data`, needs `--dev` (the script passes it), and is compiled in only with `-tags devtools`, so production images don't include it. Run it again to get the same data back. `make seed ARGS=--reset` removes only the seeded rows (ids start with `seedx`). Seeded people use `@example.test`; the password for the app accounts is `password`.
 
 ### End-to-end tests
 
