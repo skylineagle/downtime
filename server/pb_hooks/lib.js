@@ -252,8 +252,9 @@ function emailHtml(o, lang) {
     o.contact ? `${label("contact")} <span dir="auto" style="unicode-bidi:isolate">${esc(o.contact.name)}</span> <a dir="ltr" href="mailto:${esc(o.contact.email)}" style="color:${accent}">${esc(o.contact.email)}</a>` : "",
   ].filter(Boolean).map((x) => `<p style="margin:6px 0 0">${x}</p>`).join("")
   const when = esc(o.when).replace(/\d{2}:\d{2}(?:–\d{2}:\d{2})?/g, '<span dir="ltr" style="direction:ltr;display:inline-block">$&</span>')
-  const mark = [7, 14, 21, 11, 6].map(h =>
-    `<span style="display:inline-block;vertical-align:middle;background:#fff;width:3px;height:${h}px;margin:0 1px;border-radius:3px"></span>`).join("")
+  // Pause-window logo in plain HTML (many mail clients drop SVG): a frame holding two bars, the second in the accent.
+  const bar = (c) => `<span style="display:inline-block;vertical-align:middle;background:${c};width:3px;height:9px;margin:0 1.5px;border-radius:1px"></span>`
+  const mark = `<span style="display:inline-block;vertical-align:middle;border:2px solid #fff;border-radius:5px;padding:3px 4px;line-height:0">${bar("#fff")}${bar("#e58a63")}</span>`
   return `<!doctype html><html lang="${lang}" dir="${dir}"><head>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
