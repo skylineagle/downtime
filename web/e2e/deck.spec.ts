@@ -102,10 +102,9 @@ test('held downtimes offer their choices on the card', async ({ page }) => {
   await page.keyboard.press('Escape')
   await act(page, 'Cancel downtime').click()
   // Without emails the reason is optional.
-  await page.getByRole('checkbox', { name: 'Email everyone about it' }).uncheck()
-  await expect(page.getByText(/stays in their calendar/)).toBeVisible()
+  await expect(page.getByText(/stays in their calendars/)).toBeVisible()
   await shot(page, 'cancel-quiet')
-  await page.getByRole('dialog').getByRole('button', { name: 'Cancel downtime' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel without emails' }).click()
   await expect(page.getByText('Downtime cancelled. No emails were sent.').last()).toBeVisible()
   await expect(page.locator('li.need').filter({ hasText: 'Held in the deck' })).toHaveCount(0)
 })
@@ -165,15 +164,8 @@ test('a handled card says how it ended, lifts off, and the next one moves up', a
   await frontCard(p, 'Lift one')
   const errors: string[] = []
   p.on('pageerror', e => errors.push(String(e)))
-  // Hold the animation clock still at chosen moments.
-  const cdp = await p.context().newCDPSession(p)
-  await cdp.send('Animation.enable')
-  const play = (rate: number) => cdp.send('Animation.setPlaybackRate', { playbackRate: rate })
-  await play(0.1)
   await act(p, 'Approve').click()
   await expect(p.locator('.need-done')).toHaveText('Approved')
-  for (const i of [1, 2, 3, 4, 5, 6]) { await p.waitForTimeout(550); await shot(p, `lift-${i}`) }
-  await play(1)
   await expect(p.locator('.need-done')).toHaveCount(0)
   await expect(front).toContainText('Lift two')
 

@@ -262,17 +262,25 @@ function SwapSheet({ d, onClose }: { d: Downtime; onClose: () => void }) {
 
 /* ------------------------------------------------------------------ cancel / delete */
 
+function MailIcon({ off }: { off?: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {off
+        ? <path d="M9 5.5h9.5a2 2 0 0 1 2 2v9M17 18.5H5.5a2 2 0 0 1-2-2v-9c0-.6.3-1.1.7-1.5M20.5 8l-6 4.1M3.5 8l8.5 5.8M3 3l18 18" />
+        : <path d="M5.5 5.5h13a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2zM3.5 8l8.5 5.8L20.5 8" />}
+    </svg>
+  )
+}
+
 function CancelSheet({ d, onClose }: { d: Downtime; onClose: () => void }) {
   const { t } = useI18n()
   const refresh = useRefresh()
   const { run, busy } = useAction()
   const [reason, setReason] = useState('')
-  const [notify, setNotify] = useState(true)
   const [err, setErr] = useState(false)
   const draft = d.status === 'draft' // nobody was told about it, so there is nobody to email
-  const email = notify && !draft
   const title = t('act.cancelDowntime').replace('…', '')
-  const submit = async () => {
+  const submit = async (email: boolean) => {
     if (email && !reason.trim()) {
       setErr(true)
       document.getElementById('cx-reason')?.focus()
@@ -286,22 +294,24 @@ function CancelSheet({ d, onClose }: { d: Downtime; onClose: () => void }) {
   return (
     <Sheet open onOpenChange={close(onClose)} title={title}>
       <p>{t('act.confirmCancel', { name: d.name })}</p>
-      {!draft && (
-        <label className="check cx-mail">
-          <input type="checkbox" checked={notify} onChange={(e) => { setNotify(e.target.checked); setErr(false) }} aria-describedby="cx-mail-d" />
-          <span>{t('cx.email')}<small id="cx-mail-d">{t(notify ? 'cx.emailOn' : 'cx.emailOff')}</small></span>
-        </label>
-      )}
       <label className={`f ${err ? 'bad' : ''}`}>
-        <span>{t(email ? 'act.cancelReason' : 'cx.reasonQuiet')}{!email && <> <small>{t('common.optional')}</small></>}</span>
+        <span>{t(draft ? 'cx.reason' : 'act.cancelReason')}{draft && <> <small>{t('common.optional')}</small></>}</span>
         <input id="cx-reason" value={reason} onChange={(e) => { setReason(e.target.value); setErr(false) }}
           aria-invalid={err || undefined} aria-describedby={err ? 'cx-err' : undefined} />
       </label>
       {err && <p className="ferr" id="cx-err" role="alert">{t('x.reasonNeeded')}</p>}
-      <div className="btns">
-        <button type="button" className="btn danger-btn" disabled={!!busy} onClick={submit}>{title}</button>
+      <div className={`btns ${draft ? '' : 'cx-btns'}`}>
+        {draft ? (
+          <button type="button" className="btn danger-btn" disabled={!!busy} onClick={() => void submit(false)}>{title}</button>
+        ) : (
+          <>
+            <button type="button" className="btn danger-btn" disabled={!!busy} onClick={() => void submit(true)}><MailIcon />{t('cx.withEmail')}</button>
+            <button type="button" className="btn" disabled={!!busy} aria-describedby="cx-quiet" onClick={() => void submit(false)}><MailIcon off />{t('cx.noEmail')}</button>
+          </>
+        )}
         <button type="button" className="btn ghost" onClick={onClose}>{t('x.keepIt')}</button>
       </div>
+      {!draft && <p className="hint cx-quiet" id="cx-quiet">{t('cx.quietHint')}</p>}
     </Sheet>
   )
 }

@@ -8,7 +8,7 @@ html:has(.app-shell) { scroll-padding-top: calc(var(--shell-h) + 16px); }
 .shell-bar {
   position: sticky;
   top: 0;
-  z-index: 20; /* above sticky page parts (stepper, form footer); below menus, popovers, sheets, toasts */
+  z-index: 20; /* above sticky page parts; below menus, popovers, sheets, toasts */
 }
 
 .shell-bar::before {
@@ -177,7 +177,6 @@ html:has(.app-shell) { scroll-padding-top: calc(var(--shell-h) + 16px); }
 
   html:has(.app-shell) { scroll-padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
   .app-shell > main { padding-block: 30px calc(110px + env(safe-area-inset-bottom)); }
-  .app-shell .formfoot { bottom: calc(68px + env(safe-area-inset-bottom)); }
 }
 
 @media (max-width: 365px) {

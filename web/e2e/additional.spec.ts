@@ -290,7 +290,7 @@ test('a saved English preference overrides the Hebrew mail default for that reci
   expect(message.html).toContain('/approve/')
 })
 
-test('changing Schedule refreshes overlap warnings in the affected systems summary', async ({ page }) => {
+test('changing Schedule refreshes overlap warnings while the systems are out of view', async ({ page }) => {
   await login(page)
   const system = 'Schedule check ' + randomUUID().slice(0, 8)
   const { target } = await seedTarget(page, await authHeaders(page), system)
@@ -308,9 +308,9 @@ test('changing Schedule refreshes overlap warnings in the affected systems summa
   await page.getByPlaceholder('Search or type a new one…').fill(system)
   await page.getByRole('option', { name: system, exact: true }).click()
   await button(page, 'Next').click()
-  const warning = page.locator('.is-view .ovl').filter({ hasText: 'Existing maintenance' })
+  const warning = page.locator('.formfoot .ovl').filter({ hasText: 'Existing maintenance' })
   await expect(warning).toHaveCount(1)
-  await button(page, 'Edit Schedule').click()
+  await page.getByRole('navigation', { name: 'Steps' }).getByRole('button', { name: /^Schedule/ }).click()
   await button(page, '30m').click()
   await expect(warning).toHaveCount(0)
   await button(page, 'All night').click()

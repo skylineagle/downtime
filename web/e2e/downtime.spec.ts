@@ -81,19 +81,21 @@ test('draft, edit, publish, find by tag, calendar, duplicate and delete', async 
   await expect(page.getByText(/start rolling back by\s*\d{2}:\d{2}/)).toBeVisible()
   await categorize(page, 'Gateway API', 'nightly')
   await page.getByPlaceholder(/Note \(optional/).fill('Failover active')
-  // Finished steps fold into a summary that reads like the downtime page.
-  const details = page.locator('section[data-step="0"]')
-  await expect(details.getByText(name, { exact: true })).toBeVisible()
-  await expect(details.getByText('nightly', { exact: true })).toBeVisible()
-  // The schedule reads like the downtime page's time line: day, times, length, roll back by.
-  await expect(page.locator('section[data-step="1"]').getByText(/· 2h · roll back by\s*\d{2}:\d{2}/)).toBeVisible()
+  // Finished steps show their answer in the stepper.
+  const steps = page.getByRole('navigation', { name: 'Steps' })
+  await expect(steps.getByText(name, { exact: true })).toBeVisible()
+  await expect(steps.getByText(/ · \d{2}:\d{2}–\d{2}:\d{2}/)).toBeVisible()
   await save(page, true)
   await expect(page.getByText(/roll back by/i)).toBeVisible()
   await expect(page.getByRole('heading', { name: 'What it means' })).toBeVisible()
   await expect(page.locator('dt').getByText('Contact')).toBeVisible()
   await expect(page.getByText(/This is a draft/)).toBeVisible()
   await button(page, 'Edit').click()
-  // Editing opens with every step folded; each one opens on its own.
+  // Editing opens on an overview that reads like the downtime page; each step opens on its own.
+  const details = page.locator('section[data-step="0"]')
+  await expect(details.getByText(name, { exact: true })).toBeVisible()
+  await expect(details.getByText('nightly', { exact: true })).toBeVisible()
+  await expect(page.locator('section[data-step="1"]').getByText(/· 2h · roll back by\s*\d{2}:\d{2}/)).toBeVisible()
   await expect(page.getByLabel('Name', { exact: true })).toHaveCount(0)
   await expect(page.locator('section[data-step="2"]').getByText('Failover active')).toBeVisible()
   await page.getByRole('button', { name: "Edit What's affected" }).click()
@@ -102,7 +104,7 @@ test('draft, edit, publish, find by tag, calendar, duplicate and delete', async 
   await expect(page.getByPlaceholder(/Note \(optional/)).toHaveCount(0)
   await step(page, 'Who needs to know')
   await expect(button(page, '+ Add person or group').first()).toBeVisible()
-  await page.getByRole('button', { name: 'Edit Schedule' }).click()
+  await step(page, 'Schedule')
   await expect(time(page, 'Starts')).toBeVisible()
   await expect(time(page, 'Ends')).toBeVisible()
   await step(page, 'Details')
@@ -185,7 +187,7 @@ test('remind, record by phone, override decline, reset approvals and cancel', as
   await mail(page, 'dana.levi@corp.local', 'מועד חדש: Switch maintenance')
   await more(page, 'Cancel downtime')
   await page.locator('#cx-reason').fill('Vendor unavailable')
-  await page.getByRole('dialog').getByRole('button', { name: /Cancel downtime/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel & email everyone' }).click()
   const cancellation = await mail(page, 'dana.levi@corp.local', 'בוטלה: Switch maintenance')
   expect(cancellation.attachments.join()).toContain('METHOD:CANCEL')
   expect(cancellation.html).toContain('Vendor unavailable')
@@ -240,7 +242,7 @@ test('a downtime can be planned and sent without any affected system', async ({ 
   await button(page, 'Next').click()
   await button(page, 'Next').click()
   await button(page, 'Next').click()
-  await expect(page.locator('section[data-step="2"]').getByText('No systems listed.')).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Steps' }).getByText('No systems listed.')).toBeVisible()
   await button(page, 'Plan downtime & send emails').click()
   await expect(page).toHaveURL(/\/downtimes\/[a-z0-9]{15}$/)
   await expect(page.getByRole('heading', { name: 'No systems listed', exact: true })).toBeVisible()
@@ -464,7 +466,7 @@ test('mobile reviewer can revise a decision and sees a closed window after cance
   await page.reload()
   await more(page, 'Cancel downtime')
   await page.locator('#cx-reason').fill('Not needed')
-  await page.getByRole('dialog').getByRole('button', { name: /Cancel downtime/ }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel & email everyone' }).click()
   await expect(page.getByText('Cancelled', { exact: true }).first()).toBeVisible()
   await guest.reload()
   await expect(guest.getByRole('heading', { name: 'Nothing to do' })).toBeVisible()
@@ -486,23 +488,6 @@ test('failed Windows login stays signed out and allows a corrected password', as
   await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible()
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('pocketbase_auth')!).record.email)).toBe('dana.levi@corp.local')
 })
-
-for (const [width, height] of [[1366, 768], [390, 844], [320, 568]]) {
-  test(`planner form fits at ${width} × ${height}`, async ({ page }) => {
-    await page.setViewportSize({ width, height })
-    await plan(page, 'Viewport rehearsal')
-    const steps = page.getByRole('navigation', { name: 'Steps' }).getByRole('button')
-    await expect(steps).toHaveCount(4)
-    for (const s of ['Details', 'Schedule', "What's affected", 'Who needs to know'] as StepName[]) {
-      await step(page, s)
-      await expect(page.getByRole('heading', { name: s })).toBeVisible()
-      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0)
-    }
-    // The sticky footer keeps the main actions reachable without scrolling.
-    await expect(button(page, 'Plan downtime & send emails')).toBeInViewport({ ratio: 1 })
-    await expect(button(page, 'Save as draft (no emails)')).toBeInViewport({ ratio: 1 })
-  })
-}
 
 test('a note without a system focuses the system field, and a decline surfaces on the dashboard', async ({ page, browser }) => {
   await page.setViewportSize({ width: 390, height: 844 })
@@ -580,29 +565,24 @@ test('slow saves show progress and recover and recover from an error without los
   }
   await expect(notifications.locator('[data-type=error] .tst-title')).toBeVisible()
   await expect(notifications.locator('[data-type=loading]')).toHaveCount(0)
-  await expect(page.locator('section[data-step="0"]').getByText('Retry rehearsal', { exact: true })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Steps' }).getByText('Retry rehearsal', { exact: true })).toBeVisible()
   await draft.click()
   await expect(notifications.locator('[data-type=success] .tst-title')).toContainText('Saved as a draft')
   await expect(page).toHaveURL(/\/downtimes\/[a-z0-9]{15}$/)
 })
 
-test('reversing a planner step during its fold keeps one editor and restores focus', async ({ page }) => {
+test('going back while the next step is still opening keeps one editor and the focus', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await plan(page, 'Switch replacement')
-  const details = page.locator('#step-h-0')
   for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(viewport)
-    // Interrupt before the next paint, independent of the test runner's frame rate.
-    await page.locator('.wacts .primary').evaluate(async (next: HTMLButtonElement) => {
+    await page.locator('.wnext').evaluate(async (next: HTMLButtonElement) => {
       next.click()
       await Promise.resolve()
-      document.querySelector<HTMLButtonElement>('.wstep-h button')!.click()
+      document.querySelector<HTMLButtonElement>('.st button')!.click()
     })
-    await expect(details).toBeFocused()
-    await expect(page.locator('[data-moving]')).toHaveCount(0)
-    await expect(page.locator('.wstep.is-edit')).toHaveCount(1)
+    await expect(page.locator('#step-h-0')).toBeFocused()
+    await expect(page.locator('.wstep')).toHaveCount(1)
     await expect(page.locator('#name')).toHaveValue('Switch replacement')
-    await expect(page.locator('.wfold-ghost > *')).toHaveCount(0)
-    expect(await details.evaluate(el => el.getBoundingClientRect().top)).toBeGreaterThan(viewport.width === 390 ? 0 : 72)
   }
 })

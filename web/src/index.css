@@ -556,65 +556,6 @@
   .sugg { background: var(--soft); border-radius: var(--r); padding: 10px 14px; font-size: 15px; margin-bottom: 12px; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
   .schip { display: inline-flex; gap: 8px; align-items: baseline; font-weight: 500; }
   .schip .link { font-weight: 400; }
-  .formfoot {
-    position: sticky; bottom: 0; background: color-mix(in srgb, var(--bg) 94%, transparent); backdrop-filter: blur(6px);
-    border-top: 1px solid var(--line); padding: 14px 0 18px; margin-top: 20px; z-index: 4;
-  }
-  .formfoot .summary { margin: 0; font-size: 15px; color: var(--ink2); display: block; }
-  .formfoot .btns { margin-top: 10px; }
-
-  /* planner: one step at a time, a stepper on the inline-start side */
-  .form.wiz-page { max-width: none; overflow-anchor: none; }
-  .wiz {
-    display: grid; grid-template-columns: 156px minmax(0, 1fr); gap: 44px; align-items: start;
-    --wiz-dur: 260ms; --wiz-ease: cubic-bezier(0.2, 0.8, 0.2, 1); /* step-motion.ts uses the same */
-  }
-  .wiz-main { min-width: 0; }
-  .stepper { position: sticky; top: calc(var(--shell-h, 0px) + 24px); padding-top: 22px; }
-  .stepper ol { display: grid; gap: 4px; position: relative; z-index: 1; }
-  .st-of { display: none; }
-  .st button { display: flex; gap: 10px; align-items: center; width: 100%; text-align: start; padding: 6px 0; border-radius: var(--r); color: var(--mute); font-size: 15px; transition: color var(--wiz-dur) var(--wiz-ease); }
-  .st button:hover { color: var(--ink); }
-  .st-current button { color: var(--ink); font-weight: 600; }
-  .st-done button { color: var(--ink2); }
-  .st-dot {
-    width: 24px; height: 24px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 13px; font-weight: 600;
-    font-variant-numeric: tabular-nums; background: var(--bg); color: var(--mute); box-shadow: inset 0 0 0 1.5px var(--line2);
-    transition: background-color var(--wiz-dur) var(--wiz-ease), color var(--wiz-dur) var(--wiz-ease), box-shadow var(--wiz-dur) var(--wiz-ease);
-  }
-  .st-current .st-dot { background: var(--ink); color: var(--bg); box-shadow: inset 0 0 0 1.5px var(--ink); }
-  .st-done .st-dot { background: var(--soft); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--soft); }
-  .st-l { min-width: 0; overflow-wrap: anywhere; }
-  /* rail between the dots: 22px top padding + 6px button padding + half a dot */
-  .st-rail { position: absolute; inset-inline-start: 11.25px; top: 40px; bottom: 18px; width: 1.5px; background: var(--line); }
-  .st-fill { position: absolute; inset: 0; background: var(--ink2); transform-origin: top; transition: transform var(--wiz-dur) var(--wiz-ease); }
-
-  /* A fold per step; step-motion.ts eases its height and parks leaving content in the ghost layer. */
-  .wfold { position: relative; }
-  .wfold[data-moving] { overflow: hidden; overflow: clip; overflow-clip-margin: 5px; }
-  .wfold-in { display: flow-root; }
-  .wfold-ghost { position: absolute; inset: 0; pointer-events: none; }
-  .wfold-ghost:empty { display: none; }
-  .wstep { border-top: 1px solid var(--line); scroll-margin-top: 8px; }
-  .wstep-t { transform-origin: left center; transition: transform var(--wiz-dur) var(--wiz-ease); }
-  [dir='rtl'] .wstep-t { transform-origin: right center; }
-  .is-view .wstep-t { transform: scale(calc(15 / 18)); }
-  .wstep-h .link, .stepn svg, .st-dot svg { animation: dt-fade 180ms var(--wiz-ease); }
-  .wstep-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 24px; }
-  .wstep-h h2 { font: var(--h2); display: flex; align-items: center; gap: 10px; outline: none; border-radius: 4px; transition: color var(--wiz-dur) var(--wiz-ease); }
-  .wstep-h h2:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
-  .wstep.is-view .wstep-h h2 { color: var(--mute); }
-  .wstep .stepn { transition: background-color var(--wiz-dur) var(--wiz-ease), color var(--wiz-dur) var(--wiz-ease); }
-  .stepn.done { background: var(--soft); color: var(--ink); }
-  .wbody { padding: 18px 0 6px; }
-  .is-view .wbody { padding: 14px 0 26px; }
-  .wacts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 14px 0 32px; }
-  .wacts-err { font-size: 14.5px; margin-inline-start: 6px; }
-  /* A finished step: the downtime page's own pieces, spaced like its columns. */
-  .wsum { display: grid; gap: 22px; min-width: 0; }
-  .wsum > * { min-width: 0; }
-  .wsum .d-title, .wsum .d-when { margin: 0; }
-
   /* settings */
   .setgrid { display: grid; grid-template-columns: 180px 1fr; gap: 48px; }
   .subnav { display: flex; flex-direction: column; gap: 2px; }
@@ -630,8 +571,6 @@
   .checks { display: grid; gap: 12px; margin: 12px 0 24px; }
   .check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
   .check input { margin-top: 5px; flex: none; }
-  .cx-mail { margin-bottom: 16px; }
-  .cx-mail small { display: block; color: var(--mute); font-size: 14px; }
   .sevs { border-top: 1px solid var(--line); }
   .sevs > li { display: grid; grid-template-columns: auto auto 1fr 1fr auto; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
   .ord { display: flex; }
@@ -696,6 +635,9 @@
   .sheet .note { margin-bottom: 16px; }
   .sheet .f { margin-bottom: 16px; }
   .sheet .btns { margin-top: 12px; }
+  .cx-btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+  .cx-btns .ghost { grid-column: 1 / -1; }
+  .sheet .cx-quiet { margin: 8px 0 0; text-align: center; }
   .ppbox { max-height: min(360px, 50dvh); overflow: auto; margin-top: 8px; margin-inline: -8px; }
   .pplist button { display: flex; gap: 10px; align-items: center; width: 100%; text-align: start; padding: 7px 8px; border-radius: var(--r); }
   .pplist button:hover:not(:disabled), .pplist button:focus-visible { background: var(--soft); }
@@ -780,19 +722,6 @@
     .cal-l { text-align: center; font-size: 16px; margin: 0; grid-column: 2; grid-row: 1; }
     .mnav .prev { grid-column: 1; grid-row: 1; }
     .mnav .next { grid-column: 3; grid-row: 1; }
-    .wiz { grid-template-columns: 1fr; gap: 0; }
-    .stepper { position: static; padding-top: 0; margin-bottom: 8px; }
-    .st-of { display: block; font-size: 13.5px; color: var(--mute); margin-bottom: 8px; }
-    .stepper ol { grid-template-columns: repeat(3, 1fr); gap: 6px; }
-    .st button { flex-direction: column; align-items: stretch; gap: 6px; padding: 0 0 6px; font-size: 13.5px; border-radius: 0; }
-    .st-dot { width: auto; height: 3px; border-radius: 2px; font-size: 0; box-shadow: none; background: var(--line); }
-    .st-dot svg { display: none; }
-    .st-done .st-dot { background: var(--ink2); box-shadow: none; }
-    .st-current .st-dot { background: var(--ink); box-shadow: none; }
-    .st-l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .st-rail { display: none; }
-    .formfoot .btns .btn { flex: 1; }
-    .formfoot .btns .btn.ghost { flex: 0; }
     .adminbar .btn { flex: 0 1 auto; }
     .detail .choices, .detail .choices.two { grid-template-columns: 1fr; }
   }

@@ -1,6 +1,6 @@
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from '@yusufceng1z/ding-react'
-import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Av, LoadError, Num, SevDot, Skel } from '@/components/bits'
 import { DateTimeField, type TimeDraft } from '@/components/date-time'
@@ -14,7 +14,6 @@ import { useFormat, useI18n } from '@/lib/i18n'
 import { affected, participants, pb, type Downtime } from '@/lib/pb'
 import { fetchGroupSuggestions, fetchOverlaps, useAction, useDowntime, useGroups, useSeverities, useTags, useTargets } from '@/lib/queries'
 import { normalizeEmail } from '@/lib/utils'
-import { useStepMotion } from './step-motion'
 import './downtime-form.css'
 
 interface AffectedRow {
@@ -121,6 +120,9 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   const [picker, setPicker] = useState<null | 'approve' | 'inform' | 'contact'>(null)
   const [openRow, setOpenRow] = useState<string | null>(null)
   const { run, busy: saving } = useAction()
+  useEffect(() => {
+    if (openRow) formRef.current?.querySelector('.sysrow:last-of-type')?.scrollIntoView({ block: 'nearest' })
+  }, [openRow])
   const formRef = useRef<HTMLFormElement>(null)
 
   const setStartKeep = (s: Date) => {
@@ -190,14 +192,29 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   const isDraft = !editing || existing?.status === 'draft'
 
   /* ---------------------------------------------------------------- steps
-   * One step is open at a time. A step finished with Next folds into a read-only
-   * summary that looks like the downtime page. Editing an existing downtime opens
-   * with every step folded ("review"), so changing one part is one click.
+   * The page is as tall as the screen and shows one step, so the buttons are always
+   * there. Finished steps show their answer in the stepper. Editing an existing downtime
+   * opens on an overview of all four, drawn like the downtime page.
    */
   const [current, setCurrent] = useState<Step | null>(editing ? null : 0)
   const [done, setDone] = useState<Set<Step>>(() => new Set<Step>(editing ? STEPS : copyId ? [2] : []))
   const [tried, setTried] = useState<Set<Step>>(() => new Set())
-  const transition = useStepMotion(formRef)
+  // What to focus once the opened step is on screen.
+  const focusNext = useRef<{ step: Step; kind: 'heading' | 'error' } | null>(null)
+  const [, setAttempt] = useState(0)
+  const transition = (to: { step: Step; kind: 'heading' | 'error' }) => {
+    focusNext.current = to
+    setAttempt((n) => n + 1) // a second failed try on the same step must focus again
+  }
+  useLayoutEffect(() => {
+    const to = focusNext.current
+    if (!to) return
+    focusNext.current = null
+    const section = formRef.current?.querySelector<HTMLElement>(`[data-step="${to.step}"]`)
+    const target = (to.kind === 'error' && section?.querySelector<HTMLElement>('[aria-invalid="true"]')) || section?.querySelector('h2')
+    target?.focus({ preventScroll: true })
+    if (to.kind === 'error') target?.scrollIntoView({ block: 'nearest' })
+  })
 
   const stepError = (s: Step) => [errors.name, errors.times, errors.systems, null][s]
   const valid = (s: Step) => !stepError(s)
@@ -362,6 +379,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
           aria-invalid={nameBad || undefined} aria-describedby={nameBad ? 'name-error' : undefined} />
         {err('name', 0, 'name-error')}
       </div>
+      <div className="pair">
       <div className="f">
         <label htmlFor="purpose">{t('form.purpose')} <small>{t('common.optional')}</small></label>
         <textarea id="purpose" rows={2} value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder={t('form.purposePh')} />
@@ -370,6 +388,8 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
         <label htmlFor="meaning">{t('form.meaning')} <small>{t('common.optional')}</small></label>
         <textarea id="meaning" rows={2} value={meaning} onChange={(e) => setMeaning(e.target.value)} placeholder={t('form.meaningPh')} />
       </div>
+      </div>
+      <div className="pair">
       <div className="f">
         <span id="contact-label">{t('form.contact')}</span>
         <div className="inline-row" role="group" aria-labelledby="contact-label">
@@ -381,6 +401,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
       <div className="f">
         <span>{t('form.tags')} <small>{t('common.optional')}</small></span>
         <TagInput items={tags} value={tagNames} onChange={setTagNames} />
+      </div>
       </div>
     </>
   )
@@ -460,6 +481,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
                 <SystemCombo items={targets} value={r.target} onChange={(v) => updateRow(r.key, { target: v })}
                   placeholder={t('form.systemPh')} invalid={rowBad} autoOpen={openRow === r.key} />
               </div>
+              <input className="sys-note" value={r.note} onChange={(e) => updateRow(r.key, { note: e.target.value })} placeholder={t('form.notePh')} aria-label={t('form.notePh')} />
               <button type="button" className="icon" aria-label={t('common.remove')} disabled={rows.length === 1 && !r.target && !r.note}
                 onClick={() => setRows((rs) => (rs.length === 1 ? [newRow(defaultSeverity)] : rs.filter((x) => x.key !== r.key)))}>×</button>
             </div>
@@ -470,7 +492,6 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
                 </button>
               ))}
             </div>
-            <input value={r.note} onChange={(e) => updateRow(r.key, { note: e.target.value })} placeholder={t('form.notePh')} aria-label={t('form.notePh')} />
             {rowBad && <p className="ferr" role="alert">{t('form.needTarget')}</p>}
             {sevBad && <p className="ferr" role="alert">{t('form.needSeverity')}</p>}
             {ov.map((o) => (
@@ -486,17 +507,15 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
     </>
   )
 
+  const clashes = filled.flatMap((r) => overlaps.filter((o) => o.target === targetOf(r))
+    .map((o) => t('form.overlap', { target: r.target.trim(), name: o.name, when: f.day(o.start) })))
+
   const viewSystems = (
     <div className="wsum">
       {filled.length === 0 ? <p className="muted">{t('form.noSystems')}</p> : (
         <div>
           <LoadError q={overlapCheck} text={t('load.overlaps')} />
-          {filled.flatMap((r) => {
-            const tid = targetOf(r)
-            return tid ? overlaps.filter((o) => o.target === tid).map((o) => (
-              <p key={r.key + o.id} className="ovl">{t('form.overlap', { target: r.target, name: o.name, when: f.day(o.start) })}</p>
-            )) : []
-          })}
+          {clashes.map((text, i) => <p key={i} className="ovl">{text}</p>)}
           <SystemsList rows={filled.map((r) => ({
             key: r.key, name: r.target.trim(), color: sevOf(r.severity)?.color, severity: f.severity(sevOf(r.severity)), note: r.note.trim(),
           }))} />
@@ -531,6 +550,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
           </div>
         )
       })}
+      <div className="pair">
       <div className="f">
         <span>{t('form.approvers')}</span>
         <PeopleChips value={approvers} onChange={setApprovers} onAdd={() => setPicker('approve')} />
@@ -540,6 +560,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
         <PeopleChips value={informedOnly} onAdd={() => setPicker('inform')}
           onChange={(v) => setInformed([...v, ...informed.filter((p) => approverEmails.has(normalizeEmail(p.email)))])} />
         <p className="hint">{t('form.bothLists')}</p>
+      </div>
       </div>
     </>
   )
@@ -581,72 +602,75 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
     3: { edit: editPeople, view: viewPeople },
   }
 
+  /** The answer in a few words, for the stepper. */
+  const first = filled[0]?.target.trim()
+  const brief: Record<Step, ReactNode> = {
+    0: <bdi>{name.trim()}</bdi>,
+    1: <>{f.day(start)} · <Num>{f.hm(start)}–{f.hm(end)}</Num></>,
+    2: first ? <><bdi>{first}</bdi>{filled.length > 1 && <Num> +{filled.length - 1}</Num>}</> : t('form.noSystems'),
+    3: total ? tn('common.people', total) : t('form.noPeople'),
+  }
+  const head = (s: Step, view: boolean) => (
+    <div className="wstep-h">
+      <h2 id={`step-h-${s}`} tabIndex={-1}>{stepTitle(s)}</h2>
+      {view && (
+        <button type="button" className="link sm" aria-label={t('form.editStepLabel', { step: stepTitle(s) })} onClick={() => go(s)}>
+          {t('form.editStep')}
+        </button>
+      )}
+    </div>
+  )
+  const advance = current === null ? null : nextOf(current) !== undefined ? t('form.next') : current < 3 || editing ? t('form.doneStep') : null
+
   return (
     <form ref={formRef} onSubmit={submit} noValidate className="page form wiz-page">
       {current !== null && current < 3 && <button type="submit" hidden />}
-      <Link to={back} className="back"><span className="flip">←</span> {editing || copyId ? t('common.back') : t('detail.back')}</Link>
-      <header className="pagehead">
+      <header className="wiz-head">
+        <Link to={back} className="back"><span className="flip">←</span> {editing || copyId ? t('common.back') : t('detail.back')}</Link>
         <h1>{title}</h1>
-        <p className="muted">{t('form.subtitle')}</p>
       </header>
 
       <div className="wiz">
-        <Stepper titles={STEPS.map(stepTitle)} current={current} done={done} onGo={go} />
+        <Stepper titles={STEPS.map(stepTitle)} brief={brief} current={current} done={done} onGo={go} />
 
         <div className="wiz-main">
-          {STEPS.map((s) => {
-            const mode = current === s ? 'edit' : done.has(s) ? 'view' : null
-            const bad = triedOn(s) && !valid(s)
-            const nk = nextOf(s)
-            const primary = nk !== undefined ? t('form.next') : s < 3 || editing ? t('form.doneStep') : null
-            return (
-              <div key={s} className="wfold" data-fold={s} data-mode={mode ?? ''}>
-                <div className="wfold-in">
-                  {mode && (
-                    <section data-step={s} className={`wstep ${mode === 'view' ? 'is-view' : 'is-edit'}`} aria-labelledby={`step-h-${s}`}>
-                      <div className="wstep-h">
-                        <h2 id={`step-h-${s}`} tabIndex={-1}>
-                          <span className={`stepn ${mode === 'view' ? 'done' : ''}`} aria-hidden="true">{mode === 'view' ? <Check /> : s + 1}</span>
-                          <span className="wstep-t">{stepTitle(s)}</span>
-                        </h2>
-                        {mode === 'view' && (
-                          <button type="button" className="link sm" aria-label={t('form.editStepLabel', { step: stepTitle(s) })} onClick={() => go(s)}>
-                            {t('form.editStep')}
-                          </button>
-                        )}
-                      </div>
-                      <div key={mode} className="wswap">
-                        <div className="wbody">{bodies[s][mode]}</div>
-                        {mode === 'edit' && (primary || s > 0) && (
-                          <div className="wacts">
-                            {primary && <button type="button" className="btn primary" onClick={next}>{primary}</button>}
-                            {s > 0 && <button type="button" className="btn ghost" onClick={() => go((s - 1) as Step)}>{t('form.prev')}</button>}
-                            {bad && <span className="neg wacts-err" role="alert">{t('x.fixErrors')}</span>}
-                          </div>
-                        )}
-                      </div>
-                    </section>
-                  )}
-                </div>
-                <div className="wfold-ghost" aria-hidden="true" inert />
-              </div>
-            )
-          })}
+          {current === null ? (
+            <div className="wbody woverview wopen">
+              {STEPS.map((s) => (
+                <section key={s} data-step={s} className="wstep is-view" aria-labelledby={`step-h-${s}`}>
+                  {head(s, true)}
+                  {bodies[s].view}
+                </section>
+              ))}
+            </div>
+          ) : (
+            <section key={current} data-step={current} className="wstep is-edit wopen" aria-labelledby={`step-h-${current}`}>
+              {head(current, false)}
+              <div className="wbody">{bodies[current].edit}</div>
+            </section>
+          )}
 
-          {showFoot && (
-            <footer className="formfoot enter">
-              <p className="summary" aria-live="polite">{peopleLine}</p>
-              <div className="btns">
+          <footer className="formfoot">
+            {/* Changing the times can cause an overlap while the systems are out of view. */}
+            {current !== null && current !== 2 && clashes.length > 0 && (
+              <p className="ovl" role="status">{clashes[0]}{clashes.length > 1 && <Num> +{clashes.length - 1}</Num>}</p>
+            )}
+            {showFoot && <p className="summary" aria-live="polite">{peopleLine}</p>}
+            {current !== null && triedOn(current) && !valid(current) && <p className="neg" role="alert">{t('x.fixErrors')}</p>}
+            <div className="btns">
+              {showFoot && (
                 <button type="submit" data-send className="btn primary" disabled={!!saving}>
                   {editing && existing?.status !== 'draft' ? t('form.submitEdit') : t('form.submit')}
                 </button>
-                {isDraft && (
-                  <button type="button" className="btn" disabled={!!saving} onClick={() => save(true)}>{t('form.saveDraft')}</button>
-                )}
-                <Link to={back} className="btn ghost">{t('common.cancel')}</Link>
-              </div>
-            </footer>
-          )}
+              )}
+              {advance && <button type="button" className={`btn wnext ${showFoot ? '' : 'primary'}`} onClick={next}>{advance}</button>}
+              {showFoot && isDraft && (
+                <button type="button" className="btn" disabled={!!saving} onClick={() => save(true)}>{t('form.saveDraft')}</button>
+              )}
+              {current !== null && current > 0 && <button type="button" className="btn ghost" onClick={() => go((current - 1) as Step)}>{t('form.prev')}</button>}
+              {showFoot && <Link to={back} className="btn ghost wcancel">{t('common.cancel')}</Link>}
+            </div>
+          </footer>
         </div>
       </div>
 
@@ -679,15 +703,14 @@ function Check() {
 }
 
 /**
- * Side stepper (inline-start, so it flips in Hebrew). On small screens it becomes a
- * compact four-part progress bar at the top. Every step can be opened from here.
+ * Side stepper (inline-start, so it flips in Hebrew) with the answer under each finished
+ * step. On small screens it becomes a compact four-part progress bar at the top.
+ * Every step can be opened from here.
  */
-function Stepper({ titles, current, done, onGo }: { titles: string[]; current: Step | null; done: Set<Step>; onGo: (s: Step) => void }) {
+function Stepper({ titles, brief, current, done, onGo }: { titles: string[]; brief: Record<Step, ReactNode>; current: Step | null; done: Set<Step>; onGo: (s: Step) => void }) {
   const { t } = useI18n()
-  const reached = current ?? 3
   return (
     <nav className="stepper" aria-label={t('form.steps')}>
-      <p className="st-of" aria-hidden="true">{t('form.stepOf', { n: reached + 1, total: STEPS.length })}</p>
       <ol>
         {STEPS.map((s) => {
           const state = current === s ? 'current' : done.has(s) ? 'done' : 'todo'
@@ -698,15 +721,13 @@ function Stepper({ titles, current, done, onGo }: { titles: string[]; current: S
                 <span className="st-l">
                   {titles[s]}
                   <span className="sr-only">, {t(state === 'done' ? 'form.stepDone' : state === 'current' ? 'form.stepCurrent' : 'form.stepUpcoming')}</span>
+                  {state === 'done' && <small className="st-b">{brief[s]}</small>}
                 </span>
               </button>
             </li>
           )
         })}
       </ol>
-      <span className="st-rail" aria-hidden="true">
-        <span className="st-fill" style={{ transform: `scaleY(${reached / (STEPS.length - 1)})` }} />
-      </span>
     </nav>
   )
 }
