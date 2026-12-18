@@ -1,13 +1,15 @@
 import { MotionConfig } from 'motion/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { StrictMode, type ReactNode } from 'react'
+import { toast } from '@yusufceng1z/ding-react'
+import { Fragment, StrictMode, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation } from 'react-router'
 import { AppShell, applyStoredTheme } from '@/components/app-shell'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { AppToaster } from '@/components/ui/toaster'
-import { useUser } from '@/lib/auth'
+import { onAccountChange, useUser } from '@/lib/auth'
 import { I18nProvider, storedLang } from '@/lib/i18n'
+import { pb } from '@/lib/pb'
 import { useAppSettings } from '@/lib/queries'
 import ApprovePage from '@/pages/approve'
 import CalendarPage from '@/pages/calendar'
@@ -22,7 +24,16 @@ import './index.css'
 
 applyStoredTheme()
 
-const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 15_000, retry: 1 } } })
+// networkMode 'always': without it a query started offline waits silently and looks like an empty answer.
+const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 15_000, retry: 1, networkMode: 'always' } } })
+
+// Nothing loaded for one account may be shown to the next. This runs before React
+// re-renders; requests still in flight finish into queries that no page reads any more.
+onAccountChange(() => {
+  queryClient.clear()
+  toast.dismiss()
+  void pb.realtime.unsubscribe().catch(() => {})
+})
 
 /** The user's language, else the app default, else what this browser last picked. */
 function LanguageRoot({ children }: { children: ReactNode }) {
@@ -37,9 +48,12 @@ function RequireAuth() {
   const { pathname } = useLocation()
   if (!user) return <Navigate to="/login" state={{ from: pathname }} replace />
   return (
-    <AppShell>
-      <Outlet />
-    </AppShell>
+    // key: a page left open while another tab switches accounts starts over.
+    <Fragment key={user.id}>
+      <AppShell>
+        <Outlet />
+      </AppShell>
+    </Fragment>
   )
 }
 

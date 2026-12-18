@@ -49,4 +49,14 @@ export async function updateMe(data: Partial<User>) {
   return rec
 }
 
+/** Runs when someone else signs in, or the user signs out; not when their own profile or token changes. */
+export function onAccountChange(cb: () => void) {
+  let current = pb.authStore.record?.id
+  pb.authStore.onChange((_token, record) => {
+    if (record?.id === current) return
+    current = record?.id
+    cb()
+  })
+}
+
 export const logout = () => pb.authStore.clear()
