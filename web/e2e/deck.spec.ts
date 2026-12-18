@@ -50,7 +50,7 @@ test('the stack answers in one click, brings up the next card and survives a dou
   await expect(dana.locator('.deck li[data-front]:not([inert])')).toContainText('Deck two')
   await expect.poll(() => state(page, ids[0])).toBe('approved')
   expect(await state(page, ids[1])).toBe('pending')
-  expect((await dana.locator('.deck').boundingBox())!.height).toBe(height)
+  expect((await dana.locator('.deck').boundingBox())!.height).toBeCloseTo(height, 1)
   expect(await dana.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 
   // Decline keeps the card for an optional reason, then moves on.

@@ -119,9 +119,9 @@
 /* ============================================================== base */
 @layer base {
   * { @apply border-border; }
-  /* Every size is in rem, so it follows the reader's browser text size. Above 1920x1080 the whole
-   * app also grows with the screen, instead of staying small in the middle of it. */
-  html { -webkit-text-size-adjust: 100%; font-size: clamp(100%, 40% + min(0.5vw, 0.95vh), 150%); }
+  /* Every size is in rem, so the whole app scales from here, in proportion: 16px on phones and small
+   * windows, about 18px on a laptop, up to 22px on a large monitor. The % keeps the reader's browser text size. */
+  html { -webkit-text-size-adjust: 100%; font-size: clamp(100%, 60% + min(0.57vw, 0.92vh), 137.5%); }
   body {
     background: var(--bg);
     color: var(--ink);
