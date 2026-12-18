@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type Reac
 import { Link } from 'react-router'
 import { ActionSheets, useAttentionChoices, type SheetKind } from '@/components/downtime-actions'
 import { systemsOf, When } from '@/components/downtime-view'
+import { Icon, type IconName } from '@/components/icons'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { isAdmin, useUser } from '@/lib/auth'
 import { errorText } from '@/lib/errors'
@@ -58,7 +59,7 @@ export function NeedsYou({ data, now }: { data: Downtime[]; now: number }) {
   const user = useUser()
   const { t, dir } = useI18n()
   const qc = useQueryClient()
-  const [sheet, setSheet] = useState<{ kind: SheetKind; d: Downtime } | null>(null)
+  const [sheet, setSheet] = useState<{ kind: SheetKind | null; d: Downtime } | null>(null)
   // Answered here, but the list hasn't caught up yet.
   const [sent, setSent] = useState<ReadonlyMap<string, 'approved' | 'rejected'>>(new Map())
   // Declined here: the card stays in front for an optional reason.
@@ -233,7 +234,7 @@ export function NeedsYou({ data, now }: { data: Downtime[]; now: number }) {
           </AnimatePresence>
         </ul>
       </div>
-      {sheet && <ActionSheets d={data.find((d) => d.id === sheet.d.id) ?? sheet.d} open={sheet.kind} onClose={() => setSheet(null)} />}
+      {sheet && <ActionSheets d={data.find((d) => d.id === sheet.d.id) ?? sheet.d} open={sheet.kind} onClose={() => setSheet({ ...sheet, kind: null })} />}
     </section>
   )
 }
@@ -247,7 +248,7 @@ const OUTCOMES = {
   moved: { icon: 'reschedule', tone: '' },
   swapped: { icon: 'swap', tone: '' },
   cancelled: { icon: 'cancel', tone: 'no' },
-} as const satisfies Record<Outcome, { icon: keyof typeof ICONS; tone: string }>
+} as const satisfies Record<Outcome, { icon: IconName; tone: string }>
 
 function Card({ x, depth, move, children }: { x: Item; depth: number; move: Move; children: ReactNode }) {
   const { t } = useI18n()
@@ -278,7 +279,7 @@ function Card({ x, depth, move, children }: { x: Item; depth: number; move: Move
           initial={still ? { opacity: 0 } : { clipPath: `circle(23px at ${from})` }}
           animate={still ? { opacity: 1 } : { clipPath: `circle(150% at ${from})` }}
           transition={{ duration: FILL, ease: OUT }}>
-          <svg viewBox="0 0 24 24">{ICONS[OUTCOMES[ended].icon]}</svg>
+          <Icon name={OUTCOMES[ended].icon} />
           <b>{t(`done.${ended}`)}</b>
         </motion.div>
       )}
@@ -387,22 +388,12 @@ function AskCard({ d, p, declined, titleId, onAnswer, onUndo, onClose }: {
 
 /* ------------------------------------------------------------------ one-click button */
 
-const ICONS = {
-  approve: <path d="m5 12.5 4.5 4.5L19 7.5" />,
-  decline: <path d="m7 7 10 10M17 7 7 17" />,
-  go: <path d="M8 5.5v13l10.5-6.5z" />,
-  reschedule: <><rect x="4" y="5.5" width="16" height="14.5" rx="2.5" /><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4M10 15h5m-2-2 2 2-2 2" /></>,
-  remind: <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5h4" />,
-  swap: <path d="M4 8.5h14m-3.5-3.5L18 8.5 14.5 12M20 15.5H6M9.5 12 6 15.5 9.5 19" />,
-  cancel: <><circle cx="12" cy="12" r="8" /><path d="m6.5 6.5 11 11" /></>,
-} satisfies Record<string, ReactNode>
-
 /**
  * A round icon button. The tooltip says what it does in words; on touch screens, which
  * have no hover, the label is printed under the icon instead.
  */
 function Act({ icon, label, desc, tone, disabled, onClick }: {
-  icon: keyof typeof ICONS
+  icon: IconName
   label: string
   desc: string
   tone?: 'yes' | 'no' | 'main'
@@ -414,7 +405,7 @@ function Act({ icon, label, desc, tone, disabled, onClick }: {
       <TooltipTrigger asChild>
         <button type="button" className={`act ${tone ? `act-${tone}` : ''}`} aria-label={label} aria-disabled={disabled || undefined}
           onClick={() => { if (!disabled) onClick() }}>
-          <span className="act-i"><svg viewBox="0 0 24 24" aria-hidden="true">{ICONS[icon]}</svg></span>
+          <span className="act-i"><Icon name={icon} /></span>
           <span className="act-l" aria-hidden="true">{label}</span>
         </button>
       </TooltipTrigger>

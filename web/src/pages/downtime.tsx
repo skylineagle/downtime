@@ -4,7 +4,8 @@ import { toast } from '@yusufceng1z/ding-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Av, LoadError, Menu, Num, Skel, StatusPill, type MenuItem } from '@/components/bits'
-import { Facts, GroupedPeople, InformedChips, Prose, SystemsList, WhenLine } from '@/components/downtime-view'
+import { Icon, type IconName } from '@/components/icons'
+import { GroupedPeople, InformedChips, Prose, SystemsList } from '@/components/downtime-view'
 import { ActionSheets, useAttentionChoices, type SheetKind } from '@/components/downtime-actions'
 import { useNow } from '@/hooks/use-now'
 import { isAdmin, useUser } from '@/lib/auth'
@@ -12,6 +13,7 @@ import { celebrate } from '@/lib/celebrate'
 import { useFormat, useI18n, type MessageKey } from '@/lib/i18n'
 import { affected, approvers, participants, pb, windowEnded, type Activity, type Downtime, type Participant } from '@/lib/pb'
 import { addReason, decide, fetchOverlaps, resend, undoDecision, useAction, useActivity, useDowntime } from '@/lib/queries'
+import './downtime.css'
 
 export default function DowntimePage() {
   const { id } = useParams()
@@ -43,10 +45,7 @@ function Detail({ d, failed }: { d: Downtime; failed: ReactNode }) {
   const [person, setPerson] = useState<Participant | null>(null)
   const { data: activity = [] } = useActivity(d.id)
   const aps = approvers(d)
-  const ok = aps.filter((p) => p.state === 'approved').length
   const systems = affected(d)
-  const tags = d.expand?.tags ?? []
-  const contact = d.expand?.contact ?? d.expand?.creator
   const cancelled = d.status === 'cancelled' ? activity.find((a) => a.type === 'cancelled') : undefined
   const open = (k: SheetKind, p: Participant | null = null) => {
     setPerson(p)
@@ -61,11 +60,6 @@ function Detail({ d, failed }: { d: Downtime; failed: ReactNode }) {
   })
   const overlaps = overlapCheck.data ?? []
 
-  const facts = (
-    <Facts contact={contact} mailSubject={d.name} rollback={d.rollback_minutes} end={d.end} hideRollback
-      tags={tags.map((tg) => ({ key: tg.id, name: tg.name }))} />
-  )
-
   return (
     <div className="page detail-page">
       <article className="detail">
@@ -74,18 +68,15 @@ function Detail({ d, failed }: { d: Downtime; failed: ReactNode }) {
           <div className="d-head-main">
             <StatusPill d={d} full />
             <h1 className="d-title"><bdi>{d.name}</bdi></h1>
-            <WhenLine start={d.start} end={d.end} rollback={d.rollback_minutes} />
-            <p className="d-by muted">
-              {/* Isolate the name: a Hebrew name next to "0/5" would otherwise pull the count across it. */}
-              {d.expand?.creator && t('detail.plannedBy', { name: `\u2068${d.expand.creator.name}\u2069` })}
-              {aps.length > 0 && d.status !== 'draft' && <> · {t('dash.approvedCount', { ok, of: aps.length })}</>}
-            </p>
+            {d.expand?.creator && <p className="d-by muted">{t('detail.plannedBy', { name: `\u2068${d.expand.creator.name}\u2069` })}</p>}
           </div>
           <div className="d-head-acts">
             <MyDecision d={d} />
             {admin && <AdminBar d={d} onSheet={open} />}
           </div>
         </header>
+
+        <KeyFacts d={d} />
 
         {failed}
         {d.status === 'draft' && <p className="note">{t('detail.draftNote')}</p>}
@@ -100,33 +91,84 @@ function Detail({ d, failed }: { d: Downtime; failed: ReactNode }) {
 
         <div className="d-body">
           <div className="d-main">
-            <Prose purpose={d.purpose} meaning={d.meaning} />
+            <Prose purpose={d.purpose} meaning={d.meaning} clamp="line-clamp-30" icons />
 
             {systems.length > 0 && (
               <section aria-labelledby="sys-h">
-                <h2 className="sec-h" id="sys-h">{t('detail.whatsAffected')} <span className="count">{systems.length}</span></h2>
+                <h2 className="sec-h" id="sys-h"><Icon name="systems" />{t('detail.whatsAffected')} <span className="count">{systems.length}</span></h2>
                 <LoadError q={overlapCheck} text={t('load.overlaps')} />
                 {overlaps.map((o) => (
                   <Link key={o.id + o.target} to={`/downtimes/${o.id}`} className="ovl">
-                    {t('detail.overlap', { target: systems.find((a) => a.target === o.target)?.expand?.target?.name ?? '', name: o.name, when: f.day(o.start) })}
+                    <Icon name="warn" />{t('detail.overlap', { target: systems.find((a) => a.target === o.target)?.expand?.target?.name ?? '', name: o.name, when: f.day(o.start) })}
                   </Link>
                 ))}
-                <SystemsList rows={systems.map((a) => ({
+                <SystemsList size={10} rows={systems.map((a) => ({
                   key: a.id, name: a.expand?.target?.name ?? '', color: a.expand?.severity?.color, severity: f.severity(a.expand?.severity), note: a.note,
                   search: [a.expand?.target?.name, a.note, a.expand?.severity?.name_en, a.expand?.severity?.name_he].join(' '),
                 }))} />
               </section>
             )}
-            <ActivityFeed d={d} activity={activity} />
           </div>
-          <aside className="d-side">
+          <div className="d-people">
             <Approvals d={d} onRecord={(p) => open('record', p)} />
             <Informed d={d} />
-            {facts}
-          </aside>
+          </div>
+          <ActivityFeed d={d} activity={activity} />
         </div>
       </article>
       <ActionSheets d={d} open={sheet} person={person} onClose={() => setSheet(null)} />
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ key facts */
+
+/** When, how long, rollback, contact and tags, side by side under the title. */
+function KeyFacts({ d }: { d: Downtime }) {
+  const { t } = useI18n()
+  const f = useFormat()
+  const contact = d.expand?.contact ?? d.expand?.creator
+  const tags = d.expand?.tags ?? []
+  const rollback = d.rollback_minutes ?? 0
+  const end = d.end ? new Date(d.end).getTime() : 0
+  const minutes = d.start && end ? (end - new Date(d.start).getTime()) / 60000 : 0
+  return (
+    <dl className="d-facts">
+      <Fact icon="calendar" label={t('x.when')} className="d-when">
+        {d.start ? <>{f.longDay(d.start)} <small>{f.relative(d.start)}</small></> : t('common.tbd')}
+      </Fact>
+      {d.start && end > 0 && (
+        <Fact icon="clock" label={t('detail.hours')} className="d-hours">
+          <Num>{f.hm(d.start)}–{f.hm(d.end)}</Num> <small>{f.duration(minutes)}</small>
+        </Fact>
+      )}
+      {rollback > 0 && (
+        <Fact icon="rollback" label={t('detail.rollbackLabel')} className="d-rb">
+          {end > 0
+            ? <>{t('detail.byTime', { time: '' })}<Num>{f.hm(new Date(end - rollback * 60000))}</Num> <small>{t('detail.takes', { len: f.duration(rollback) })}</small></>
+            : f.duration(rollback)}
+        </Fact>
+      )}
+      {contact && (
+        <Fact icon="person" label={t('detail.contact')} className="d-contact">
+          <bdi>{contact.name}</bdi>{' '}
+          {contact.email && <a className="link sm" href={`mailto:${contact.email}?subject=${encodeURIComponent(d.name)}`} dir="ltr">{contact.email}</a>}
+        </Fact>
+      )}
+      {tags.length > 0 && (
+        <Fact icon="tag" label={t('form.tags')} className="d-tags">
+          {tags.map((tg) => <span key={tg.id} className="tag"><bdi>{tg.name}</bdi></span>)}
+        </Fact>
+      )}
+    </dl>
+  )
+}
+
+function Fact({ icon, label, className, children }: { icon: IconName; label: string; className: string; children: ReactNode }) {
+  return (
+    <div className={className}>
+      <dt><Icon name={icon} />{label}</dt>
+      <dd>{children}</dd>
     </div>
   )
 }
@@ -164,12 +206,12 @@ function AdminBar({ d, onSheet }: { d: Downtime; onSheet: (k: SheetKind) => void
   const edit = () => navigate(`/downtimes/${d.id}/edit`)
   const dup = () => navigate(`/downtimes/new?copy=${d.id}`)
 
-  const vis: { label: string; on: () => void; primary?: boolean }[] = []
-  if (s === 'draft') vis.push({ label: t('act.publish'), on: publish, primary: true }, { label: t('common.edit'), on: edit })
-  if (s === 'postponed') vis.push({ label: t('x.pickDate'), on: () => onSheet('reschedule'), primary: true }, { label: t('common.edit'), on: edit })
-  if (live || s === 'started') vis.push({ label: t('common.edit'), on: edit })
-  if (s === 'pending' && waiting) vis.push({ label: t('act.remindAll'), on: () => send() })
-  if (['finished', 'cancelled'].includes(s)) vis.push({ label: t('act.duplicate'), on: dup })
+  const vis: { icon: IconName; label: string; on: () => void; primary?: boolean }[] = []
+  if (s === 'draft') vis.push({ icon: 'send', label: t('act.publish'), on: publish, primary: true }, { icon: 'edit', label: t('common.edit'), on: edit })
+  if (s === 'postponed') vis.push({ icon: 'calendar', label: t('x.pickDate'), on: () => onSheet('reschedule'), primary: true }, { icon: 'edit', label: t('common.edit'), on: edit })
+  if (live || s === 'started') vis.push({ icon: 'edit', label: t('common.edit'), on: edit })
+  if (s === 'pending' && waiting) vis.push({ icon: 'remind', label: t('act.remindAll'), on: () => send() })
+  if (['finished', 'cancelled'].includes(s)) vis.push({ icon: 'copy', label: t('act.duplicate'), on: dup })
 
   const more: MenuItem[] = []
   if (live && waiting) more.push({ label: t('act.record'), onSelect: () => onSheet('record') })
@@ -190,7 +232,7 @@ function AdminBar({ d, onSheet }: { d: Downtime; onSheet: (k: SheetKind) => void
   return (
     <div className="adminbar">
       {vis.map((b) => (
-        <button key={b.label} type="button" className={`btn ${b.primary ? 'primary' : ''}`} onClick={b.on} disabled={!!busy}>{b.label}</button>
+        <button key={b.label} type="button" className={`btn ${b.primary ? 'primary' : ''}`} onClick={b.on} disabled={!!busy}><Icon name={b.icon} />{b.label}</button>
       ))}
       {more.length + danger.length > 0 && (
         <Menu align="start" items={[...more, ...danger]}
@@ -214,7 +256,7 @@ function AttentionPanel({ d, onSheet }: { d: Downtime; onSheet: (k: SheetKind) =
       <div className={`choices ${ended ? 'two' : ''}`}>
         {choices.map((c) => (
           <button key={c.key} type="button" className={`choice ${c.key === 'cancel' ? 'danger' : ''}`} onClick={c.on} disabled={busy}>
-            <b>{c.label}</b><small>{c.desc}</small>
+            <Icon name={c.key} /><b>{c.label}</b><small>{c.desc}</small>
           </button>
         ))}
       </div>
@@ -266,8 +308,8 @@ function MyDecision({ d }: { d: Downtime }) {
           {by && <p className="muted d-req">{t('dash.requestedBy', { name: by })}</p>}
         </div>
         <div className="btns">
-          <button type="button" className="btn primary" disabled={!!busy} onClick={() => go('approved')}>{t('act.approve')}</button>
-          <button type="button" className="btn" disabled={!!busy} onClick={() => go('rejected')}>{t('act.decline')}</button>
+          <button type="button" className="btn primary" disabled={!!busy} onClick={() => go('approved')}><Icon name="approve" />{t('act.approve')}</button>
+          <button type="button" className="btn" disabled={!!busy} onClick={() => go('rejected')}><Icon name="decline" />{t('act.decline')}</button>
           {changing && <button type="button" className="btn ghost" onClick={() => setChanging(false)}>{t('common.cancel')}</button>}
         </div>
       </section>
@@ -277,8 +319,8 @@ function MyDecision({ d }: { d: Downtime }) {
   return (
     <section className="panel decide done">
       <p>
-        <span className={declined ? 'neg' : ''}>
-          {!declined && '✓ '}{t('detail.yourDecision', { answer: t(declined ? 'pstate.rejected' : 'pstate.approved') })}
+        <span className={declined ? 'neg' : 'pos'}>
+          <Icon name={declined ? 'decline' : 'approve'} />{t('detail.yourDecision', { answer: t(declined ? 'pstate.rejected' : 'pstate.approved') })}
         </span>{' '}
         <button type="button" className="link" onClick={() => setChanging(true)}>{t('detail.changeAnswer')}</button>
       </p>
@@ -310,7 +352,10 @@ function PersonRow({ p, d, onRecord }: { p: Participant; d: Downtime; onRecord?:
   let line: ReactNode[] = []
   if (state !== 'pending') {
     const via = p.via === 'manual' ? t('pvia.manual', { name: `\u2068${p.expand?.recorded_by?.name ?? ''}\u2069` }) : p.via ? t(`pvia.${p.via}` as MessageKey) : ''
-    line = [via, p.decided_at && f.relative(p.decided_at)]
+    const mark = p.via === 'manual' ? null : p.via === 'email' ? 'mail' : p.via === 'app' ? 'app' : null
+    const at = p.decided_at && f.relative(p.decided_at)
+    // "by email" / "in the app" is an icon with the words behind it; who recorded an answer is spelled out.
+    line = mark ? [<span className="p-via" title={via}><Icon name={mark} /><span className="sr">{via} </span>{at}</span>] : [via, at]
   } else if (d.status !== 'draft') {
     line = [p.last_emailed ? t('p.emailed', { rel: f.relative(p.last_emailed) }) : t('x.notEmailed')]
   } else {
@@ -339,7 +384,7 @@ function PersonRow({ p, d, onRecord }: { p: Participant; d: Downtime; onRecord?:
         <b><bdi>{u?.name || u?.email}</bdi>{p.user === user?.id && <> <small>({t('common.you')})</small></>}</b>
         {(line.length > 0 || canAct || canUndo) && (
           <small>
-            {line.map((x, i) => <span key={i}>{i > 0 && ' · '}{x}</span>)}
+            <span>{line.map((x, i) => <span key={i}>{i > 0 && ' · '}{x}</span>)}</span>
             {canAct ? (
               <span className="p-acts">
                 <button type="button" className="link sm" onClick={() => onRecord?.(p)}>{t('act.record')}</button>
@@ -354,7 +399,7 @@ function PersonRow({ p, d, onRecord }: { p: Participant; d: Downtime; onRecord?:
         )}
         {state === 'rejected' && p.reason && <q dir="auto">{p.reason}</q>}
       </span>
-      <span className={`pst ps-${state}`}>{t(`pstate.${state}` as MessageKey)}</span>
+      <span className={`pst ps-${state}`}><Icon name={state === 'approved' ? 'approve' : state === 'rejected' ? 'decline' : 'clock'} />{t(`pstate.${state}` as MessageKey)}</span>
     </li>
   )
 }
@@ -368,13 +413,22 @@ function Approvals({ d, onRecord }: { d: Downtime; onRecord: (p: Participant) =>
   if (!aps.length) return null
   return (
     <section aria-labelledby="ap-h">
-      <h2 className="sec-h" id="ap-h">{t('detail.approvals')} <span className="count">{ok}/{aps.length}</span></h2>
-      <GroupedPeople people={aps} keyOf={(p) => p.id} groupOf={(p) => p.group_name || undefined}
+      <h2 className="sec-h" id="ap-h"><Icon name="approve" />{t('detail.approvals')} <span className="count">{ok}/{aps.length}</span></h2>
+      <ApprovalBar ok={ok} no={aps.filter((p) => p.state === 'rejected').length} total={aps.length} />
+      <GroupedPeople size={12} openUpTo={6} people={aps} keyOf={(p) => p.id} groupOf={(p) => p.group_name || undefined}
         searchOf={(p) => [p.expand?.user?.name, p.expand?.user?.email].join(' ')}
         renderPerson={(p) => <PersonRow p={p} d={d} onRecord={onRecord} />}
         groupNote={(ms) => t('x.groupProgress', { ok: ms.filter((x) => x.state === 'approved').length, of: ms.length })} />
     </section>
   )
+}
+
+/** The count above it, drawn: approved, declined, still waiting. One block per person while they fit. */
+function ApprovalBar({ ok, no, total }: { ok: number; no: number; total: number }) {
+  const parts = total <= 16
+    ? Array.from({ length: total }, (_, i) => ({ tone: i < ok ? 'ok' : i < ok + no ? 'no' : '', n: 1 }))
+    : [{ tone: 'ok', n: ok }, { tone: 'no', n: no }, { tone: '', n: total - ok - no }].filter((x) => x.n)
+  return <div className="ap-bar" aria-hidden="true">{parts.map((x, i) => <i key={i} className={x.tone} style={{ flexGrow: x.n }} />)}</div>
 }
 
 function Informed({ d }: { d: Downtime }) {
@@ -383,20 +437,29 @@ function Informed({ d }: { d: Downtime }) {
   if (!inf.length) return null
   return (
     <section aria-labelledby="inf-h">
-      <h2 className="sec-h" id="inf-h">{t('detail.informed')}</h2>
-      <InformedChips people={inf.map((p) => ({ key: p.id, name: p.expand?.user?.name ?? '', email: p.expand?.user?.email, group: p.group_name || undefined }))} />
+      <h2 className="sec-h" id="inf-h"><Icon name="mail" />{t('detail.informed')}</h2>
+      <InformedChips size={24} namesUpTo={6} people={inf.map((p) => ({ key: p.id, name: p.expand?.user?.name ?? '', email: p.expand?.user?.email, group: p.group_name || undefined }))} />
     </section>
   )
 }
 
 /* ------------------------------------------------------------------ activity */
 
+const EVENT_ICONS: Record<string, IconName> = {
+  comment: 'comment', created: 'plus', drafted: 'edit', published: 'send', edited: 'edit', approved: 'approve', approved_all: 'approve',
+  declined: 'decline', decline_reason: 'comment', recorded: 'edit', recorded_how: 'comment', reminded: 'remind', postponed: 'reschedule',
+  rescheduled: 'reschedule', cancelled: 'cancel', attention: 'warn', override: 'go', override_undone: 'undo', undone: 'undo',
+  started: 'go', finished: 'approve', participant_added: 'person', participant_removed: 'minus',
+}
+const EVENT_TONES: Record<string, string> = { approved: 'ok', approved_all: 'ok', finished: 'ok', declined: 'no', cancelled: 'no', attention: 'warn' }
+const FEED = 40
+
 function ActivityFeed({ d, activity }: { d: Downtime; activity: Activity[] }) {
   const user = useUser()
   const { t } = useI18n()
   const f = useFormat()
   const qc = useQueryClient()
-  const [limit, setLimit] = useState(1)
+  const [limit, setLimit] = useState(FEED)
   const [text, setText] = useState('')
   const { run, busy } = useAction()
 
@@ -428,29 +491,45 @@ function ActivityFeed({ d, activity }: { d: Downtime; activity: Activity[] }) {
     return t(`ev.${a.type}` as MessageKey, { actor, subject })
   }
 
+  const days: { day: string; items: Activity[] }[] = []
+  for (const a of activity.slice(0, limit)) {
+    const day = f.day(a.created)
+    if (days.at(-1)?.day === day) days.at(-1)!.items.push(a)
+    else days.push({ day, items: [a] })
+  }
+
   return (
     <section className="d-activity" aria-labelledby="act-h">
-      <h2 className="sec-h" id="act-h">{t('detail.activity')} {activity.length > 0 && <span className="count">{activity.length}</span>}</h2>
-      {user?.role !== 'viewer' || participants(d).some((p) => p.user === user?.id) ? (
-        <form className="comment" onSubmit={post}>
-          <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t('detail.commentPh')} aria-label={t('detail.commentPh')} />
-          <button className="btn" disabled={busy === 'post' || !text.trim()}>{t('detail.post')}</button>
-        </form>
-      ) : null}
-      <ol className="feed">
-        {activity.slice(0, limit).map((a) => (
-          <li key={a.id}>
-            <span className="a-t">
-              {describe(a)}
-              {a.text && <small>{a.type === 'comment' ? a.text : `“${a.text}”`}</small>}
-            </span>
-            <time dateTime={a.created}>{f.day(a.created)} <Num>{f.hm(a.created)}</Num></time>
-          </li>
-        ))}
-      </ol>
-      {limit < activity.length && <button type="button" className="link sm more-link" onClick={() => setLimit(limit + 10)}>
-        {limit === 1 ? t('detail.allActivity', { n: activity.length }) : t('detail.older')}
-      </button>}
+      <div className="d-activity-in">
+        <h2 className="sec-h" id="act-h"><Icon name="clock" />{t('detail.activity')} {activity.length > 0 && <span className="count">{activity.length}</span>}</h2>
+        {user?.role !== 'viewer' || participants(d).some((p) => p.user === user?.id) ? (
+          <form className="comment" onSubmit={post}>
+            <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t('detail.commentPh')} aria-label={t('detail.commentPh')} />
+            <button className="btn" disabled={busy === 'post' || !text.trim()}>{t('detail.post')}</button>
+          </form>
+        ) : null}
+        {/* Scrolls by itself beside the other columns on wide screens, so it has to take the keyboard. */}
+        <div className="feed" tabIndex={0} role="region" aria-labelledby="act-h">
+          {days.map(({ day, items }) => (
+            <section key={items[0].id} aria-label={day}>
+              <h3>{day}</h3>
+              <ol>
+                {items.map((a) => (
+                  <li key={a.id} className={EVENT_TONES[a.type]}>
+                    <Icon name={EVENT_ICONS[a.type] ?? 'edit'} />
+                    <span className="a-t">
+                      {describe(a)}
+                      {a.text && <small dir="auto">{a.type === 'comment' ? a.text : `“${a.text}”`}</small>}
+                    </span>
+                    <time dateTime={a.created}><Num>{f.hm(a.created)}</Num></time>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ))}
+          {limit < activity.length && <button type="button" className="link sm more-link" onClick={() => setLimit(limit + FEED)}>{t('detail.older')}</button>}
+        </div>
+      </div>
     </section>
   )
 }

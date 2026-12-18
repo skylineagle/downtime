@@ -6,7 +6,7 @@
 .deck-nav .icon { font-size: 22px; line-height: 1; color: var(--ink2); }
 .deck-nav .num { min-width: 4.5em; text-align: center; }
 
-.deck-box { transition: height 0.26s cubic-bezier(0.23, 1, 0.32, 1); }
+.deck-box { transition: height 0.26s var(--ease-enter); }
 .deck { display: grid; }
 .deck > * { grid-area: 1 / 1; min-width: 0; }
 .deck > .allclear { align-self: start; outline: none; }
@@ -38,7 +38,7 @@
 .act-i {
   display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%;
   border: 1px solid var(--line2); background: var(--panel);
-  transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1), background 0.15s, border-color 0.15s, color 0.15s;
+  transition: transform 0.16s var(--ease-enter), background 0.15s, border-color 0.15s, color 0.15s;
 }
 .act svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .act-l { display: none; font-size: 12.5px; line-height: 1.2; color: var(--ink2); text-align: center; }

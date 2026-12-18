@@ -2,7 +2,8 @@
  * on the page; once anything is under it (data-stuck), a translucent backdrop and
  * a hairline fade in. Both live on ::before, so the bar never changes size and
  * a backdrop-filter never becomes the containing block of the fixed mobile nav. */
-:root { --shell-h: 72px; }
+:root { --shell-h: 72px; --shell-w: 1300px; }
+@media (min-width: 1500px) { :root { --shell-w: min(100vw - 72px, 1680px); } }
 html:has(.app-shell) { scroll-padding-top: calc(var(--shell-h) + 16px); }
 
 .shell-bar {
@@ -32,7 +33,7 @@ html:has(.app-shell) { scroll-padding-top: calc(var(--shell-h) + 16px); }
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 15px;
-  max-width: 1300px;
+  max-width: var(--shell-w);
   margin: auto;
   padding: 0 36px;
   height: var(--shell-h);
@@ -134,7 +135,7 @@ html:has(.app-shell) { scroll-padding-top: calc(var(--shell-h) + 16px); }
   .shell-bar a, .shell-bar .avatar {
     transition: background-color 150ms, color 150ms, box-shadow 150ms;
   }
-  .shell-bar::before { transition: opacity 200ms cubic-bezier(0.23, 1, 0.32, 1); }
+  .shell-bar::before { transition: opacity 200ms var(--ease-enter); }
 }
 
 /* Phones and narrow windows: navigation lives in the floating bottom bar, so the

@@ -155,7 +155,7 @@ export function SearchIcon() {
 
 /** Best human message from a PocketBase error. */
 /** Long text clamps to a few lines with Read more / Show less; short text stays plain. */
-export function MoreText({ text, className }: { text: string; className?: string }) {
+export function MoreText({ text, className, clamp = 'line-clamp-4' }: { text: string; className?: string; clamp?: string }) {
   const { t } = useI18n()
   const ref = useRef<HTMLParagraphElement>(null)
   const id = useId()
@@ -172,7 +172,7 @@ export function MoreText({ text, className }: { text: string; className?: string
   }, [text, open])
   return (
     <div className={cn('min-w-0', className)}>
-      <p ref={ref} id={id} dir="auto" className={cn('whitespace-pre-wrap wrap-anywhere', !open && 'line-clamp-4')}>{text}</p>
+      <p ref={ref} id={id} dir="auto" className={cn('whitespace-pre-wrap wrap-anywhere', !open && clamp)}>{text}</p>
       {(clipped || open) && (
         <button type="button" className="link sm" aria-controls={id} aria-expanded={open} onClick={() => {
           // Folding a long text back up: bring its start back into view, below the sticky header.

@@ -175,7 +175,6 @@ test('planner suggests the historical group for the chosen system and adds its m
   await expect(suggestion).toHaveCount(0)
   await button(page, 'Save as draft (no emails)').click()
   await expect(page).toHaveURL(/\/downtimes\/[a-z0-9]{15}$/)
-  await page.getByText(groupName).click()
   await expect(page.getByText(person.name, { exact: true })).toBeVisible()
 })
 
@@ -260,7 +259,7 @@ test('downtime details hide empty sections and keep long participant names reada
   await expect(page.getByText(purpose)).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Purpose' })).toBeVisible()
   await expect(page.getByText(meaning)).toBeVisible()
-  await expect(page.locator('.d-when')).toContainText(/roll back by \d\d:\d\d/)
+  await expect(page.locator('.d-rb')).toContainText(/by \d\d:\d\d/)
   await expect(page.getByText('Read-only during failover')).toBeVisible()
   await expect(page.getByRole('heading', { name: /Approvals/ })).toContainText('0/1')
   await expect(page.getByRole('heading', { name: 'Kept informed' })).toHaveCount(0)

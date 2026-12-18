@@ -455,7 +455,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
     <div className="wsum">
       <p className="d-title"><bdi>{name.trim() || t('form.untitled')}</bdi></p>
       <Prose purpose={purpose} meaning={meaning} as="h3" />
-      <Facts contact={contact} hideRollback end={end} tags={tagNames.map((n) => ({ key: n, name: n }))} />
+      <Facts contact={contact} tags={tagNames.map((n) => ({ key: n, name: n }))} />
     </div>
   )
 

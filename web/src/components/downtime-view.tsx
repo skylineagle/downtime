@@ -1,5 +1,6 @@
 import { Fragment, type ReactNode } from 'react'
 import { BigList, MoreText, Num, SevDot } from '@/components/bits'
+import { Icon } from '@/components/icons'
 import { useFormat, useI18n } from '@/lib/i18n'
 import { affected, type Downtime } from '@/lib/pb'
 
@@ -36,18 +37,9 @@ export function WhenLine({ start, end, rollback, className = 'd-when' }: { start
   )
 }
 
-/** Contact, rollback and tags as a definition list. */
-export function Facts({ contact, mailSubject, rollback, end, tags, hideRollback }: {
-  contact?: { name?: string; email?: string } | null
-  mailSubject?: string
-  rollback?: number
-  end: Moment
-  tags: { key: string; name: string }[]
-  /** The downtime page shows rollback in its time line instead. */
-  hideRollback?: boolean
-}) {
+/** Contact and tags as a definition list. */
+export function Facts({ contact, tags }: { contact?: { name?: string; email?: string } | null; tags: { key: string; name: string }[] }) {
   const { t } = useI18n()
-  const f = useFormat()
   return (
     <dl className="facts">
       {contact && (
@@ -55,21 +47,10 @@ export function Facts({ contact, mailSubject, rollback, end, tags, hideRollback 
           <dt>{t('detail.contact')}</dt>
           <dd>
             <bdi>{contact.name}</bdi>
-            {contact.email && <span className="muted"> · </span>}
-            {contact.email && (
-              <a className="link sm" href={`mailto:${contact.email}${mailSubject ? `?subject=${encodeURIComponent(mailSubject)}` : ''}`} dir="ltr">{contact.email}</a>
-            )}
+            {contact.email && <><span className="muted"> · </span><a className="link sm" href={`mailto:${contact.email}`} dir="ltr">{contact.email}</a></>}
           </dd>
         </div>
       )}
-      {!hideRollback && <div>
-        <dt>{t('form.rollback')}</dt>
-        <dd>
-          {rollback
-            ? <>{t('detail.rollback', { len: f.duration(rollback) })}{end && <> · {t('detail.rollbackBy', { time: '' })}<Num>{f.hm(new Date(new Date(end).getTime() - rollback * 60000))}</Num></>}</>
-            : t('form.rollbackNone')}
-        </dd>
-      </div>}
       {tags.length > 0 && (
         <div>
           <dt>{t('form.tags')}</dt>
@@ -87,20 +68,27 @@ export function SystemItem({ name, color, severity, note }: { name: ReactNode; c
       <SevDot color={color} />
       <span className="min-w-0">
         <b><bdi>{name}</bdi></b>{' '}
-        <small>{severity}{note ? ` · ${note}` : ''}</small>
+        <small className="sys-sev">{severity}</small>{' '}
+        {note && <small className="sys-note" dir="auto">{note}</small>}
       </span>
     </li>
   )
 }
 
 /** Purpose and what it means, each under its own small heading. Renders nothing when both are empty. */
-export function Prose({ purpose, meaning, as: H = 'h2' }: { purpose?: string; meaning?: string; as?: 'h2' | 'h3' }) {
+export function Prose({ purpose, meaning, as: H = 'h2', clamp, icons }: {
+  purpose?: string
+  meaning?: string
+  as?: 'h2' | 'h3'
+  clamp?: string
+  icons?: boolean
+}) {
   const { t } = useI18n()
   if (!purpose?.trim() && !meaning?.trim()) return null
   return (
     <section className="prose-d">
-      {purpose?.trim() && <div><H className="sec-h">{t('detail.purpose')}</H><MoreText text={purpose} /></div>}
-      {meaning?.trim() && <div><H className="sec-h">{t('detail.meaning')}</H><MoreText text={meaning} /></div>}
+      {purpose?.trim() && <div><H className="sec-h">{icons && <Icon name="purpose" />}{t('detail.purpose')}</H><MoreText text={purpose} clamp={clamp} /></div>}
+      {meaning?.trim() && <div><H className="sec-h">{icons && <Icon name="impact" />}{t('detail.meaning')}</H><MoreText text={meaning} clamp={clamp} /></div>}
     </section>
   )
 }
@@ -108,10 +96,10 @@ export function Prose({ purpose, meaning, as: H = 'h2' }: { purpose?: string; me
 export interface SystemRow { key: string; name: string; color?: string; severity: string; note?: string; search?: string }
 
 /** Affected systems with their severity; long lists get a search and pages. */
-export function SystemsList({ rows }: { rows: SystemRow[] }) {
+export function SystemsList({ rows, size = 6 }: { rows: SystemRow[]; size?: number }) {
   const { t } = useI18n()
   return (
-    <BigList items={rows} size={6} label={t('detail.servicesSearch')} searchText={(r) => r.search ?? [r.name, r.severity, r.note].join(' ')}>
+    <BigList items={rows} size={size} label={t('detail.servicesSearch')} searchText={(r) => r.search ?? [r.name, r.severity, r.note].join(' ')}>
       {(visible) => (
         <ul className="systems">
           {visible.map((r) => <SystemItem key={r.key} name={r.name} color={r.color} severity={r.severity} note={r.note} />)}
@@ -125,7 +113,7 @@ export function SystemsList({ rows }: { rows: SystemRow[] }) {
  * Approvers. People who came in with a group fold into one expandable row;
  * `renderPerson` draws a single person (the downtime page adds answers and actions).
  */
-export function GroupedPeople<P>({ people, keyOf, groupOf, searchOf, renderPerson, groupNote }: {
+export function GroupedPeople<P>({ people, keyOf, groupOf, searchOf, renderPerson, groupNote, size = 8, openUpTo = 0 }: {
   people: P[]
   keyOf: (p: P) => string
   groupOf: (p: P) => string | undefined
@@ -133,6 +121,9 @@ export function GroupedPeople<P>({ people, keyOf, groupOf, searchOf, renderPerso
   renderPerson: (p: P) => ReactNode
   /** Extra line on a folded group, e.g. "2 of 3 approved". */
   groupNote?: (members: P[]) => ReactNode
+  size?: number
+  /** Groups with this many people or fewer start unfolded. */
+  openUpTo?: number
 }) {
   const { t } = useI18n()
   const groups = new Map<string, P[]>()
@@ -145,7 +136,7 @@ export function GroupedPeople<P>({ people, keyOf, groupOf, searchOf, renderPerso
     } else items.push({ kind: 'p', p })
   }
   return (
-    <BigList items={items} size={8} label={t('detail.approversSearch')}
+    <BigList items={items} size={size} label={t('detail.approversSearch')}
       searchText={(it) => it.kind === 'p' ? searchOf(it.p) : [it.name, ...groups.get(it.name)!.map(searchOf)].join(' ')}>
       {(visible) => (
         <ul className="people">
@@ -154,7 +145,7 @@ export function GroupedPeople<P>({ people, keyOf, groupOf, searchOf, renderPerso
             const ms = groups.get(it.name)!
             return (
               <li key={`g-${it.name}`} className="grp-row">
-                <details>
+                <details open={ms.length <= openUpTo}>
                   <summary>
                     <span><bdi>{t('detail.groupExpand', { group: it.name, n: ms.length })}</bdi></span>
                     {groupNote && <>{' '}<small>{groupNote(ms)}</small></>}
@@ -173,7 +164,12 @@ export function GroupedPeople<P>({ people, keyOf, groupOf, searchOf, renderPerso
 export interface InformedPerson { key: string; name: string; email?: string; group?: string }
 
 /** People kept informed, as chips. A group is one chip ("Network team · 4"). */
-export function InformedChips({ people }: { people: InformedPerson[] }) {
+export function InformedChips({ people, size = 12, namesUpTo = 0 }: {
+  people: InformedPerson[]
+  size?: number
+  /** Groups with this many people or fewer list their names inside the chip. */
+  namesUpTo?: number
+}) {
   const { t } = useI18n()
   const groups = new Map<string, InformedPerson[]>()
   const single: InformedPerson[] = []
@@ -184,13 +180,14 @@ export function InformedChips({ people }: { people: InformedPerson[] }) {
   const chips = [
     ...[...groups.entries()].map(([g, ms]) => ({
       key: `g-${g}`, label: t('pp.group', { name: g, n: ms.length }), title: ms.map((m) => m.name).join(', '),
+      names: ms.length <= namesUpTo ? ms.map((m) => m.name || m.email).join(', ') : '', group: true,
       search: [g, ...ms.flatMap((m) => [m.name, m.email])].join(' '),
     })),
-    ...single.map((p) => ({ key: p.key, label: p.name || p.email || '', title: p.email, search: [p.name, p.email].join(' ') })),
+    ...single.map((p) => ({ key: p.key, label: p.name || p.email || '', title: p.email, names: '', group: false, search: [p.name, p.email].join(' ') })),
   ]
   return (
-    <BigList items={chips} size={12} label={t('detail.peopleSearch')} searchText={(c) => c.search}>
-      {(visible) => <ul className="chips">{visible.map((c) => <li key={c.key} className="chip" title={c.title}><bdi>{c.label}</bdi></li>)}</ul>}
+    <BigList items={chips} size={size} label={t('detail.peopleSearch')} searchText={(c) => c.search}>
+      {(visible) => <ul className="chips">{visible.map((c) => <li key={c.key} className="chip" title={c.title}>{c.group && namesUpTo > 0 && <Icon name="group" />}<bdi>{c.label}</bdi>{c.names && <small><bdi>{c.names}</bdi></small>}</li>)}</ul>}
     </BigList>
   )
 }

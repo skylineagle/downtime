@@ -86,7 +86,7 @@ test('draft, edit, publish, find by tag, calendar, duplicate and delete', async 
   await expect(steps.getByText(name, { exact: true })).toBeVisible()
   await expect(steps.getByText(/ · \d{2}:\d{2}–\d{2}:\d{2}/)).toBeVisible()
   await save(page, true)
-  await expect(page.getByText(/roll back by/i)).toBeVisible()
+  await expect(page.locator('.d-rb')).toContainText(/by \d\d:\d\d/)
   await expect(page.getByRole('heading', { name: 'What it means' })).toBeVisible()
   await expect(page.locator('dt').getByText('Contact')).toBeVisible()
   await expect(page.getByText(/This is a draft/)).toBeVisible()

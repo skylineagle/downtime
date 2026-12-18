@@ -1,0 +1,80 @@
+import { test, expect, type Page } from './fixtures'
+import { authHeaders, login } from './helpers'
+
+const url = (c: string) => `/api/collections/${c}/records`
+const columns = (page: Page) => page.locator('.d-main, .d-people, .d-activity').evaluateAll(els =>
+  new Set(els.map(e => Math.round(e.getBoundingClientRect().left))).size)
+
+test('the downtime page shows everything, in as many columns as the screen has room for', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await login(page)
+  const headers = await authHeaders(page)
+  const add = async (c: string, data: object) => {
+    const r = await page.request.post(url(c), { headers, data })
+    expect(r.ok(), await r.text()).toBe(true)
+    return (await r.json()).id as string
+  }
+  const start = Date.now() + 9 * 86400000
+  const downtime = await add('downtimes', {
+    name: 'Storage controller swap', status: 'pending', start: new Date(start), end: new Date(start + 3 * 3600000), rollback_minutes: 45,
+    purpose: 'Replace the failing controller in rack 4.', meaning: 'File shares are read-only for about an hour.',
+  })
+  const severity = (await (await page.request.get(url('severities'), { headers })).json()).items[0].id
+  for (const name of ['File shares', 'Backup jobs'])
+    await add('downtime_affected', { downtime, severity, target: await add('targets', { name }), note: `${name} note` })
+  const guests = ['Fit Adams', 'Fit Baker', 'Fit Cohen', 'Fit Dagan', 'Fit Evans', 'Fit Frank'].map(name => ({ name, email: name.replace(' ', '.').toLowerCase() + '@example.com' }))
+  const made = await page.request.post('/api/directory/ensure-users', { headers, data: { people: guests } })
+  const ids = (await made.json()).users as Record<string, string>
+  const users = guests.map(g => ({ name: g.name, id: ids[g.email] }))
+  for (const [i, u] of users.entries())
+    await add('downtime_participants', { downtime, user: u.id, kind: i < 3 ? 'approve' : 'inform', ...(i < 3 ? { state: 'pending' } : {}) })
+
+  await page.goto('/downtimes/' + downtime)
+  const people = page.locator('.d-people')
+  for (const [width, height, cols, whole] of [
+    [1920, 1080, 3, true], [1440, 900, 3, true], [1280, 800, 3, true], [1024, 768, 2, false], [768, 1024, 2, false], [390, 844, 1, false], [320, 568, 1, false],
+  ] as const) {
+    await page.setViewportSize({ width, height })
+    const where = `${width}x${height}`
+    expect(await columns(page), where).toBe(cols)
+    const over = await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight])
+    expect(over[0], where).toBeLessThanOrEqual(0)
+    if (whole) expect(over[1], where).toBeLessThanOrEqual(0)
+    for (const text of ['Replace the failing controller in rack 4.', 'File shares are read-only for about an hour.', 'File shares note', 'Backup jobs note'])
+      await expect(page.locator('.d-main').getByText(text)).toBeVisible()
+    for (const c of ['when', 'hours', 'rb', 'contact']) await expect(page.locator('.d-' + c)).toBeVisible()
+    for (const u of users) await expect(people.getByText(u.name, { exact: true })).toBeVisible()
+    await expect(page.locator('.ap-bar i')).toHaveCount(3)
+    await expect(page.locator('.feed li').first()).toBeVisible()
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/detail-${width}.png` })
+  }
+})
+
+test('sheets animate out and reopen empty; reduced motion keeps only the fade', async ({ page }) => {
+  await login(page)
+  const headers = await authHeaders(page)
+  const start = Date.now() + 9 * 86400000
+  const r = await page.request.post(url('downtimes'), { headers, data: { name: 'Sheet exit', status: 'pending', start: new Date(start), end: new Date(start + 3600000) } })
+  await page.goto('/downtimes/' + (await r.json()).id)
+  const openCancel = async () => {
+    await page.getByRole('button', { name: 'More' }).click()
+    await page.getByRole('menuitem', { name: /Cancel downtime/ }).click()
+  }
+  for (const [reducedMotion, name] of [['no-preference', 'dt-pop-out'], ['reduce', 'dt-pop-out']] as const) {
+    await page.emulateMedia({ reducedMotion })
+    await openCancel()
+    const reason = page.locator('#cx-reason')
+    await expect(reason).toHaveValue('')
+    await reason.fill('Typed and dropped')
+    await page.locator('.sheet').evaluate(el => Promise.all(el.getAnimations().map(a => a.finished)))
+    const ran = page.evaluate(() => new Promise<string[]>(done => document.addEventListener('animationstart', e => {
+      if ((e.target as Element).matches('.sheet')) {
+        const frames = (e.target as Element).getAnimations()[0].effect as KeyframeEffect
+        done([e.animationName, String(frames.getKeyframes().some(k => k.transform && k.transform !== 'none'))])
+      }
+    })))
+    await page.keyboard.press('Escape')
+    expect(await ran).toEqual([name, String(reducedMotion !== 'reduce')])
+    await expect(page.locator('.sheet')).toHaveCount(0)
+  }
+})

@@ -141,7 +141,7 @@ test('an invalid time is kept, explained, and blocks every way forward', async (
   await steps.getByRole('button', { name: /^Who needs/ }).click()
   await button(page, 'Save as draft (no emails)').click()
   await expect(page).toHaveURL(/\/downtimes\/[a-z0-9]{15}$/)
-  await expect(page.locator('.d-when')).toContainText('21:15–22:15')
+  await expect(page.locator('.d-hours')).toContainText('21:15–22:15')
 
   // Same rules when editing, where Save is always on screen.
   const url = page.url()

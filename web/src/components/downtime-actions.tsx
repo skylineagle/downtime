@@ -3,6 +3,7 @@ import { toast } from '@yusufceng1z/ding-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Sheet } from '@/components/bits'
+import { Icon } from '@/components/icons'
 import { DateTimeField, type TimeDraft } from '@/components/date-time'
 import { ensureUsers, PeopleList } from '@/components/pickers'
 import { useNow } from '@/hooks/use-now'
@@ -70,26 +71,35 @@ export function useAttentionChoices(d: Downtime, onSheet: (k: SheetKind) => void
   return { choices, busy: !!busy, ended, rejected }
 }
 
-/** One place that renders whichever action sheet is open. */
+interface SheetProps { d: Downtime; open: boolean; onClose: () => void }
+
+/**
+ * One place that renders whichever action sheet is open. The last one stays mounted while it
+ * animates out; opening again starts a fresh one.
+ */
 export function ActionSheets({ d, open, person, onClose }: { d: Downtime; open: SheetKind | null; person?: Participant | null; onClose: () => void }) {
-  const props = { d, onClose }
-  return (
-    <>
-      {open === 'record' && <RecordSheet {...props} person={person ?? null} />}
-      {(open === 'reschedule' || open === 'postpone') && <RescheduleSheet {...props} mode={open} />}
-      {open === 'swap' && <SwapSheet {...props} />}
-      {open === 'cancel' && <CancelSheet {...props} />}
-      {open === 'late' && <LateStartSheet {...props} />}
-      {open === 'delete' && <DeleteSheet {...props} />}
-    </>
-  )
+  const [last, setLast] = useState({ kind: open, person, open: !!open, n: 0 })
+  if (!!open !== last.open || (open && open !== last.kind))
+    setLast(open ? { kind: open, person, open: true, n: last.n + 1 } : { ...last, open: false })
+  const key = last.n
+  const rest = { d, open: last.open, onClose }
+  switch (last.kind) {
+    case 'record': return <RecordSheet key={key} {...rest} person={last.person ?? null} />
+    case 'reschedule':
+    case 'postpone': return <RescheduleSheet key={key} {...rest} mode={last.kind} />
+    case 'swap': return <SwapSheet key={key} {...rest} />
+    case 'cancel': return <CancelSheet key={key} {...rest} />
+    case 'late': return <LateStartSheet key={key} {...rest} />
+    case 'delete': return <DeleteSheet key={key} {...rest} />
+    default: return null
+  }
 }
 
 const close = (onClose: () => void) => (v: boolean) => !v && onClose()
 
 /* ------------------------------------------------------------------ record an answer */
 
-function RecordSheet({ d, person, onClose }: { d: Downtime; person: Participant | null; onClose: () => void }) {
+function RecordSheet({ d, open, person, onClose }: SheetProps & { person: Participant | null }) {
   const { t } = useI18n()
   const refresh = useRefresh()
   const { run, busy } = useAction()
@@ -112,7 +122,7 @@ function RecordSheet({ d, person, onClose }: { d: Downtime; person: Participant 
     }
   }
   return (
-    <Sheet open onOpenChange={close(onClose)} title={t('rec.title', { name: p?.expand?.user?.name ?? '' })}>
+    <Sheet open={open} onOpenChange={close(onClose)} title={t('rec.title', { name: p?.expand?.user?.name ?? '' })}>
       <p className="muted">{t('rec.text')}</p>
       {!person && waiting.length > 1 && (
         <label className="f">
@@ -145,7 +155,7 @@ function RecordSheet({ d, person, onClose }: { d: Downtime; person: Participant 
 
 /* ------------------------------------------------------------------ reschedule / postpone */
 
-function RescheduleSheet({ d, mode, onClose }: { d: Downtime; mode: 'reschedule' | 'postpone'; onClose: () => void }) {
+function RescheduleSheet({ d, open, mode, onClose }: SheetProps & { mode: 'reschedule' | 'postpone' }) {
   const { t } = useI18n()
   const f = useFormat()
   const refresh = useRefresh()
@@ -178,7 +188,7 @@ function RescheduleSheet({ d, mode, onClose }: { d: Downtime; mode: 'reschedule'
     }
   }
   return (
-    <Sheet open onOpenChange={close(onClose)} title={t(postpone ? 'rs.titlePostpone' : 'rs.titleReschedule', { name: d.name })}>
+    <Sheet open={open} onOpenChange={close(onClose)} title={t(postpone ? 'rs.titlePostpone' : 'rs.titleReschedule', { name: d.name })}>
       <p className="muted">{t('rs.text')}</p>
       {postpone ? (
         <p className="note">{t('rs.tbd')}</p>
@@ -206,7 +216,7 @@ function RescheduleSheet({ d, mode, onClose }: { d: Downtime; mode: 'reschedule'
 
 /* ------------------------------------------------------------------ swap an approver */
 
-function SwapSheet({ d, onClose }: { d: Downtime; onClose: () => void }) {
+function SwapSheet({ d, open, onClose }: SheetProps) {
   const { t } = useI18n()
   const refresh = useRefresh()
   const { run, busy } = useAction()
@@ -232,7 +242,7 @@ function SwapSheet({ d, onClose }: { d: Downtime; onClose: () => void }) {
     }
   }
   return (
-    <Sheet open onOpenChange={close(onClose)} title={t('swap.title')}>
+    <Sheet open={open} onOpenChange={close(onClose)} title={t('swap.title')}>
       {fromP && <p className="muted">{t('swap.text', { name: fromP.expand?.user?.name ?? '' })}</p>}
       {ps.length > 1 && (
         <fieldset className="f">
@@ -262,17 +272,7 @@ function SwapSheet({ d, onClose }: { d: Downtime; onClose: () => void }) {
 
 /* ------------------------------------------------------------------ cancel / delete */
 
-function MailIcon({ off }: { off?: boolean }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {off
-        ? <path d="M9 5.5h9.5a2 2 0 0 1 2 2v9M17 18.5H5.5a2 2 0 0 1-2-2v-9c0-.6.3-1.1.7-1.5M20.5 8l-6 4.1M3.5 8l8.5 5.8M3 3l18 18" />
-        : <path d="M5.5 5.5h13a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2zM3.5 8l8.5 5.8L20.5 8" />}
-    </svg>
-  )
-}
-
-function CancelSheet({ d, onClose }: { d: Downtime; onClose: () => void }) {
+function CancelSheet({ d, open, onClose }: SheetProps) {
   const { t } = useI18n()
   const refresh = useRefresh()
   const { run, busy } = useAction()
@@ -292,7 +292,7 @@ function CancelSheet({ d, onClose }: { d: Downtime; onClose: () => void }) {
     }
   }
   return (
-    <Sheet open onOpenChange={close(onClose)} title={title}>
+    <Sheet open={open} onOpenChange={close(onClose)} title={title}>
       <p>{t('act.confirmCancel', { name: d.name })}</p>
       <label className={`f ${err ? 'bad' : ''}`}>
         <span>{t(draft ? 'cx.reason' : 'act.cancelReason')}{draft && <> <small>{t('common.optional')}</small></>}</span>
@@ -305,8 +305,8 @@ function CancelSheet({ d, onClose }: { d: Downtime; onClose: () => void }) {
           <button type="button" className="btn danger-btn" disabled={!!busy} onClick={() => void submit(false)}>{title}</button>
         ) : (
           <>
-            <button type="button" className="btn danger-btn" disabled={!!busy} onClick={() => void submit(true)}><MailIcon />{t('cx.withEmail')}</button>
-            <button type="button" className="btn" disabled={!!busy} aria-describedby="cx-quiet" onClick={() => void submit(false)}><MailIcon off />{t('cx.noEmail')}</button>
+            <button type="button" className="btn danger-btn" disabled={!!busy} onClick={() => void submit(true)}><Icon name="mail" />{t('cx.withEmail')}</button>
+            <button type="button" className="btn" disabled={!!busy} aria-describedby="cx-quiet" onClick={() => void submit(false)}><Icon name="mailOff" />{t('cx.noEmail')}</button>
           </>
         )}
         <button type="button" className="btn ghost" onClick={onClose}>{t('x.keepIt')}</button>
@@ -317,7 +317,7 @@ function CancelSheet({ d, onClose }: { d: Downtime; onClose: () => void }) {
 }
 
 /** Starting inside the window can't be taken back, so it asks first. */
-function LateStartSheet({ d, onClose }: { d: Downtime; onClose: () => void }) {
+function LateStartSheet({ d, open, onClose }: SheetProps) {
   const { t } = useI18n()
   const f = useFormat()
   const now = useNow(d.end, new Date(Date.now() + 60_000).toISOString())
@@ -331,13 +331,13 @@ function LateStartSheet({ d, onClose }: { d: Downtime; onClose: () => void }) {
   }
   if (left <= 0) {
     return (
-      <Sheet open onOpenChange={close(onClose)} title={t('attn.endedShort')}>
+      <Sheet open={open} onOpenChange={close(onClose)} title={t('attn.endedShort')}>
         <div className="btns"><button type="button" className="btn" onClick={onClose}>{t('common.close')}</button></div>
       </Sheet>
     )
   }
   return (
-    <Sheet open onOpenChange={close(onClose)} title={t('attn.lateTitle', { left: f.duration(left) })}>
+    <Sheet open={open} onOpenChange={close(onClose)} title={t('attn.lateTitle', { left: f.duration(left) })}>
       <p>{t('attn.lateText')}</p>
       <div className="btns">
         <button type="button" className="btn primary" disabled={!!busy} onClick={submit}>{t('attn.lateGo')}</button>
@@ -347,7 +347,7 @@ function LateStartSheet({ d, onClose }: { d: Downtime; onClose: () => void }) {
   )
 }
 
-function DeleteSheet({ d, onClose }: { d: Downtime; onClose: () => void }) {
+function DeleteSheet({ d, open, onClose }: SheetProps) {
   const { t } = useI18n()
   const qc = useQueryClient()
   const navigate = useNavigate()
@@ -361,7 +361,7 @@ function DeleteSheet({ d, onClose }: { d: Downtime; onClose: () => void }) {
     }
   }
   return (
-    <Sheet open onOpenChange={close(onClose)} title={t('act.delete')}>
+    <Sheet open={open} onOpenChange={close(onClose)} title={t('act.delete')}>
       <p>{t('act.confirmDelete', { name: d.name })}</p>
       <div className="btns">
         <button type="button" className="btn danger-btn" disabled={!!busy} onClick={submit}>{t('common.delete')}</button>

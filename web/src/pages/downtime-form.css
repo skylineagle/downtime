@@ -1,7 +1,7 @@
 /* The planner is exactly as tall as the screen: title, stepper, one step, buttons.
  * Only a step that truly can't fit (many systems, many people) scrolls, inside itself. */
 .frame:has(.wiz-page) { max-width: 1040px; }
-.wiz-page { max-width: none; --wiz-ease: cubic-bezier(0.23, 1, 0.32, 1); }
+.wiz-page { max-width: none; }
 .wiz-head { display: grid; gap: 4px; margin-bottom: 28px; }
 .wiz-head .back { margin: 0; justify-self: start; }
 .wiz-head h1 { font: var(--h1); letter-spacing: var(--h1ls); }
@@ -37,7 +37,7 @@
 
 /* the open step */
 .wiz-main { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-.wopen { animation: wopen 0.24s var(--wiz-ease); }
+.wopen { animation: wopen 0.24s var(--ease-enter); }
 @keyframes wopen { from { opacity: 0; transform: translateY(8px); } }
 .wstep { min-height: 0; }
 .wstep.is-edit { display: flex; flex-direction: column; flex: 0 1 auto; }

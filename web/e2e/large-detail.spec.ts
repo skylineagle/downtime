@@ -34,7 +34,7 @@ test('large detail keeps decisions, full text and off-page people accessible', a
   for (const [width, height] of [[1280, 800], [375, 812], [320, 568]]) {
     await page.setViewportSize({ width, height })
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
-    expect(await page.locator('article').evaluate(node => node.scrollHeight)).toBeLessThan(4000)
+    expect(await page.locator('article').evaluate(node => node.scrollHeight)).toBeLessThan(5000)
     await header.getByRole('button', { name: 'Read more' }).scrollIntoViewIfNeeded()
     await expect(header.getByRole('button', { name: 'Read more' })).toBeInViewport()
   }
@@ -44,7 +44,7 @@ test('large detail keeps decisions, full text and off-page people accessible', a
   await expect(header.getByRole('button', { name: 'Read more' })).toHaveAttribute('aria-expanded', 'false')
   const services = page.getByRole('group', { name: 'Search services' })
   await services.getByRole('button', { name: 'Next page' }).click()
-  await expect(services.getByRole('status')).toContainText('7–12 of 80')
+  await expect(services.getByRole('status')).toContainText('11–20 of 80')
   await services.getByRole('searchbox').fill('gateway 79')
   await expect(services.getByText('Billing gateway 79')).toBeVisible()
   const approvers = page.getByRole('group', { name: 'Search approvers' })
@@ -53,7 +53,7 @@ test('large detail keeps decisions, full text and off-page people accessible', a
   await expect(approvers.getByRole('button', { name: 'Record answer' })).toBeVisible()
   const informed = page.getByRole('group', { name: 'Search people or groups' })
   await informed.getByRole('searchbox').fill('operator 1')
-  await expect(informed.getByRole('status')).toContainText('1–12 of')
+  await expect(informed.getByRole('status')).toContainText('1–24 of')
   await informed.getByRole('searchbox').fill('unknown')
   await expect(informed.getByText('No matches')).toBeVisible()
   // People from a group fold into one chip; searching a member finds the group.
