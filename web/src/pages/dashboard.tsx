@@ -173,7 +173,7 @@ export function Row({ d }: { d: Downtime }) {
   if (aps.length && !['draft', 'cancelled', 'finished'].includes(d.status)) meta.push(t('dash.approvedCount', { ok, of: aps.length }))
   if (no && !['cancelled', 'finished'].includes(d.status)) meta.push(<span className="neg">{t('dash.declinedCount', { n: no })}</span>)
   if (d.status === 'started') meta.push(t('dash.endsRel', { rel: f.relative(d.end) }))
-  else if (d.start && startTime(d) > now && !['cancelled', 'draft'].includes(d.status)) meta.push(t('dash.startsRel', { rel: f.relative(d.start) }))
+  else if (d.start && startTime(d) > now && !['cancelled', 'draft', 'postponed'].includes(d.status)) meta.push(t('dash.startsRel', { rel: f.relative(d.start) }))
   const systems = affected(d)
   const sys = systems.length > 1
     ? t('dash.systemCount', { n: systems.length })

@@ -20,38 +20,64 @@
 
 /* key facts: sized in rem and by the room they have, so they follow the screen and the reader's text size */
 .d-facts {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0; margin-top: 0.625rem; padding: 0.5rem 0;
+  margin-top: 0.75rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.625rem; padding-bottom: 0.75rem;
   border: 1px solid var(--line); border-radius: var(--rl); background: var(--panel);
 }
-.d-facts > div { flex: 1 1 auto; min-width: 0; max-width: 100%; padding-inline: clamp(0.75rem, 1.25vw, 1.5rem); border-inline-start: 1px solid var(--line); margin-inline-start: -1px; }
-.d-facts dt:not(.sr) { display: flex; align-items: center; gap: 0.375rem; color: var(--mute); font-size: 0.85rem; min-height: 1.5rem; }
-.d-facts dt .ico { width: 1rem; height: 1rem; }
-.d-facts dd { font-size: 1rem; font-weight: 600; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.5rem; }
-.d-facts dd :is(small, .link) { font-size: 0.875rem; font-weight: 400; }
-.d-tags dd { gap: 0.25rem 0.375rem; }
-.d-facts .tag { font-weight: 500; }
-.d-facts > .d-when { flex: 2 1 24rem; container-type: inline-size; }
+.d-facts > div { min-width: 0; padding-inline: 1rem; }
+.d-facts > .d-when { container-type: inline-size; padding-block: 1.125rem; }
+.d-contact dd { display: flex; align-items: center; gap: 0.5625rem; font-weight: 600; overflow-wrap: anywhere; }
+.d-contact a { min-width: 0; display: inline-flex; align-items: center; gap: 0.5625rem; padding-block: 0.25rem; }
+.d-contact a .ico { color: var(--mute); transition: color 0.15s; }
+.d-contact a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+.d-contact a:hover .ico { color: var(--ink); }
+.d-tags dd { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+.d-tags .tag { font-size: 0.84375rem; font-weight: 500; padding: 0.1875rem 0.6875rem; overflow-wrap: anywhere; }
 
-/* from → to: two big times on one line, what belongs to each below it */
-.win { flex: 1; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.125rem clamp(0.5rem, 3cqi, 1.25rem); line-height: 1.25; }
-.win > b { font-size: clamp(1.3rem, 1rem + 1.8cqi, 1.75rem); font-weight: 600; line-height: 1.1; }
-.win > b:nth-of-type(2) { justify-self: start; }
-.win-line { position: relative; display: flex; align-items: center; gap: 0.5rem; font-size: 0.95rem; white-space: nowrap; }
-.win-line::before, .win-line::after { content: ''; flex: 1; height: 0.125rem; background: var(--line2); }
-.win-line > span::after {
-  content: ''; position: absolute; inset-inline-end: 0.0625rem; top: 50%; width: 0.5rem; height: 0.5rem; margin-top: -0.25rem;
-  border: solid var(--mute); border-width: 0.125rem 0.125rem 0 0; transform: rotate(45deg);
+/* a calendar page: weekday, day, month */
+.cal-page { display: block; width: 5.25rem; flex: none; border: 1px solid var(--line2); border-radius: 0.75rem; overflow: hidden; text-align: center; white-space: nowrap; }
+.cal-page > i { display: block; padding: 0.25rem 0; border-bottom: 1px solid var(--line); background: var(--soft); color: var(--ink2); font-size: 0.8125rem; font-weight: 600; font-style: normal; line-height: 1.35; }
+.cal-page > b { display: block; padding-top: 0.5625rem; font-size: 2.125rem; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.cal-page > small { display: block; padding: 0.125rem 0 0.4375rem; color: var(--mute); font-size: 0.8125rem; line-height: 1.35; }
+.win-end:first-child .cal-page > i { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+/* from → to */
+.win { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.875rem; }
+.win-end { display: grid; justify-items: center; gap: 0.5625rem; font-size: 1.375rem; font-weight: 600; line-height: 1; }
+.win-mid { display: grid; justify-items: center; gap: 0.4375rem; min-width: 0; text-align: center; line-height: 1.25; }
+.win-mid small { color: var(--mute); font-size: 0.875rem; }
+.win-mid b { font-weight: 600; }
+.win-line { position: relative; width: 100%; height: 0.5625rem; }
+.win-line::before { content: ''; position: absolute; inset: 0.25rem 0 auto; height: 1px; background: var(--line2); }
+.win-line::after {
+  content: ''; position: absolute; inset-inline-end: 1px; top: 0.0625rem; width: 0.4375rem; height: 0.4375rem;
+  border: solid var(--mute); border-width: 1.5px 1.5px 0 0; transform: rotate(45deg);
 }
-[dir='rtl'] .win-line > span::after { transform: rotate(-135deg); }
-.win-day { grid-column: 1; font-size: 0.9rem; font-weight: 500; white-space: nowrap; }
-.win-end { grid-column: 3; }
-.win-back {
-  grid-column: 2; justify-self: center; display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.0625rem 0.55rem; border-radius: var(--pill);
-  background: var(--acc-soft); color: color-mix(in srgb, var(--acc) 82%, var(--ink)); font-size: 0.85rem; font-weight: 500; white-space: nowrap;
+[dir='rtl'] .win-line::after { transform: rotate(-135deg); }
+.no-date { display: flex; align-items: center; gap: 1rem; color: var(--ink2); text-wrap: pretty; }
+.no-date .cal-page { width: 3.5rem; border-style: dashed; }
+.no-date .cal-page > i { height: 0.875rem; padding: 0; border-bottom-style: dashed; background: none; }
+.no-date .cal-page > b { padding: 0.375rem 0 0.4375rem; font-size: 1.375rem; color: var(--mute); }
+
+/* Room for the time beside its day: one low row. */
+@media (max-width: 47.4375em) { .d-facts > .d-when:not(:only-child) { border-bottom: 1px solid var(--line); margin-bottom: 0.125rem; } }
+@container (min-width: 28rem) {
+  .win { gap: clamp(1rem, 3cqi, 2rem); }
+  .win-end { grid-template-columns: auto auto; align-items: center; gap: 0.875rem; font-size: 1.6875rem; }
+  .win-end > .sr + .cal-page { width: 4.25rem; border-radius: 0.625rem; }
+  .win-end .cal-page > i { font-size: 0.75rem; padding: 0.0625rem 0; }
+  .win-end .cal-page > b { font-size: 1.5rem; padding-top: 0.25rem; }
+  .win-end .cal-page > small { font-size: 0.75rem; padding: 0 0 0.1875rem; }
+  .win-mid { gap: 0.1875rem; }
 }
-.detail .win-back .ico { width: 0.9rem; height: 0.9rem; }
-/* Narrow: "in 24 days" drops below the date, so the chip keeps its place. */
-@container (max-width: 24rem) { .win-day small { display: block; } .win-day { align-self: start; } .win-back { align-self: start; } }
+@media (min-width: 47.5em) {
+  .d-facts { grid-template-columns: minmax(0, 1fr) fit-content(clamp(15rem, 30vw, 26rem)); gap: 0; padding: 0; }
+  .d-facts > .d-when { grid-row: 1 / 3; align-self: center; padding: 0.625rem 1.125rem; }
+  .d-facts > div:not(.d-when) { grid-column: 2; border-inline-start: 1px solid var(--line); padding-inline: 1.25rem; }
+  .d-contact { grid-row: 1; align-content: end; display: grid; padding-top: 0.5rem; }
+  .d-tags { grid-row: 2; padding-block: 0.375rem 0.5rem; }
+  .d-contact:last-child { grid-row: 1 / 3; align-content: center; padding-block: 0.5rem; }
+  .d-facts > .d-when:only-child { grid-column: 1 / -1; }
+}
 
 /* own answer, and what an admin can do about a held downtime */
 .detail .panel { padding: 0.625rem 0.875rem; }
@@ -185,9 +211,9 @@
 }
 @media (min-width: 62.5em) and (min-height: 37.5em) {
   /* What the bar, the title, the facts and the activity's heading leave. A taller header only pushes the page down. */
-  .detail { --taken: 16rem; }
-  .detail:has(> .attn) { --taken: 21rem; }
-  @media (max-width: 75em) { .detail { --taken: 19rem; } .detail:has(> .attn) { --taken: 24rem; } }
+  .detail { --taken: 17.5rem; }
+  .detail:has(> .attn) { --taken: 22.5rem; }
+  @media (max-width: 75em) { .detail { --taken: 20.5rem; } .detail:has(> .attn) { --taken: 25.5rem; } }
   .d-body { max-height: max(18rem, calc(100dvh - var(--shell-h) - var(--taken))); }
   .d-body > *, .d-sec, .scroller { min-height: 0; }
   .d-sec { display: flex; flex-direction: column; }
@@ -211,9 +237,5 @@
 @media (max-width: 47.4375em) {
   .d-head-acts { flex: 1 1 100%; justify-content: flex-start; margin-top: 0; }
   .d-head-acts > .decide { flex: 1 1 100%; }
-  .d-facts { display: grid; gap: 0; padding: 0.25rem 0; }
-  .d-facts > div { display: flex; gap: 0.75rem; align-items: baseline; margin: 0; padding: 0.5rem 0.875rem; border-inline-start: 0; }
-  .d-facts > .d-when { display: block; }
-  .d-facts > div + div { border-top: 1px solid var(--line); }
 }
 @media (max-width: 30em) { .choices, .choices.two { grid-template-columns: 1fr; } }

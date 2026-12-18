@@ -56,7 +56,7 @@ function Detail({ d, failed }: { d: Downtime; failed: ReactNode }) {
   const targetIds = systems.map((a) => a.target)
   const overlapCheck = useQuery({
     queryKey: ['overlaps', d.id, d.start, d.end, targetIds.join(',')],
-    enabled: !!d.start && targetIds.length > 0 && !['cancelled', 'finished'].includes(d.status),
+    enabled: !!d.start && targetIds.length > 0 && !['cancelled', 'finished', 'postponed'].includes(d.status),
     queryFn: () => fetchOverlaps(targetIds, d.start, d.end, d.id),
   })
   const overlaps = overlapCheck.data ?? []
@@ -83,7 +83,6 @@ function Detail({ d, failed }: { d: Downtime; failed: ReactNode }) {
 
         {failed}
         {d.status === 'draft' && <p className="note">{t('detail.draftNote')}</p>}
-        {d.status === 'postponed' && <p className="note">{t('x.postponedNote')}</p>}
         {d.override && ['approved', 'started'].includes(d.status) && <p className="note">{t(aps.some((p) => p.state === 'rejected') ? 'detail.overridden' : 'attn.overriddenMissing')}</p>}
         {cancelled && (
           <p className="note">
@@ -130,63 +129,83 @@ function Detail({ d, failed }: { d: Downtime; failed: ReactNode }) {
 
 /* ------------------------------------------------------------------ key facts */
 
-/** When (drawn from start to end), contact and tags, side by side under the title. */
+/** When, as two calendar pages, then who to ask and the tags. The words for each are for screen readers only. */
 function KeyFacts({ d }: { d: Downtime }) {
   const { t } = useI18n()
-  const f = useFormat()
   const contact = d.expand?.contact ?? d.expand?.creator
   const tags = d.expand?.tags ?? []
+  const postponed = d.status === 'postponed'
   return (
     <dl className="d-facts">
       <div className="d-when">
         <dt className="sr">{t('x.when')}</dt>
         <dd>
-          {d.start && d.end ? <WindowLine start={d.start} end={d.end} rollback={d.rollback_minutes ?? 0} />
-            : d.start ? <span>{f.longDay(d.start)} <small>{f.relative(d.start)}</small></span> : t('common.tbd')}
+          {/* A postponed downtime's old times no longer mean anything. */}
+          {d.start && !postponed ? <Window start={d.start} end={d.end} rollback={d.rollback_minutes ?? 0} /> : (
+            <span className="no-date">
+              <span className="cal-page" aria-hidden="true"><i /><b>?</b></span>
+              {t(postponed ? 'x.postponedNote' : 'common.tbd')}
+            </span>
+          )}
         </dd>
       </div>
       {contact && (
-        <Fact icon="person" label={t('detail.contact')} className="d-contact">
-          <bdi>{contact.name}</bdi>{' '}
-          {contact.email && <a className="link sm" href={`mailto:${contact.email}?subject=${encodeURIComponent(d.name)}`} dir="ltr">{contact.email}</a>}
-        </Fact>
+        <div className="d-contact">
+          <dt className="sr">{t('detail.contact')}</dt>
+          <dd>
+            <Av name={contact.name} />
+            {contact.email ? (
+              <a href={`mailto:${contact.email}?subject=${encodeURIComponent(d.name)}`} title={contact.email}>
+                <bdi>{contact.name}</bdi><Icon name="mail" /><span className="sr" dir="ltr">{contact.email}</span>
+              </a>
+            ) : <bdi>{contact.name}</bdi>}
+          </dd>
+        </div>
       )}
       {tags.length > 0 && (
-        <Fact icon="tag" label={t('form.tags')} className="d-tags">
-          {tags.map((tg) => <span key={tg.id} className="tag"><bdi>{tg.name}</bdi></span>)}
-        </Fact>
+        <div className="d-tags">
+          <dt className="sr">{t('form.tags')}</dt>
+          <dd>{tags.map((tg) => <span key={tg.id} className="tag"><bdi>{tg.name}</bdi></span>)}</dd>
+        </div>
       )}
     </dl>
   )
 }
 
-/** 19:00 ── 8h ──> 03:00, each time with its day below it, and the rollback time in a chip. */
-function WindowLine({ start, end, rollback }: { start: string; end: string; rollback: number }) {
+/** [Sat 19] 22:00 ── 8h ──> [Sun 20] 06:00, with how soon it is and the rollback time in between. */
+function Window({ start, end, rollback }: { start: string; end: string; rollback: number }) {
   const { t } = useI18n()
   const f = useFormat()
   const stop = new Date(end).getTime()
   return (
     <span className="win">
-      <b><Num>{f.hm(start)}</Num></b>
-      <span className="win-line"><span>{f.duration((stop - new Date(start).getTime()) / 60000)}</span></span>
-      <b><Num>{f.hm(end)}</Num></b>
-      <span className="win-day">{f.day(start)} <small>{f.relative(start)}</small></span>
-      {rollback > 0 && (
-        <span className="win-back" title={t('detail.rollbackBy', { time: f.hm(new Date(stop - rollback * 60000)) })}>
-          <Icon name="rollback" />{t('detail.rollbackTime', { time: f.duration(rollback) })}
-        </span>
-      )}
-      <span className="win-day win-end">{f.day(end)}</span>
+      <CalendarPage at={start} label={t('form.starts')} />
+      <span className="win-mid">
+        <small>{f.soon(start)}</small>
+        {end && <>
+          <i className="win-line" />
+          <b>{f.duration((stop - new Date(start).getTime()) / 60000)}</b>
+          {rollback > 0 && (
+            <small className="win-back" title={t('detail.rollbackBy', { time: f.hm(new Date(stop - rollback * 60000)) })}>
+              {t('detail.rollbackTime', { time: f.duration(rollback) })}
+            </small>
+          )}
+        </>}
+      </span>
+      {end && <CalendarPage at={end} label={t('form.ends')} />}
     </span>
   )
 }
 
-function Fact({ icon, label, className, children }: { icon: IconName; label: string; className: string; children: ReactNode }) {
+function CalendarPage({ at, label }: { at: string; label: string }) {
+  const f = useFormat()
+  const { weekday, day, month } = f.page(at)
   return (
-    <div className={className}>
-      <dt><Icon name={icon} />{label}</dt>
-      <dd>{children}</dd>
-    </div>
+    <span className="win-end">
+      <span className="sr">{label} </span>
+      <span className="cal-page"><i>{weekday}</i> <b>{day}</b> <small>{month}</small></span>{' '}
+      <Num>{f.hm(at)}</Num>
+    </span>
   )
 }
 

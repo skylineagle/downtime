@@ -46,7 +46,7 @@ test('the downtime page shows everything, in as many columns as the screen has r
       await expect(page.locator('.d-main').getByText(text)).toBeVisible()
     for (const c of ['when', 'contact']) await expect(page.locator('.d-' + c)).toBeVisible()
     for (const u of users) await expect(people.getByText(u.name, { exact: true })).toBeVisible()
-    await expect(page.locator('.win')).toContainText(/\d\d:\d\d.*3h.*\d\d:\d\d.*45m rollback/)
+    await expect(page.locator('.win')).toContainText(/\d\d:\d\d.*3h.*45m rollback.*\d\d:\d\d/)
     await expect(page.locator('.ap-bar i')).toHaveCount(3)
     await expect(page.locator('.feed li').first()).toBeVisible()
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/detail-${width}.png` })
@@ -86,4 +86,22 @@ test('sheets animate out and reopen empty; reduced motion keeps only the fade', 
     expect(await ran).toEqual([name, String(reducedMotion !== 'reduce')])
     await expect(page.locator('.sheet')).toHaveCount(0)
   }
+})
+
+test('a postponed downtime shows no date at all, on its page or in the list', async ({ page }) => {
+  await login(page)
+  const headers = await authHeaders(page)
+  const start = Date.now() + 5 * 86400000
+  const created = await page.request.post(url('downtimes'), { headers, data: { name: 'Waits for a date', status: 'pending', start: new Date(start), end: new Date(start + 3600000) } })
+  const { id } = await created.json()
+  // Imported records can keep their old times; those no longer mean anything.
+  expect((await page.request.patch(url('downtimes') + '/' + id, { headers, data: { status: 'postponed' } })).ok()).toBe(true)
+  await page.goto('/downtimes/' + id)
+  await expect(page.locator('.d-when')).toContainText('No date yet')
+  await expect(page.locator('.win')).toHaveCount(0)
+  await expect(page.locator('.d-facts')).not.toContainText(/\d\d:\d\d/)
+  await page.goto('/')
+  const row = page.getByRole('link', { name: /Waits for a date/ }).first()
+  await expect(row).toContainText('Date to be decided')
+  await expect(row).not.toContainText(/\d\d:\d\d/)
 })

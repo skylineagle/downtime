@@ -14,10 +14,10 @@ type Moment = Date | string | undefined
 export const systemsOf = (d: Downtime) => affected(d).map((a) => a.expand?.target?.name).filter(Boolean).join(', ')
 
 /** "Sat 19 Dec · 22:00–02:00", or "Date to be decided". */
-export function When({ d }: { d: Pick<Downtime, 'start' | 'end'> }) {
+export function When({ d }: { d: Pick<Downtime, 'start' | 'end' | 'status'> }) {
   const { t } = useI18n()
   const f = useFormat()
-  if (!d.start) return <>{t('common.tbd')}</>
+  if (!d.start || d.status === 'postponed') return <>{t('common.tbd')}</>
   return <>{f.day(d.start)} · <Num>{f.hm(d.start)}–{f.hm(d.end)}</Num></>
 }
 

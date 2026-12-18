@@ -545,7 +545,7 @@ const en = {
   'x.d.cancel': "Call it off, with or without an email.",
   'x.pickDate': "Set a new date",
   'x.gone': "This downtime was deleted.",
-  'x.postponedNote': "Postponed. No date yet — set one when you know it. Everyone gets the new date by email.",
+  'x.postponedNote': "No date yet. Once it is set, everyone gets it by email.",
   'x.pickSystemFirst': "Choose a system for every row, or remove the empty one.",
   'x.newToApp': "new",
   'x.toApprove': "Approve",
@@ -1113,7 +1113,7 @@ const he: Record<MessageKey, string> = {
   'x.d.cancel': "מבטלים, עם מייל או בלי.",
   'x.pickDate': "קביעת מועד חדש",
   'x.gone': "ההשבתה נמחקה.",
-  'x.postponedNote': "נדחתה. אין עדיין מועד — קבעו אותו כשיהיה ידוע. כולם יקבלו את המועד החדש במייל.",
+  'x.postponedNote': "עדיין אין מועד. כשייקבע, כולם יקבלו אותו במייל.",
   'x.pickSystemFirst': "יש לבחור מערכת בכל שורה, או להסיר את השורה הריקה.",
   'x.newToApp': "חדש/ה",
   'x.toApprove': "לאישור",
@@ -1238,6 +1238,11 @@ export function useFormat() {
   const { t, tn, locale, lang } = useI18n()
   const fmt = (d: Date, f: string) => format(d, f, { locale })
   const dayFmt = lang === 'he' ? 'EEEE d MMM' : 'EEE d MMM'
+  /** "Today", "Tomorrow" or "Yesterday"; nothing for any other day. */
+  const near = (x: Date) => {
+    const diff = Math.round((new Date(x).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5)
+    return diff === 0 ? t('x.today') : diff === 1 ? t('x.tomorrow') : diff === -1 ? t('x.yesterday') : ''
+  }
   return {
     range(start: string, end: string, withYear = false) {
       if (!start) return t('common.tbd')
@@ -1253,13 +1258,7 @@ export function useFormat() {
     /** "Today", "Tomorrow", "Yesterday" or "Sat 19 Dec". */
     day(d: string | Date) {
       const x = new Date(d)
-      const a = new Date(x).setHours(0, 0, 0, 0)
-      const b = new Date().setHours(0, 0, 0, 0)
-      const diff = Math.round((a - b) / 864e5)
-      if (diff === 0) return t('x.today')
-      if (diff === 1) return t('x.tomorrow')
-      if (diff === -1) return t('x.yesterday')
-      return fmt(x, lang === 'he' ? 'EEEE, d MMM' : 'EEE d MMM')
+      return near(x) || fmt(x, lang === 'he' ? 'EEEE, d MMM' : 'EEE d MMM')
     },
     /** "Saturday 19 December" (no year unless it differs from this year). */
     longDay(d: string | Date) {
@@ -1267,6 +1266,17 @@ export function useFormat() {
       const sameYear = x.getFullYear() === new Date().getFullYear()
       return fmt(x, lang === 'he' ? `EEEE, d בMMMM${sameYear ? '' : ' yyyy'}` : `EEEE d MMMM${sameYear ? '' : ' yyyy'}`)
     },
+    /** A calendar page: "Sat" / "19" / "December" (with the year when it isn't this one). */
+    page(d: string | Date) {
+      const x = new Date(d)
+      return {
+        weekday: lang === 'he' ? fmt(x, 'EEEE').replace(/^יום /, '') : fmt(x, 'EEE'),
+        day: fmt(x, 'd'),
+        month: fmt(x, x.getFullYear() === new Date().getFullYear() ? 'LLLL' : 'LLL yyyy'),
+      }
+    },
+    /** "Tomorrow", else "in 24 days". */
+    soon: (d: string) => near(new Date(d)) || formatDistanceToNowStrict(new Date(d), { addSuffix: true, locale }),
     relative: (d: string) => formatDistanceToNowStrict(new Date(d), { addSuffix: true, locale }),
     duration(minutes: number) {
       if (minutes <= 0) return ''
