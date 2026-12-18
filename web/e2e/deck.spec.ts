@@ -119,6 +119,8 @@ test('approved downtimes have a green dot', async ({ page }) => {
   const dot = page.locator('.row').filter({ hasText: 'Green light' }).locator('.sdot')
   const [r, g, b] = (await dot.evaluate(el => getComputedStyle(el).backgroundColor)).match(/\d+/g)!.map(Number)
   expect(g).toBeGreaterThan(Math.max(r, b) + 20)
+  // The planner's stepper shares the .st class name; its connecting line must not leak here.
+  expect(await page.locator('.row .st').first().evaluate(el => getComputedStyle(el, '::after').content)).toBe('none')
 })
 
 for (const [lang, colorScheme] of [['en', 'light'], ['he', 'dark']] as const) {
