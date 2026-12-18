@@ -34,7 +34,7 @@ test('large detail keeps decisions, full text and off-page people accessible', a
   for (const [width, height] of [[1280, 800], [375, 812], [320, 568]]) {
     await page.setViewportSize({ width, height })
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
-    expect(await page.locator('article').evaluate(node => node.scrollHeight)).toBeLessThan(5000)
+    expect(await page.locator('article').evaluate(node => node.scrollHeight)).toBeLessThan(7000)
     await header.getByRole('button', { name: 'Read more' }).scrollIntoViewIfNeeded()
     await expect(header.getByRole('button', { name: 'Read more' })).toBeInViewport()
   }
@@ -44,7 +44,7 @@ test('large detail keeps decisions, full text and off-page people accessible', a
   await expect(header.getByRole('button', { name: 'Read more' })).toHaveAttribute('aria-expanded', 'false')
   const services = page.getByRole('group', { name: 'Search services' })
   await services.getByRole('button', { name: 'Next page' }).click()
-  await expect(services.getByRole('status')).toContainText('11–20 of 80')
+  await expect(services.getByRole('status')).toContainText('21–40 of 80')
   await services.getByRole('searchbox').fill('gateway 79')
   await expect(services.getByText('Billing gateway 79')).toBeVisible()
   const approvers = page.getByRole('group', { name: 'Search approvers' })
@@ -59,6 +59,31 @@ test('large detail keeps decisions, full text and off-page people accessible', a
   // People from a group fold into one chip; searching a member finds the group.
   await informed.getByRole('searchbox').fill('op269@')
   await expect(informed.getByText('Customer operations · 69')).toBeVisible()
+})
+
+test('a huge held downtime keeps every section on screen; its lists scroll inside themselves', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await login(page)
+  await page.route('**/api/collections/downtimes/records/' + id + '**', r => r.fulfill({ json: { ...data, status: 'attention', attention_reason: 'declined', rollback_minutes: 45, meaning: 'Payments stop. '.repeat(60) } }))
+  await page.route('**/api/overlaps**', r => r.fulfill({ json: [] }))
+  await page.goto('/downtimes/' + id)
+  await expect(page.getByRole('heading', { name: 'Approvals 40/120' })).toBeVisible()
+  for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [1024, 768]]) {
+    await page.setViewportSize({ width, height })
+    const where = `${width}x${height}`
+    await expect.poll(() => page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight]), where).toEqual([0, 0])
+    for (const name of [/^Purpose/, /What's affected/, /^Approvals/, /Kept informed/, /^Activity/])
+      await expect(page.getByRole('heading', { name }), where).toBeInViewport({ ratio: 1 })
+    for (const name of ['Go ahead anyway', 'Reschedule', 'Swap approver', 'Cancel downtime'])
+      await expect(page.locator('.choice', { hasText: name }), where).toBeInViewport({ ratio: 1 })
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/huge-${width}.png` })
+  }
+  // The approvers scroll by keyboard, down to the last one on this page of the list.
+  const list = page.getByRole('group', { name: /^Approvals/ })
+  await list.focus()
+  await page.keyboard.press('End')
+  await expect(list.locator('.person').last()).toBeInViewport({ ratio: 0.9 })
+  await expect(list).not.toHaveAttribute('data-more')
 })
 
 test('RTL approval with a long title, unbroken notes and many services keeps actions accessible', async ({ page }) => {

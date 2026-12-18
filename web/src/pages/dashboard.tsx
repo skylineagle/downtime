@@ -1,11 +1,12 @@
 import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { LoadError, SearchIcon, Skel, StatusPill } from '@/components/bits'
-import { systemsOf, When } from '@/components/downtime-view'
+import { When } from '@/components/downtime-view'
 import { NeedsYou } from '@/components/needs-you'
 import { useNow } from '@/hooks/use-now'
 import { isAdmin, useUser } from '@/lib/auth'
 import { useFormat, useI18n } from '@/lib/i18n'
+import './dashboard.css'
 import { affected, approvers, type Downtime } from '@/lib/pb'
 import { useDowntimes } from '@/lib/queries'
 
@@ -39,7 +40,7 @@ export default function DashboardPage() {
   const [system, setSystem] = useState('')
   const [tag, setTag] = useState('')
   const [q, setQ] = useState('')
-  const listRef = useRef<HTMLElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
   const admin = isAdmin(user)
   const now = useNow(...data.map((d) => d.end))
 
@@ -70,6 +71,7 @@ export default function DashboardPage() {
     })
     .sort((a, b) => (tab === 'past' && !searching ? startTime(b) - startTime(a) : startTime(a) - startTime(b)))
 
+  const side = user?.role !== 'viewer' // viewers are never asked for anything
   const hour = new Date().getHours()
   const first = user?.name?.split(' ')[0] ?? ''
   const greeting = t(hour < 12 ? 'dash.morning' : hour < 18 ? 'dash.afternoon' : 'dash.evening', { name: first })
@@ -87,7 +89,7 @@ export default function DashboardPage() {
   else empty = <><p>{t(`x.empty.${tab}`)}</p>{admin && tab !== 'past' && <Link className="btn" to="/downtimes/new">+ {t('nav.plan')}</Link>}</>
 
   return (
-    <div className="page home">
+    <div className={`page home ${side ? 'home-two' : ''}`}>
       <header className="greet">
         <h1>{greeting}</h1>
         <p className="summary">
@@ -110,10 +112,14 @@ export default function DashboardPage() {
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('dash.searchPh')} aria-label={t('dash.searchPh')} autoComplete="off" />
       </label>
 
-      {/* Hidden, not unmounted: the deck keeps its place. */}
-      {known && <div hidden={searching}><NeedsYou data={data} now={now} /></div>}
+      {/* Where it sits above the list, it makes way for search results. Hidden, not unmounted: the deck keeps its place. */}
+      {side && (
+        <div className={`needs-slot ${searching ? 'off' : ''}`}>
+          {known ? <NeedsYou data={data} now={now} /> : downtimes.isPending && <div className="needs"><Skel h={232} /></div>}
+        </div>
+      )}
 
-      <section className="list" ref={listRef} aria-labelledby="list-h">
+      <section className="list" aria-labelledby="list-h">
         <h2 className="sec-h" id="list-h">{t('nav.downtimes')}</h2>
         <div className="tools">
           {systems.length > 0 && (
@@ -129,6 +135,7 @@ export default function DashboardPage() {
             </select>
           )}
         </div>
+        <div className="list-body" ref={listRef}>
         <div className="tabs" role="tablist" aria-label={t('nav.downtimes')}>
           {tabs.map((k) => (
             <button key={k} type="button" role="tab" className="tab" aria-selected={!searching && tab === k}
@@ -149,6 +156,7 @@ export default function DashboardPage() {
         ) : known && (
           <div className="empty">{empty}</div>
         )}
+        </div>
       </section>
     </div>
   )
@@ -166,7 +174,10 @@ export function Row({ d }: { d: Downtime }) {
   if (no && !['cancelled', 'finished'].includes(d.status)) meta.push(<span className="neg">{t('dash.declinedCount', { n: no })}</span>)
   if (d.status === 'started') meta.push(t('dash.endsRel', { rel: f.relative(d.end) }))
   else if (d.start && startTime(d) > now && !['cancelled', 'draft'].includes(d.status)) meta.push(t('dash.startsRel', { rel: f.relative(d.start) }))
-  const sys = systemsOf(d)
+  const systems = affected(d)
+  const sys = systems.length > 1
+    ? t('dash.systemCount', { n: systems.length })
+    : systems[0]?.expand?.target?.name
   return (
     <li>
       <Link to={`/downtimes/${d.id}`} className={`row st-${d.status}`}>

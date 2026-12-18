@@ -1,5 +1,7 @@
 /* "Needs you": a stack of cards. All cards share one grid cell, so the stack is as
  * tall as its tallest visible card and the ones behind show only their lower edge. */
+/* The card lays itself out by the width it gets, beside the list or above it. */
+.needs { container: needs / inline-size; }
 .deck-h { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 34px; margin-bottom: 8px; }
 .deck-h .sec-h { margin: 0; }
 .deck-nav { display: flex; align-items: center; gap: 2px; font-size: 14px; color: var(--mute); }
@@ -9,7 +11,8 @@
 .deck-box { transition: height 0.26s var(--ease-enter); }
 .deck { display: grid; }
 .deck > * { grid-area: 1 / 1; min-width: 0; }
-.deck > .allclear { align-self: start; outline: none; }
+.deck > .allclear { align-self: start; outline: none; display: flex; align-items: center; gap: 10px; }
+.allclear svg { width: 20px; height: 20px; flex: none; color: var(--ok); }
 .deck > .need {
   position: relative; min-height: 148px; transform-origin: 50% 100%; align-content: center; padding: 20px 24px;
   box-shadow: 0 1px 2px #1812080a, 0 10px 24px -18px #18120840;
@@ -63,8 +66,8 @@
   .act { width: 74px; align-content: start; }
   .deck .need-act { align-items: start; }
 }
-@media (max-width: 700px) {
-  .deck > .need { min-height: 232px; padding: 18px; align-content: space-between; }
+@container needs (max-width: 620px) {
+  .deck > .need { grid-template-columns: minmax(0, 1fr); min-height: 232px; padding: 18px; align-content: space-between; }
   .deck .need-act { justify-content: flex-start; }
   .need-why { flex-wrap: wrap; }
   .need-why input { flex-basis: 100%; }

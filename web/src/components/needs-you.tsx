@@ -220,7 +220,7 @@ export function NeedsYou({ data, now }: { data: Downtime[]; now: number }) {
             {total === 0 && (
               <motion.li key="clear" className="allclear" tabIndex={-1} data-front="" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, transition: { duration: 0.12 } }} transition={{ delay: LIFT_AT, duration: 0.28, ease: OUT }}>
-                {t('x.allClear')}
+                <Icon name="approve" />{t('x.allClear')}
               </motion.li>
             )}
             {shown.map((x, depth) => (

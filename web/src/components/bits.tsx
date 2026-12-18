@@ -82,6 +82,35 @@ export function LoadError({ q, text }: {
   )
 }
 
+/**
+ * A list that may scroll inside itself (the page's CSS decides when). While it does, it takes
+ * the keyboard, and `data-more` lets the edge fade to show there is more below.
+ */
+export function Scroller({ className, labelledBy, children }: { className?: string; labelledBy: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const inner = useRef<HTMLDivElement>(null)
+  const measure = () => {
+    const el = ref.current
+    if (!el) return
+    const scrolls = el.scrollHeight > el.clientHeight + 1 && getComputedStyle(el).overflowY !== 'visible'
+    if (scrolls) el.tabIndex = 0
+    else el.removeAttribute('tabindex')
+    el.toggleAttribute('data-more', scrolls && el.scrollTop + el.clientHeight < el.scrollHeight - 2)
+  }
+  useLayoutEffect(() => {
+    measure()
+    const watch = new ResizeObserver(measure)
+    watch.observe(ref.current!)
+    watch.observe(inner.current!)
+    return () => watch.disconnect()
+  }, [])
+  return (
+    <div ref={ref} role="group" aria-labelledby={labelledBy} className={cn('scroller', className)} onScroll={measure}>
+      <div ref={inner}>{children}</div>
+    </div>
+  )
+}
+
 export function Skel({ h = 64, className }: { h?: number; className?: string }) {
   return <div className={cn('skel', className)} style={{ height: h }} />
 }

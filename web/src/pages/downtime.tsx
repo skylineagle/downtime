@@ -3,9 +3,10 @@ import { ClientResponseError } from 'pocketbase'
 import { toast } from '@yusufceng1z/ding-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { Av, LoadError, Menu, Num, Skel, StatusPill, type MenuItem } from '@/components/bits'
+import { Av, LoadError, Menu, Num, Scroller, Skel, StatusPill, type MenuItem } from '@/components/bits'
 import { Icon, type IconName } from '@/components/icons'
 import { GroupedPeople, InformedChips, Prose, SystemsList } from '@/components/downtime-view'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ActionSheets, useAttentionChoices, type SheetKind } from '@/components/downtime-actions'
 import { useNow } from '@/hooks/use-now'
 import { isAdmin, useUser } from '@/lib/auth'
@@ -63,12 +64,14 @@ function Detail({ d, failed }: { d: Downtime; failed: ReactNode }) {
   return (
     <div className="page detail-page">
       <article className="detail">
-        <Link to="/" className="back"><span className="flip">←</span> {t('detail.back')}</Link>
         <header className="d-head">
           <div className="d-head-main">
-            <StatusPill d={d} full />
-            <h1 className="d-title"><bdi>{d.name}</bdi></h1>
-            {d.expand?.creator && <p className="d-by muted">{t('detail.plannedBy', { name: `\u2068${d.expand.creator.name}\u2069` })}</p>}
+            <div className="d-top">
+              <Link to="/" className="back"><span className="flip">←</span> {t('detail.back')}</Link>
+              <StatusPill d={d} full />
+              {d.expand?.creator && <span className="d-by muted">{t('detail.plannedBy', { name: `\u2068${d.expand.creator.name}\u2069` })}</span>}
+            </div>
+            <h1 className="d-title" id="d-name"><bdi>{d.name}</bdi></h1>
           </div>
           <div className="d-head-acts">
             <MyDecision d={d} />
@@ -91,21 +94,25 @@ function Detail({ d, failed }: { d: Downtime; failed: ReactNode }) {
 
         <div className="d-body">
           <div className="d-main">
-            <Prose purpose={d.purpose} meaning={d.meaning} clamp="line-clamp-30" icons />
+            {(d.purpose?.trim() || d.meaning?.trim()) && (
+              <Scroller className="d-prose" labelledBy="d-name"><Prose purpose={d.purpose} meaning={d.meaning} clamp="line-clamp-30" icons /></Scroller>
+            )}
 
             {systems.length > 0 && (
-              <section aria-labelledby="sys-h">
+              <section className="d-sec" aria-labelledby="sys-h">
                 <h2 className="sec-h" id="sys-h"><Icon name="systems" />{t('detail.whatsAffected')} <span className="count">{systems.length}</span></h2>
+                <Scroller labelledBy="sys-h">
                 <LoadError q={overlapCheck} text={t('load.overlaps')} />
                 {overlaps.map((o) => (
                   <Link key={o.id + o.target} to={`/downtimes/${o.id}`} className="ovl">
                     <Icon name="warn" />{t('detail.overlap', { target: systems.find((a) => a.target === o.target)?.expand?.target?.name ?? '', name: o.name, when: f.day(o.start) })}
                   </Link>
                 ))}
-                <SystemsList size={10} rows={systems.map((a) => ({
+                <SystemsList size={20} rows={systems.map((a) => ({
                   key: a.id, name: a.expand?.target?.name ?? '', color: a.expand?.severity?.color, severity: f.severity(a.expand?.severity), note: a.note,
                   search: [a.expand?.target?.name, a.note, a.expand?.severity?.name_en, a.expand?.severity?.name_he].join(' '),
                 }))} />
+                </Scroller>
               </section>
             )}
           </div>
@@ -123,32 +130,21 @@ function Detail({ d, failed }: { d: Downtime; failed: ReactNode }) {
 
 /* ------------------------------------------------------------------ key facts */
 
-/** When, how long, rollback, contact and tags, side by side under the title. */
+/** When (drawn from start to end), contact and tags, side by side under the title. */
 function KeyFacts({ d }: { d: Downtime }) {
   const { t } = useI18n()
   const f = useFormat()
   const contact = d.expand?.contact ?? d.expand?.creator
   const tags = d.expand?.tags ?? []
-  const rollback = d.rollback_minutes ?? 0
-  const end = d.end ? new Date(d.end).getTime() : 0
-  const minutes = d.start && end ? (end - new Date(d.start).getTime()) / 60000 : 0
   return (
     <dl className="d-facts">
-      <Fact icon="calendar" label={t('x.when')} className="d-when">
-        {d.start ? <>{f.longDay(d.start)} <small>{f.relative(d.start)}</small></> : t('common.tbd')}
-      </Fact>
-      {d.start && end > 0 && (
-        <Fact icon="clock" label={t('detail.hours')} className="d-hours">
-          <Num>{f.hm(d.start)}–{f.hm(d.end)}</Num> <small>{f.duration(minutes)}</small>
-        </Fact>
-      )}
-      {rollback > 0 && (
-        <Fact icon="rollback" label={t('detail.rollbackLabel')} className="d-rb">
-          {end > 0
-            ? <>{t('detail.byTime', { time: '' })}<Num>{f.hm(new Date(end - rollback * 60000))}</Num> <small>{t('detail.takes', { len: f.duration(rollback) })}</small></>
-            : f.duration(rollback)}
-        </Fact>
-      )}
+      <div className="d-when">
+        <dt><Icon name="calendar" /><span className="sr">{t('x.when')}</span></dt>
+        <dd>
+          {d.start ? <span>{f.longDay(d.start)} <small>{f.relative(d.start)}</small></span> : t('common.tbd')}
+          {d.start && d.end && <WindowBar start={d.start} end={d.end} rollback={d.rollback_minutes ?? 0} />}
+        </dd>
+      </div>
       {contact && (
         <Fact icon="person" label={t('detail.contact')} className="d-contact">
           <bdi>{contact.name}</bdi>{' '}
@@ -161,6 +157,30 @@ function KeyFacts({ d }: { d: Downtime }) {
         </Fact>
       )}
     </dl>
+  )
+}
+
+/** 19:00 [ 2h | roll back by 20:00 ] 21:00. The bar is to scale, as long as its words fit. */
+function WindowBar({ start, end, rollback }: { start: string; end: string; rollback: number }) {
+  const { t } = useI18n()
+  const f = useFormat()
+  const stop = new Date(end).getTime()
+  const minutes = Math.max(0, (stop - new Date(start).getTime()) / 60000)
+  const back = Math.min(rollback, minutes)
+  const otherDay = new Date(start).toDateString() !== new Date(end).toDateString()
+  return (
+    <span className="win">
+      <Num>{f.hm(start)}</Num>
+      <span className="win-bar">
+        <span className="win-len" style={{ flexGrow: minutes - back }}>{f.duration(minutes)}</span>
+        {rollback > 0 && (
+          <span className="win-back" style={{ flexGrow: back }}>
+            <Icon name="rollback" /><span>{t('detail.rollbackBy', { time: '' })}<Num>{f.hm(new Date(stop - rollback * 60000))}</Num></span>
+          </span>
+        )}
+      </span>
+      <span><Num>{f.hm(end)}</Num>{otherDay && <small> {f.day(end)}</small>}</span>
+    </span>
   )
 }
 
@@ -255,9 +275,15 @@ function AttentionPanel({ d, onSheet }: { d: Downtime; onSheet: (k: SheetKind) =
       {!ended && rejected?.reason && <p className="attn-why"><bdi>{rejected.expand?.user?.name}</bdi>: <q dir="auto">{rejected.reason}</q></p>}
       <div className={`choices ${ended ? 'two' : ''}`}>
         {choices.map((c) => (
-          <button key={c.key} type="button" className={`choice ${c.key === 'cancel' ? 'danger' : ''}`} onClick={c.on} disabled={busy}>
-            <Icon name={c.key} /><b>{c.label}</b><small>{c.desc}</small>
-          </button>
+          <Tooltip key={c.key}>
+            <TooltipTrigger asChild>
+              <button type="button" className={`choice ${c.key === 'cancel' ? 'danger' : ''}`} onClick={c.on} disabled={busy}>
+                <Icon name={c.key} /><b>{c.label}</b><small>{c.desc}</small>
+              </button>
+            </TooltipTrigger>
+            {/* Below this width the sentence is printed in the button. */}
+            <TooltipContent sideOffset={6} className="max-[999px]:hidden">{c.desc}</TooltipContent>
+          </Tooltip>
         ))}
       </div>
     </section>
@@ -382,25 +408,36 @@ function PersonRow({ p, d, onRecord }: { p: Participant; d: Downtime; onRecord?:
       <Av name={u?.name} />
       <span className="pm">
         <b><bdi>{u?.name || u?.email}</bdi>{p.user === user?.id && <> <small>({t('common.you')})</small></>}</b>
-        {(line.length > 0 || canAct || canUndo) && (
+        {line.length > 0 && (
           <small>
             <span>{line.map((x, i) => <span key={i}>{i > 0 && ' · '}{x}</span>)}</span>
-            {canAct ? (
-              <span className="p-acts">
-                <button type="button" className="link sm" onClick={() => onRecord?.(p)}>{t('act.record')}</button>
-                <button type="button" className="link sm" disabled={!!busy} onClick={again}>{t('act.sendAgain')}</button>
-              </span>
-            ) : canUndo ? (
-              <span className="p-acts">
-                <button type="button" className="link sm" disabled={!!busy} onClick={undoRecorded}>{t('x.undoRecorded')}</button>
-              </span>
-            ) : null}
           </small>
         )}
         {state === 'rejected' && p.reason && <q dir="auto">{p.reason}</q>}
       </span>
+      {(canAct || canUndo) && (
+        <span className="p-acts">
+          {canAct && <MiniAct icon="edit" label={t('act.record')} onClick={() => onRecord?.(p)} />}
+          {canAct && <MiniAct icon="mail" label={t('act.sendAgain')} disabled={!!busy} onClick={again} />}
+          {canUndo && <MiniAct icon="undo" label={t('x.undoRecorded')} disabled={!!busy} onClick={undoRecorded} />}
+        </span>
+      )}
       <span className={`pst ps-${state}`}><Icon name={state === 'approved' ? 'approve' : state === 'rejected' ? 'decline' : 'clock'} />{t(`pstate.${state}` as MessageKey)}</span>
     </li>
+  )
+}
+
+/** A small icon button named by its tooltip; on touch screens the name is printed beside it. */
+function MiniAct({ icon, label, disabled, onClick }: { icon: IconName; label: string; disabled?: boolean; onClick: () => void }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button type="button" className="p-act" aria-label={label} disabled={disabled} onClick={onClick}>
+          <Icon name={icon} /><span aria-hidden="true">{label}</span>
+        </button>
+      </TooltipTrigger>
+      <TooltipContent sideOffset={4}>{label}</TooltipContent>
+    </Tooltip>
   )
 }
 
@@ -412,13 +449,13 @@ function Approvals({ d, onRecord }: { d: Downtime; onRecord: (p: Participant) =>
   const ok = aps.filter((p) => p.state === 'approved').length
   if (!aps.length) return null
   return (
-    <section aria-labelledby="ap-h">
+    <section className="d-sec" aria-labelledby="ap-h">
       <h2 className="sec-h" id="ap-h"><Icon name="approve" />{t('detail.approvals')} <span className="count">{ok}/{aps.length}</span></h2>
       <ApprovalBar ok={ok} no={aps.filter((p) => p.state === 'rejected').length} total={aps.length} />
-      <GroupedPeople size={12} openUpTo={6} people={aps} keyOf={(p) => p.id} groupOf={(p) => p.group_name || undefined}
+      <Scroller labelledBy="ap-h"><GroupedPeople size={20} openUpTo={6} people={aps} keyOf={(p) => p.id} groupOf={(p) => p.group_name || undefined}
         searchOf={(p) => [p.expand?.user?.name, p.expand?.user?.email].join(' ')}
         renderPerson={(p) => <PersonRow p={p} d={d} onRecord={onRecord} />}
-        groupNote={(ms) => t('x.groupProgress', { ok: ms.filter((x) => x.state === 'approved').length, of: ms.length })} />
+        groupNote={(ms) => t('x.groupProgress', { ok: ms.filter((x) => x.state === 'approved').length, of: ms.length })} /></Scroller>
     </section>
   )
 }
@@ -436,9 +473,9 @@ function Informed({ d }: { d: Downtime }) {
   const inf = participants(d).filter((p) => p.kind === 'inform')
   if (!inf.length) return null
   return (
-    <section aria-labelledby="inf-h">
+    <section className="d-sec d-informed" aria-labelledby="inf-h">
       <h2 className="sec-h" id="inf-h"><Icon name="mail" />{t('detail.informed')}</h2>
-      <InformedChips size={24} namesUpTo={6} people={inf.map((p) => ({ key: p.id, name: p.expand?.user?.name ?? '', email: p.expand?.user?.email, group: p.group_name || undefined }))} />
+      <Scroller labelledBy="inf-h"><InformedChips size={24} namesUpTo={6} people={inf.map((p) => ({ key: p.id, name: p.expand?.user?.name ?? '', email: p.expand?.user?.email, group: p.group_name || undefined }))} /></Scroller>
     </section>
   )
 }
@@ -499,8 +536,7 @@ function ActivityFeed({ d, activity }: { d: Downtime; activity: Activity[] }) {
   }
 
   return (
-    <section className="d-activity" aria-labelledby="act-h">
-      <div className="d-activity-in">
+    <section className="d-sec d-activity" aria-labelledby="act-h">
         <h2 className="sec-h" id="act-h"><Icon name="clock" />{t('detail.activity')} {activity.length > 0 && <span className="count">{activity.length}</span>}</h2>
         {user?.role !== 'viewer' || participants(d).some((p) => p.user === user?.id) ? (
           <form className="comment" onSubmit={post}>
@@ -508,8 +544,7 @@ function ActivityFeed({ d, activity }: { d: Downtime; activity: Activity[] }) {
             <button className="btn" disabled={busy === 'post' || !text.trim()}>{t('detail.post')}</button>
           </form>
         ) : null}
-        {/* Scrolls by itself beside the other columns on wide screens, so it has to take the keyboard. */}
-        <div className="feed" tabIndex={0} role="region" aria-labelledby="act-h">
+        <Scroller className="feed" labelledBy="act-h">
           {days.map(({ day, items }) => (
             <section key={items[0].id} aria-label={day}>
               <h3>{day}</h3>
@@ -528,8 +563,7 @@ function ActivityFeed({ d, activity }: { d: Downtime; activity: Activity[] }) {
             </section>
           ))}
           {limit < activity.length && <button type="button" className="link sm more-link" onClick={() => setLimit(limit + FEED)}>{t('detail.older')}</button>}
-        </div>
-      </div>
+        </Scroller>
     </section>
   )
 }

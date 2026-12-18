@@ -1,36 +1,50 @@
 /* The downtime page: a strip of key facts, then what / who / activity side by side.
- * Three columns on wide screens, two on tablets, one on phones. Nothing is folded away. */
+ * From 1000px wide it is exactly as tall as the screen: long lists scroll inside their own
+ * section, so every section stays in sight. Below that it is one normal, scrolling page. */
 .frame:has(.detail-page) { max-width: calc(var(--shell-w) - 8px); padding-top: 12px; padding-bottom: 24px; }
 .detail-page { max-width: none; }
-.detail .back { margin-bottom: 4px; }
+.detail .back { margin: 0; }
 .detail .ico { width: 18px; height: 18px; flex: none; }
-.detail > .panel, .detail > .note { margin-top: 16px; }
+.detail > .panel, .detail > .note { margin-top: 10px; }
+.detail > .note { padding: 8px 14px; }
 
 /* title and actions */
-.d-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 32px; flex-wrap: wrap; }
+.d-head { display: flex; align-items: center; justify-content: space-between; gap: 10px 32px; flex-wrap: wrap; }
 .d-head-main { min-width: 0; flex: 1 1 420px; }
-.d-head .d-title { margin-top: 4px; }
-.d-by { margin-top: 2px; font-size: 14.5px; }
-.d-head-acts { display: flex; flex-wrap: wrap; gap: 10px 16px; justify-content: flex-end; align-items: center; min-width: 0; max-width: 100%; margin-top: 4px; }
+.d-top { display: flex; flex-wrap: wrap; align-items: center; gap: 0 18px; font-size: 14.5px; }
+.d-top .st { font-size: 14.5px; }
+.d-by { overflow-wrap: anywhere; }
+.d-head-acts { display: flex; flex-wrap: wrap; gap: 10px 16px; justify-content: flex-end; align-items: center; min-width: 0; max-width: 100%; }
 .d-head-acts:empty { display: none; }
 .adminbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
 /* key facts */
 .d-facts {
-  display: flex; flex-wrap: wrap; gap: 14px 0; margin-top: 16px; padding: 14px 0;
+  display: flex; flex-wrap: wrap; gap: 10px 0; margin-top: 12px; padding: 10px 0;
   border: 1px solid var(--line); border-radius: var(--rl); background: var(--panel);
 }
-.d-facts > div { flex: 1 1 auto; min-width: 0; max-width: 100%; padding-inline: 20px; border-inline-start: 1px solid var(--line); margin-inline-start: -1px; }
-.d-facts dt { display: flex; align-items: center; gap: 6px; color: var(--mute); font-size: 13.5px; }
+.d-facts > div { flex: 1 1 auto; min-width: 0; max-width: 100%; padding-inline: 18px; border-inline-start: 1px solid var(--line); margin-inline-start: -1px; }
+.d-facts dt { display: flex; align-items: center; gap: 6px; color: var(--mute); font-size: 13.5px; min-height: 24px; }
 .d-facts dt .ico { width: 16px; height: 16px; }
-.d-facts dd { margin-top: 2px; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.d-facts dd { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
 .d-facts dd :is(small, .link) { font-size: 14px; font-weight: 400; }
 .d-tags dd { gap: 4px 6px; }
 .d-facts .tag { font-weight: 500; }
-.d-rb dd > bdi { margin-inline-start: -4px; }
+.d-facts > .d-when { flex: 4 1 440px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
+.d-facts .d-when dt { align-self: start; }
+.d-when dd { display: grid; gap: 4px; }
+
+/* from → to, to scale, with the rollback part marked */
+.win { display: flex; align-items: center; gap: 10px; font-size: 15px; }
+.win > :is(.num, span:last-child) { flex: none; }
+.win-bar { flex: 1 1 auto; min-width: 0; display: flex; border-radius: 6px; overflow: hidden; font-size: 13.5px; font-weight: 500; line-height: 22px; }
+.win-bar > span { flex: 1 0 auto; padding-inline: 10px; white-space: nowrap; }
+.win-len { background: color-mix(in srgb, var(--ink) 11%, var(--panel)); }
+.win-back { display: flex; align-items: center; gap: 6px; background: var(--acc-soft); color: color-mix(in srgb, var(--acc) 82%, var(--ink)); border-inline-start: 2px solid var(--acc); }
+.detail .win-back .ico { width: 15px; height: 15px; }
 
 /* own answer, and what an admin can do about a held downtime */
-.detail .panel { padding: 14px 16px; }
+.detail .panel { padding: 10px 14px; }
 .decide { border-color: var(--ink); }
 .decide h2 { font: 600 15.5px/1.35 var(--sans); }
 .decide .d-req { display: none; } /* the header already says who planned it */
@@ -62,7 +76,7 @@
 .choice.danger:hover:not(:disabled) { border-color: var(--danger); }
 
 /* the three columns */
-.d-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; margin-top: 22px; }
+.d-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; margin-top: 18px; }
 .d-main, .d-people { display: grid; gap: 22px; align-content: start; min-width: 0; }
 .d-main:empty, .d-people:empty { display: none; }
 .d-main > *, .d-people > *, .d-activity { min-width: 0; }
@@ -97,7 +111,21 @@
 .detail .pm > small { display: flex; flex-wrap: wrap; column-gap: 12px; white-space: pre-wrap; }
 .detail .pm small { font-size: 13.5px; line-height: 1.45; }
 .detail .pm q { font-size: 14px; margin: 0; max-width: 100%; }
-.detail .p-acts { display: inline-flex; flex-wrap: wrap; gap: 0 12px; }
+.detail .p-acts { grid-column: 2 / -1; grid-row: 2; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.p-act {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 0 10px; border: 1px solid var(--line2);
+  border-radius: var(--r); background: var(--panel); color: var(--ink2); font-size: 14px; transition: background 0.15s, border-color 0.15s, transform 0.12s var(--ease-enter);
+}
+.detail .p-act .ico { width: 16px; height: 16px; }
+.p-act:hover:not(:disabled) { border-color: var(--mute); background: var(--soft); }
+.p-act:active:not(:disabled) { transform: scale(0.96); }
+.p-act:disabled { opacity: 0.5; }
+@media (min-width: 760px) and (hover: hover) {
+  .detail .person:has(> .p-acts) { grid-template-columns: 32px minmax(0, 1fr) auto auto; }
+  .detail .p-acts { grid-column: 3; grid-row: 1; flex-wrap: nowrap; margin: 0; }
+  .p-act { width: 30px; min-height: 30px; padding: 0; }
+  .p-act span { display: none; }
+}
 .detail .p-via .ico { display: inline-block; width: 15px; height: 15px; vertical-align: -2.5px; margin-inline-end: 5px; }
 .detail .pst { display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; }
 .detail .pst::before { content: none; }
@@ -110,7 +138,6 @@
 /* activity, one heading per day */
 .comment { display: flex; gap: 8px; margin-bottom: 8px; }
 .comment input { min-width: 0; min-height: 38px; height: 38px; }
-.feed:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; border-radius: 4px; }
 .feed h3 { font-size: 13.5px; font-weight: 600; color: var(--mute); padding: 8px 0 2px; }
 .feed li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; padding: 5px 0; font-size: 15px; line-height: 1.4; }
 .detail .feed li .ico { width: 16px; height: 16px; margin-top: 2.5px; color: var(--mute); }
@@ -129,34 +156,63 @@
   .d-body > .d-activity { grid-column: 1; }
   .d-body:has(> .d-main:empty, > .d-people:empty) { display: flex; flex-direction: column; align-items: stretch; }
 }
-@media (min-width: 1200px) {
-  /* At least as tall as the screen; the activity column fills what is left and scrolls inside itself. */
+@media (min-width: 1000px) {
   .detail-page { min-height: calc(100dvh - var(--shell-h) - 36px); display: flex; flex-direction: column; }
-  .detail { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-  .detail > .back { align-self: flex-start; }
+  .detail { flex: 1; min-height: 0; display: flex; flex-direction: column; min-width: 0; }
+  .detail > * { flex: none; }
+  /* The sentence under each choice moves to its tooltip. */
+  .attn { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 24px; }
+  .attn > h2:nth-last-child(2) { grid-row: 1 / 3; }
+  .attn .choices { grid-column: 2; grid-row: 1 / 3; display: flex; }
+  .choice { align-items: center; padding: 8px 12px; }
+  .choice .ico { margin: 0; }
+  .choice small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   /* Empty columns are gone, so whatever is left shares the width. */
-  .d-body, .d-body:has(> .d-main:empty, > .d-people:empty) {
-    flex: 1; display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(320px, 1fr); gap: 0;
+  .detail > .d-body, .detail > .d-body:has(> .d-main:empty, > .d-people:empty) {
+    flex: 1 1 320px; display: grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr); gap: 0;
   }
-  .d-body > * { padding-inline: 28px; border-inline-start: 1px solid var(--line); }
+  .d-body > * { padding-inline: clamp(16px, 2vw, 28px); border-inline-start: 1px solid var(--line); }
   .d-body > :first-child, .d-main:empty + .d-people, .d-main:empty + .d-people:empty + .d-activity { padding-inline-start: 0; border-inline-start: 0; }
+  .d-body > .d-activity { padding-inline-end: 0; }
   .d-body > :is(.d-people, .d-activity) { grid-column: auto; grid-row: 1; }
-  .d-activity { position: relative; }
-  .d-activity-in { position: absolute; inset-block: 0; inset-inline: 28px 0; display: flex; flex-direction: column; }
-  .d-main:empty + .d-people:empty + .d-activity .d-activity-in { inset-inline-start: 0; max-width: 720px; }
-  .feed { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; padding-inline-end: 8px; }
+  .d-main:empty + .d-people:empty + .d-activity { max-width: 720px; }
 }
-@media (max-width: 1100px) { .choices { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 1000px) and (min-height: 600px) {
+  .detail-page { height: calc(100dvh - var(--shell-h) - 36px); }
+  .d-body > *, .d-sec { min-height: 0; }
+  .detail > .d-body { min-height: 260px; }
+  .d-sec { display: flex; flex-direction: column; }
+  .d-sec > * { flex: none; }
+  .d-sec > .scroller { flex: 0 1 auto; }
+  /* Text gets what it needs up to 60%, the systems the rest. */
+  .d-main { grid-template-rows: fit-content(60%) minmax(0, 1fr); gap: 18px; }
+  .d-main > .d-sec:first-child { grid-row: 1 / 3; }
+  .d-people { display: flex; flex-direction: column; gap: 18px; }
+  .d-people > .d-sec { flex: 0 1 auto; }
+  .d-people > .d-informed:not(:first-child) { flex-shrink: 0; max-height: 42%; }
+  .scroller { position: relative; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-gutter: stable; overscroll-behavior: contain; }
+  .scroller[data-more] { mask-image: linear-gradient(to bottom, #000 calc(100% - 32px), transparent); }
+  .scroller .biglist-bar { position: sticky; top: 0; z-index: 1; background: var(--bg); padding-bottom: 8px; margin: 0; flex-wrap: nowrap; gap: 8px; }
+  .scroller .biglist-bar .search { flex: 1 1 0; min-width: 0; }
+  .scroller .biglist-bar .search input { min-height: 38px; height: 38px; }
+  .scroller .biglist-bar [role='status'] { white-space: nowrap; }
+}
+.scroller:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; border-radius: 4px; }
+@media (max-width: 900px) { .choices { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 980px) {
   .frame:has(.detail-page) { padding-top: 8px; padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 759px) {
   .d-head-acts { flex: 1 1 100%; justify-content: flex-start; margin-top: 0; }
   .d-head-acts > .decide { flex: 1 1 100%; }
-  .d-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0; padding: 4px 0; }
-  .d-facts > div { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; gap: 16px; align-items: baseline; margin: 0; padding: 8px 14px; border-inline-start: 0; }
+  .d-facts { display: grid; gap: 0; padding: 4px 0; }
+  .d-facts > div { display: flex; gap: 12px; align-items: baseline; margin: 0; padding: 8px 14px; border-inline-start: 0; }
+  .d-facts > .d-when { display: grid; align-items: start; }
   .d-facts > div + div { border-top: 1px solid var(--line); }
-  .d-facts dd { margin: 0; font-size: 15.5px; }
+  .d-facts dd { font-size: 15.5px; }
+  .win { gap: 8px; font-size: 14.5px; }
+  .win > span:last-child small { display: block; line-height: 1.2; }
+  .win-bar > span { padding-inline: 8px; }
 }
 @media (max-width: 480px) { .choices, .choices.two { grid-template-columns: 1fr; } }

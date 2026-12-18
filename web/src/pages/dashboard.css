@@ -1,0 +1,25 @@
+/* Home: the list and "Needs you" side by side. Below 980px (where the navigation moves to the
+ * bottom) and for viewers, who are never asked for anything, it is one column. */
+@media (max-width: 979px) { .needs-slot.off { display: none; } }
+@media (min-width: 980px) {
+  .frame:has(.home-two) { max-width: calc(var(--shell-w) - 8px); }
+  .home-two {
+    max-width: none; display: grid; align-items: center;
+    grid-template-columns: minmax(0, 1fr) auto clamp(48px, 5vw, 72px) clamp(340px, 34%, 480px);
+    grid-template-rows: auto auto auto auto 1fr;
+  }
+  .home-two > .greet { grid-column: 1 / -1; margin-bottom: 36px; }
+  .home-two > .load-err { grid-column: 1 / -1; margin-top: 0; }
+  /* The list's parts line up with the search field, which comes first on phones. */
+  .home-two > .list { display: contents; }
+  .home-two > .list > .sec-h { grid-area: 3 / 1 / 4 / 3; min-height: 34px; margin: 0 0 8px; display: flex; align-items: center; }
+  .home-two > .home-search { grid-area: 4 / 1; margin: 0; }
+  .home-two > .list > .tools { grid-area: 4 / 2; flex-wrap: nowrap; margin: 0; }
+  .home-two > .list > .tools:not(:empty) { margin-inline-start: 8px; }
+  .home-two .fsel { max-width: 150px; }
+  .home-two > .list > .list-body { grid-area: 5 / 1 / 6 / 3; align-self: start; min-width: 0; scroll-margin-top: 120px; }
+  .needs-slot { grid-area: 3 / 4 / 6 / 5; align-self: start; position: sticky; top: calc(var(--shell-h) + 8px); min-width: 0; }
+  .needs-slot .needs { margin: 0; }
+}
+
+.list .r-when { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

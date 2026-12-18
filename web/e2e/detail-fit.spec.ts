@@ -32,7 +32,7 @@ test('the downtime page shows everything, in as many columns as the screen has r
   await page.goto('/downtimes/' + downtime)
   const people = page.locator('.d-people')
   for (const [width, height, cols, whole] of [
-    [1920, 1080, 3, true], [1440, 900, 3, true], [1280, 800, 3, true], [1024, 768, 2, false], [768, 1024, 2, false], [390, 844, 1, false], [320, 568, 1, false],
+    [1920, 1080, 3, true], [1440, 900, 3, true], [1280, 800, 3, true], [1024, 768, 3, true], [768, 1024, 2, false], [390, 844, 1, false], [320, 568, 1, false],
   ] as const) {
     await page.setViewportSize({ width, height })
     const where = `${width}x${height}`
@@ -42,8 +42,9 @@ test('the downtime page shows everything, in as many columns as the screen has r
     if (whole) expect(over[1], where).toBeLessThanOrEqual(0)
     for (const text of ['Replace the failing controller in rack 4.', 'File shares are read-only for about an hour.', 'File shares note', 'Backup jobs note'])
       await expect(page.locator('.d-main').getByText(text)).toBeVisible()
-    for (const c of ['when', 'hours', 'rb', 'contact']) await expect(page.locator('.d-' + c)).toBeVisible()
+    for (const c of ['when', 'contact']) await expect(page.locator('.d-' + c)).toBeVisible()
     for (const u of users) await expect(people.getByText(u.name, { exact: true })).toBeVisible()
+    await expect(page.locator('.win')).toContainText(/\d\d:\d\d.*roll back by \d\d:\d\d.*\d\d:\d\d/)
     await expect(page.locator('.ap-bar i')).toHaveCount(3)
     await expect(page.locator('.feed li').first()).toBeVisible()
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/detail-${width}.png` })
