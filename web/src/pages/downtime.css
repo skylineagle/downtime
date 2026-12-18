@@ -18,30 +18,40 @@
 .d-head-acts:empty { display: none; }
 .adminbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 
-/* key facts */
+/* key facts: sized in rem and by the room they have, so they follow the screen and the reader's text size */
 .d-facts {
-  display: flex; flex-wrap: wrap; gap: 10px 0; margin-top: 12px; padding: 10px 0;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0; margin-top: 0.625rem; padding: 0.5rem 0;
   border: 1px solid var(--line); border-radius: var(--rl); background: var(--panel);
 }
-.d-facts > div { flex: 1 1 auto; min-width: 0; max-width: 100%; padding-inline: 18px; border-inline-start: 1px solid var(--line); margin-inline-start: -1px; }
-.d-facts dt { display: flex; align-items: center; gap: 6px; color: var(--mute); font-size: 13.5px; min-height: 24px; }
-.d-facts dt .ico { width: 16px; height: 16px; }
-.d-facts dd { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
-.d-facts dd :is(small, .link) { font-size: 14px; font-weight: 400; }
-.d-tags dd { gap: 4px 6px; }
+.d-facts > div { flex: 1 1 auto; min-width: 0; max-width: 100%; padding-inline: clamp(0.75rem, 1.25vw, 1.5rem); border-inline-start: 1px solid var(--line); margin-inline-start: -1px; }
+.d-facts dt:not(.sr) { display: flex; align-items: center; gap: 0.375rem; color: var(--mute); font-size: 0.85rem; min-height: 1.5rem; }
+.d-facts dt .ico { width: 1rem; height: 1rem; }
+.d-facts dd { font-size: 1rem; font-weight: 600; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.5rem; }
+.d-facts dd :is(small, .link) { font-size: 0.875rem; font-weight: 400; }
+.d-tags dd { gap: 0.25rem 0.375rem; }
 .d-facts .tag { font-weight: 500; }
-.d-facts > .d-when { flex: 4 1 440px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
-.d-facts .d-when dt { align-self: start; }
-.d-when dd { display: grid; gap: 4px; }
+.d-facts > .d-when { flex: 2 1 24rem; container-type: inline-size; }
 
-/* from → to, to scale, with the rollback part marked */
-.win { display: flex; align-items: center; gap: 10px; font-size: 15px; }
-.win > :is(.num, span:last-child) { flex: none; }
-.win-bar { flex: 1 1 auto; min-width: 0; display: flex; border-radius: 6px; overflow: hidden; font-size: 13.5px; font-weight: 500; line-height: 22px; }
-.win-bar > span { flex: 1 0 auto; padding-inline: 10px; white-space: nowrap; }
-.win-len { background: color-mix(in srgb, var(--ink) 11%, var(--panel)); }
-.win-back { display: flex; align-items: center; gap: 6px; background: var(--acc-soft); color: color-mix(in srgb, var(--acc) 82%, var(--ink)); border-inline-start: 2px solid var(--acc); }
-.detail .win-back .ico { width: 15px; height: 15px; }
+/* from → to: two big times on one line, what belongs to each below it */
+.win { flex: 1; min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.125rem clamp(0.5rem, 3cqi, 1.25rem); line-height: 1.25; }
+.win > b { font-size: clamp(1.3rem, 1rem + 1.8cqi, 1.75rem); font-weight: 600; line-height: 1.1; }
+.win > b:nth-of-type(2) { justify-self: start; }
+.win-line { position: relative; display: flex; align-items: center; gap: 0.5rem; font-size: 0.95rem; white-space: nowrap; }
+.win-line::before, .win-line::after { content: ''; flex: 1; height: 0.125rem; background: var(--line2); }
+.win-line > span::after {
+  content: ''; position: absolute; inset-inline-end: 0.0625rem; top: 50%; width: 0.5rem; height: 0.5rem; margin-top: -0.25rem;
+  border: solid var(--mute); border-width: 0.125rem 0.125rem 0 0; transform: rotate(45deg);
+}
+[dir='rtl'] .win-line > span::after { transform: rotate(-135deg); }
+.win-day { grid-column: 1; font-size: 0.9rem; font-weight: 500; white-space: nowrap; }
+.win-end { grid-column: 3; }
+.win-back {
+  grid-column: 2; justify-self: center; display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.0625rem 0.55rem; border-radius: var(--pill);
+  background: var(--acc-soft); color: color-mix(in srgb, var(--acc) 82%, var(--ink)); font-size: 0.85rem; font-weight: 500; white-space: nowrap;
+}
+.detail .win-back .ico { width: 0.9rem; height: 0.9rem; }
+/* Narrow: "in 24 days" drops below the date, so the chip keeps its place. */
+@container (max-width: 24rem) { .win-day small { display: block; } .win-day { align-self: start; } .win-back { align-self: start; } }
 
 /* own answer, and what an admin can do about a held downtime */
 .detail .panel { padding: 10px 14px; }
@@ -206,13 +216,9 @@
 @media (max-width: 759px) {
   .d-head-acts { flex: 1 1 100%; justify-content: flex-start; margin-top: 0; }
   .d-head-acts > .decide { flex: 1 1 100%; }
-  .d-facts { display: grid; gap: 0; padding: 4px 0; }
-  .d-facts > div { display: flex; gap: 12px; align-items: baseline; margin: 0; padding: 8px 14px; border-inline-start: 0; }
-  .d-facts > .d-when { display: grid; align-items: start; }
+  .d-facts { display: grid; gap: 0; padding: 0.25rem 0; }
+  .d-facts > div { display: flex; gap: 0.75rem; align-items: baseline; margin: 0; padding: 0.5rem 0.875rem; border-inline-start: 0; }
+  .d-facts > .d-when { display: block; }
   .d-facts > div + div { border-top: 1px solid var(--line); }
-  .d-facts dd { font-size: 15.5px; }
-  .win { gap: 8px; font-size: 14.5px; }
-  .win > span:last-child small { display: block; line-height: 1.2; }
-  .win-bar > span { padding-inline: 8px; }
 }
 @media (max-width: 480px) { .choices, .choices.two { grid-template-columns: 1fr; } }

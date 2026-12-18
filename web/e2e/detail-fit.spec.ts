@@ -44,7 +44,7 @@ test('the downtime page shows everything, in as many columns as the screen has r
       await expect(page.locator('.d-main').getByText(text)).toBeVisible()
     for (const c of ['when', 'contact']) await expect(page.locator('.d-' + c)).toBeVisible()
     for (const u of users) await expect(people.getByText(u.name, { exact: true })).toBeVisible()
-    await expect(page.locator('.win')).toContainText(/\d\d:\d\d.*roll back by \d\d:\d\d.*\d\d:\d\d/)
+    await expect(page.locator('.win')).toContainText(/\d\d:\d\d.*3h.*\d\d:\d\d.*45m rollback/)
     await expect(page.locator('.ap-bar i')).toHaveCount(3)
     await expect(page.locator('.feed li').first()).toBeVisible()
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/detail-${width}.png` })

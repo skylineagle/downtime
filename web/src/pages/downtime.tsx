@@ -139,10 +139,10 @@ function KeyFacts({ d }: { d: Downtime }) {
   return (
     <dl className="d-facts">
       <div className="d-when">
-        <dt><Icon name="calendar" /><span className="sr">{t('x.when')}</span></dt>
+        <dt className="sr">{t('x.when')}</dt>
         <dd>
-          {d.start ? <span>{f.longDay(d.start)} <small>{f.relative(d.start)}</small></span> : t('common.tbd')}
-          {d.start && d.end && <WindowBar start={d.start} end={d.end} rollback={d.rollback_minutes ?? 0} />}
+          {d.start && d.end ? <WindowLine start={d.start} end={d.end} rollback={d.rollback_minutes ?? 0} />
+            : d.start ? <span>{f.longDay(d.start)} <small>{f.relative(d.start)}</small></span> : t('common.tbd')}
         </dd>
       </div>
       {contact && (
@@ -160,26 +160,23 @@ function KeyFacts({ d }: { d: Downtime }) {
   )
 }
 
-/** 19:00 [ 2h | roll back by 20:00 ] 21:00. The bar is to scale, as long as its words fit. */
-function WindowBar({ start, end, rollback }: { start: string; end: string; rollback: number }) {
+/** 19:00 ── 8h ──> 03:00, each time with its day below it, and the rollback time in a chip. */
+function WindowLine({ start, end, rollback }: { start: string; end: string; rollback: number }) {
   const { t } = useI18n()
   const f = useFormat()
   const stop = new Date(end).getTime()
-  const minutes = Math.max(0, (stop - new Date(start).getTime()) / 60000)
-  const back = Math.min(rollback, minutes)
-  const otherDay = new Date(start).toDateString() !== new Date(end).toDateString()
   return (
     <span className="win">
-      <Num>{f.hm(start)}</Num>
-      <span className="win-bar">
-        <span className="win-len" style={{ flexGrow: minutes - back }}>{f.duration(minutes)}</span>
-        {rollback > 0 && (
-          <span className="win-back" style={{ flexGrow: back }}>
-            <Icon name="rollback" /><span>{t('detail.rollbackBy', { time: '' })}<Num>{f.hm(new Date(stop - rollback * 60000))}</Num></span>
-          </span>
-        )}
-      </span>
-      <span><Num>{f.hm(end)}</Num>{otherDay && <small> {f.day(end)}</small>}</span>
+      <b><Num>{f.hm(start)}</Num></b>
+      <span className="win-line"><span>{f.duration((stop - new Date(start).getTime()) / 60000)}</span></span>
+      <b><Num>{f.hm(end)}</Num></b>
+      <span className="win-day">{f.day(start)} <small>{f.relative(start)}</small></span>
+      {rollback > 0 && (
+        <span className="win-back" title={t('detail.rollbackBy', { time: f.hm(new Date(stop - rollback * 60000)) })}>
+          <Icon name="rollback" />{t('detail.rollbackTime', { time: f.duration(rollback) })}
+        </span>
+      )}
+      <span className="win-day win-end">{f.day(end)}</span>
     </span>
   )
 }

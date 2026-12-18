@@ -259,7 +259,7 @@ test('downtime details hide empty sections and keep long participant names reada
   await expect(page.getByText(purpose)).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Purpose' })).toBeVisible()
   await expect(page.getByText(meaning)).toBeVisible()
-  await expect(page.locator('.win-back')).toContainText(/by \d\d:\d\d/)
+  await expect(page.locator('.win-back')).toContainText('30m rollback')
   await expect(page.getByText('Read-only during failover')).toBeVisible()
   await expect(page.getByRole('heading', { name: /Approvals/ })).toContainText('0/1')
   await expect(page.getByRole('heading', { name: 'Kept informed' })).toHaveCount(0)
