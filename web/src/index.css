@@ -258,7 +258,6 @@
 
   /* shell */
   .frame { max-width: 55rem; margin: 0 auto; padding: 0 2rem 7.5rem; }
-  .wordmark::before { content: ''; width: 0.625rem; height: 0.625rem; border-radius: 2px; background: var(--acc); transform: rotate(45deg); }
   .avatar {
     width: 2.125rem; height: 2.125rem; border-radius: 50%; background: var(--soft); border: 1px solid var(--line);
     font-size: 0.8125rem; font-weight: 600; color: var(--ink2); display: grid; place-items: center;
@@ -549,7 +548,8 @@
   /* solo pages (sign in, email approve) */
   .solo { min-height: 100dvh; display: grid; place-items: center; padding: 3rem 1.5rem; }
   .solo-in { width: min(28.75rem, 100%); overflow-wrap: anywhere; }
-  .wordmark { font: 600 1.0625rem/1 var(--sans); margin-bottom: 2.5rem; display: flex; align-items: center; gap: 0.5625rem; }
+  .wordmark { font: 650 1.25rem/1 var(--sans); letter-spacing: -0.015em; margin-bottom: 2.5rem; }
+  .wordmark svg { width: 2rem; height: 2rem; margin-inline: -0.375rem -0.25em; }
   .solo h1 { margin: 0.375rem 0 1.25rem; }
   .solo .lead { margin: -0.5rem 0 0.5rem; }
   .lform { margin-top: 1.5rem; }

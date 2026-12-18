@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ClientResponseError } from 'pocketbase'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { LanguageButton } from '@/components/app-shell'
+import { LanguageButton, Logo } from '@/components/app-shell'
 import { BigList, LoadError, MoreText, SevDot, Skel } from '@/components/bits'
 import { I18nProvider, storedLang, useFormat, useI18n } from '@/lib/i18n'
 import { useNow } from '@/hooks/use-now'
@@ -111,7 +111,7 @@ function ApproveInner({ token, q }: { token: string; q: ReturnType<typeof useQue
   return (
     <div className="solo approve">
       <main className="solo-in" aria-live="polite">
-        <p className="wordmark">{t('app')}</p>
+        <p><Logo className="wordmark" /></p>
         {body}
         <p className="foot hint">
           {t('ap.signIn')} <Link to="/login" className="link">{t('login.signIn')}</Link>

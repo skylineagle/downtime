@@ -106,7 +106,6 @@ const en = {
 
   // login
   'login.username': 'Username or email',
-  'login.usernameHint': 'jdoe or name@corp.com',
   'login.signIn': 'Sign in',
   'login.password': 'Password',
   'login.failed': 'Wrong username or password.',
@@ -694,7 +693,6 @@ const he: Record<MessageKey, string> = {
   'common.people_other': '{n} אנשים',
 
   'login.username': 'שם משתמש או מייל',
-  'login.usernameHint': 'jdoe או name@corp.com',
   'login.signIn': 'התחברות',
   'login.password': 'סיסמה',
   'login.failed': 'שם המשתמש או הסיסמה שגויים.',

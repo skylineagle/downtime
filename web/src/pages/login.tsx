@@ -1,7 +1,7 @@
 import { ClientResponseError } from 'pocketbase'
 import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
-import { LanguageButton } from '@/components/app-shell'
+import { LanguageButton, Logo } from '@/components/app-shell'
 import { login, useUser } from '@/lib/auth'
 import { errorText } from '@/lib/errors'
 import { useI18n } from '@/lib/i18n'
@@ -40,13 +40,13 @@ export default function LoginPage() {
   return (
     <div className="solo login">
       <main className="solo-in">
-        <p className="wordmark">{t('app')}</p>
+        <p><Logo className="wordmark" /></p>
         <h1>{t('login.signIn')}</h1>
         <form className="lform" onSubmit={submit}>
           {err && <p className="err" role="alert">{err}</p>}
           <div className="f">
             <label htmlFor="login-user">{t('login.username')}</label>
-            <input id="login-user" name="username" autoComplete="username" placeholder={t('login.usernameHint')} dir="ltr" required />
+            <input id="login-user" name="username" autoComplete="username" dir="ltr" required />
           </div>
           <div className="f">
             <label htmlFor="login-pass">{t('login.password')}</label>
