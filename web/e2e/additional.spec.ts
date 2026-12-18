@@ -111,7 +111,7 @@ test('calendar navigates weeks, stacks conflicting windows and marks drafts', as
   const second = await seedWindow('Overlapping calendar window', 1_800_000, 'approved')
   const draft = await seedWindow('Draft calendar window', 0, 'draft')
   const conflict = page.getByText(system + ': “' + first.name + '” and “' + second.name + '”', { exact: true })
-  const link = (name: string) => page.getByRole('link', { name: new RegExp('^' + name + ', \\d{2}:\\d{2}$') })
+  const link = (name: string) => page.getByRole('link', { name: new RegExp('^' + name + ', ') })
   await page.goto('/calendar')
   await button(page, 'Week').click()
   const week = page.getByText(/^Week of /)

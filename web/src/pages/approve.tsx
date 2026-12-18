@@ -1,9 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { ClientResponseError } from 'pocketbase'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { LanguageButton } from '@/components/app-shell'
-import { BigList, MoreText, SevDot, Skel } from '@/components/bits'
+import { BigList, LoadError, MoreText, SevDot, Skel } from '@/components/bits'
 import { I18nProvider, storedLang, useFormat, useI18n } from '@/lib/i18n'
+import { useNow } from '@/hooks/use-now'
 import { pb, type Lang, type Status } from '@/lib/pb'
 import { useAction } from '@/lib/queries'
 
@@ -45,6 +47,7 @@ function ApproveInner({ token, q }: { token: string; q: ReturnType<typeof useQue
   const [reason, setReason] = useState('')
   const [changing, setChanging] = useState(false)
   const v = q.data
+  const now = useNow(v?.downtime.end)
 
   const decide = (decision: 'approved' | 'rejected') => run(decision, async () => {
     setView(await pb.send<ApprovalView>(`/api/approve/${token}`, { method: 'POST', body: { decision } }))
@@ -55,14 +58,18 @@ function ApproveInner({ token, q }: { token: string; q: ReturnType<typeof useQue
   })
 
   let body
-  if (q.isLoading) body = <Skel h={280} />
+  if (q.isPending) body = <Skel h={280} />
+  else if (!v && !(q.error instanceof ClientResponseError && [400, 404].includes(q.error.status))) body = <LoadError q={q} />
   else if (q.isError || !v) body = <><h1>{t('x.linkTitle')}</h1><p className="muted lead">{t('ap.invalid')}</p></>
   else {
     const closed = ['finished', 'cancelled'].includes(v.downtime.status)
+    const ended = !!v.downtime.end && new Date(v.downtime.end).getTime() <= now && v.downtime.status !== 'started'
     const first = v.person.split(' ')[0]
     const facts = <Facts v={v} />
     if (closed)
       body = <><h1>{t('x.nothingToDo')}</h1><p className="muted lead">{t('ap.closed', { status: f.status(v.downtime.status) })}</p>{facts}</>
+    else if (ended && v.kind !== 'inform')
+      body = <><h1>{t('x.nothingToDo')}</h1><p className="muted lead">{t('ap.ended')}</p>{facts}</>
     else if (v.kind === 'inform')
       body = <><p className="muted">{t('ap.hi', { name: first })}</p><h1>{t('x.fyi')}</h1><p className="muted lead">{t('ap.informOnly')}</p>{facts}</>
     else if (v.state === 'pending' || v.state === '' || changing)

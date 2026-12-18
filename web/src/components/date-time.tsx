@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Num } from '@/components/bits'
 import { useI18n } from '@/lib/i18n'
 
@@ -13,56 +13,73 @@ export function parseTime(v: string): [number, number] | null {
   return [+m[1], +m[2]]
 }
 
+/** "2026-12-19" → [y, m, d]. Empty, or a year still being typed ("0020-…") → null. */
+export function parseDay(v: string): [number, number, number] | null {
+  const m = v.match(/^([2-9]\d{3})-(\d{2})-(\d{2})$/)
+  return m && [+m[1], +m[2], +m[3]]
+}
+
+export interface TimeDraft { day: string; time: string }
+
 /**
  * Date + a typed 24-hour time, with −15 / +15 minute nudges.
  * The time is plain text (HH:MM), so it never shows AM/PM.
+ *
+ * Text that isn't a date and time is kept as typed and handed to the parent as `draft`.
+ * `value` is then out of date: the parent must not save while a draft is set.
  */
-export function DateTimeField({ id, label, value, onChange, invalid, describedBy }: {
+export function DateTimeField({ id, label, value, onChange, draft, onDraft, invalid, describedBy }: {
   id: string
   label: string
   value: Date
   onChange: (d: Date) => void
+  draft: TimeDraft | null
+  onDraft: (d: TimeDraft | null) => void
   invalid?: boolean
   describedBy?: string
 }) {
   const { t } = useI18n()
-  const [time, setTime] = useState(hhmm(value))
-  const [bad, setBad] = useState(false)
-  useEffect(() => {
-    setTime(hhmm(value))
-    setBad(false)
-  }, [value])
-
-  const commitTime = () => {
-    const p = parseTime(time)
-    if (!p) {
-      setBad(true)
-      return
-    }
-    const d = new Date(value)
-    d.setHours(p[0], p[1], 0, 0)
-    setBad(false)
-    if (+d !== +value) onChange(d)
-    else setTime(hhmm(value))
+  const [text, setText] = useState<TimeDraft>(draft ?? { day: isoDay(value), time: hhmm(value) })
+  const [seen, setSeen] = useState(value)
+  if (seen !== value) {
+    setSeen(value)
+    setText({ day: isoDay(value), time: hhmm(value) })
   }
-  const setDay = (v: string) => {
-    const [y, m, day] = v.split('-').map(Number)
-    if (!y) return
-    const d = new Date(value)
-    d.setFullYear(y, m - 1, day)
+
+  const set = (d: Date) => {
+    onDraft(null)
     onChange(d)
   }
-  const nudge = (min: number) => onChange(new Date(value.getTime() + min * 60000))
+  const commit = (next: TimeDraft) => {
+    const day = parseDay(next.day)
+    const time = parseTime(next.time)
+    if (!day || !time) return onDraft(next)
+    const d = new Date(day[0], day[1] - 1, day[2], time[0], time[1])
+    // An untouched field keeps its seconds, so leaving it is not an edit.
+    if (next.day === isoDay(value) && hhmm(d) === hhmm(value)) {
+      setText({ day: next.day, time: hhmm(value) })
+      onDraft(null)
+    } else set(d)
+  }
+  const setDay = (day: string) => {
+    const next = { ...text, day }
+    setText(next)
+    // Picking a day applies at once; a half-typed one waits for blur.
+    if (parseDay(day)) commit(next)
+  }
+  const nudge = (min: number) => set(new Date(value.getTime() + min * 60000))
+  const badDay = !!draft && !parseDay(draft.day)
+  const badTime = !!draft && !parseTime(draft.time)
 
   return (
     <div className="nudge">
       <button type="button" className="icon" onClick={() => nudge(-15)} aria-label={t('form.earlier', { label })}><Num>−15</Num></button>
-      <input id={id} type="date" className="dpart" value={isoDay(value)} onChange={(e) => setDay(e.target.value)}
-        aria-label={label} aria-invalid={invalid || undefined} aria-describedby={describedBy} required />
-      <input type="text" className={`tpart num ${bad ? 'bad' : ''}`} dir="ltr" inputMode="numeric" maxLength={5} value={time}
-        aria-label={`${label} HH:MM`} aria-invalid={invalid || bad || undefined} aria-describedby={describedBy}
-        onChange={(e) => setTime(e.target.value)} onBlur={commitTime}
-        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commitTime() } }} />
+      <input id={id} type="date" className={`dpart ${badDay ? 'bad' : ''}`} value={text.day} onChange={(e) => setDay(e.target.value)} onBlur={() => commit(text)}
+        aria-label={label} aria-invalid={invalid || badDay || undefined} aria-describedby={describedBy} required />
+      <input type="text" className={`tpart num ${badTime ? 'bad' : ''}`} dir="ltr" inputMode="numeric" maxLength={5} value={text.time}
+        aria-label={`${label} HH:MM`} aria-invalid={invalid || badTime || undefined} aria-describedby={describedBy}
+        onChange={(e) => setText({ ...text, time: e.target.value })} onBlur={() => commit(text)}
+        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit(text) } }} />
       <button type="button" className="icon" onClick={() => nudge(15)} aria-label={t('form.later', { label })}><Num>+15</Num></button>
     </div>
   )

@@ -1,10 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { ClientResponseError } from 'pocketbase'
 import { toast } from '@yusufceng1z/ding-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { Av, Menu, Num, Skel, StatusPill, type MenuItem } from '@/components/bits'
+import { Av, LoadError, Menu, Num, Skel, StatusPill, type MenuItem } from '@/components/bits'
 import { Facts, GroupedPeople, InformedChips, Prose, SystemsList, WhenLine } from '@/components/downtime-view'
 import { ActionSheets, type SheetKind } from '@/components/downtime-actions'
+import { useNow } from '@/hooks/use-now'
 import { isAdmin, useUser } from '@/lib/auth'
 import { celebrate } from '@/lib/celebrate'
 import { useFormat, useI18n, type MessageKey } from '@/lib/i18n'
@@ -13,23 +15,28 @@ import { addReason, decide, fetchOverlaps, resend, resolve, undoDecision, useAct
 
 export default function DowntimePage() {
   const { id } = useParams()
-  const { data: d, isLoading, error } = useDowntime(id)
+  const q = useDowntime(id)
+  const { data: d, isPending, error } = q
   const { t } = useI18n()
-  if (isLoading) return <div className="detail-page grid gap-4"><Skel h={24} className="w-40" /><Skel h={140} /><Skel h={300} /></div>
-  if (error || !d) {
+  if (isPending) return <div className="detail-page grid gap-4"><Skel h={24} className="w-40" /><Skel h={140} /><Skel h={300} /></div>
+  // Deleted, or no longer visible to this person. Any other failure says nothing about the record.
+  const gone = error instanceof ClientResponseError && error.status === 404
+  if (gone || !d) {
     return (
       <div className="page">
         <Link to="/" className="back"><span className="flip">←</span> {t('detail.back')}</Link>
-        <p className="empty">{t('x.gone')}</p>
+        {gone ? <p className="empty">{t('x.gone')}</p> : <LoadError q={q} />}
       </div>
     )
   }
-  return <Detail key={d.id} d={d} />
+  return <Detail key={d.id} d={d} failed={<LoadError q={q} />} />
 }
 
 const LIVE = ['pending', 'attention', 'approved']
+/** The end time passed. Nothing can approve or start it any more; the server refuses too. */
+const ended = (d: Downtime, now: number) => !!d.end && new Date(d.end).getTime() <= now
 
-function Detail({ d }: { d: Downtime }) {
+function Detail({ d, failed }: { d: Downtime; failed: ReactNode }) {
   const user = useUser()
   const admin = isAdmin(user)
   const { t } = useI18n()
@@ -49,11 +56,12 @@ function Detail({ d }: { d: Downtime }) {
   }
 
   const targetIds = systems.map((a) => a.target)
-  const { data: overlaps = [] } = useQuery({
+  const overlapCheck = useQuery({
     queryKey: ['overlaps', d.id, d.start, d.end, targetIds.join(',')],
     enabled: !!d.start && targetIds.length > 0 && !['cancelled', 'finished'].includes(d.status),
     queryFn: () => fetchOverlaps(targetIds, d.start, d.end, d.id),
   })
+  const overlaps = overlapCheck.data ?? []
 
   const facts = (
     <Facts contact={contact} mailSubject={d.name} rollback={d.rollback_minutes} end={d.end} hideRollback
@@ -81,9 +89,10 @@ function Detail({ d }: { d: Downtime }) {
           </div>
         </header>
 
+        {failed}
         {d.status === 'draft' && <p className="note">{t('detail.draftNote')}</p>}
         {d.status === 'postponed' && <p className="note">{t('x.postponedNote')}</p>}
-        {d.override && ['approved', 'started'].includes(d.status) && <p className="note">{t('detail.overridden')}</p>}
+        {d.override && ['approved', 'started'].includes(d.status) && <p className="note">{t(aps.some((p) => p.state === 'rejected') ? 'detail.overridden' : 'attn.overriddenMissing')}</p>}
         {cancelled && (
           <p className="note">
             {t('ev.cancelled', { actor: cancelled.expand?.actor?.name ?? t('ev.system') })}{cancelled.text ? ` — ${cancelled.text}` : ''}
@@ -98,6 +107,7 @@ function Detail({ d }: { d: Downtime }) {
             {systems.length > 0 && (
               <section aria-labelledby="sys-h">
                 <h2 className="sec-h" id="sys-h">{t('detail.whatsAffected')} <span className="count">{systems.length}</span></h2>
+                <LoadError q={overlapCheck} text={t('load.overlaps')} />
                 {overlaps.map((o) => (
                   <Link key={o.id + o.target} to={`/downtimes/${o.id}`} className="ovl">
                     {t('detail.overlap', { target: systems.find((a) => a.target === o.target)?.expand?.target?.name ?? '', name: o.name, when: f.day(o.start) })}
@@ -132,7 +142,8 @@ function AdminBar({ d, onSheet }: { d: Downtime; onSheet: (k: SheetKind) => void
   const { run, busy } = useAction()
   const s = d.status
   const live = LIVE.includes(s)
-  const waiting = approvers(d).filter((p) => p.state === 'pending').length
+  const now = useNow(d.end)
+  const waiting = ended(d, now) ? 0 : approvers(d).filter((p) => p.state === 'pending').length
 
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ['downtimes'] })
@@ -197,11 +208,15 @@ function AttentionPanel({ d, onSheet }: { d: Downtime; onSheet: (k: SheetKind) =
   const { run, busy } = useAction()
   const aps = approvers(d)
   const rej = aps.find((p) => p.state === 'rejected')
+  const now = useNow(d.start, d.end)
+  const began = !!d.start && new Date(d.start).getTime() <= now
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ['downtimes'] })
     qc.invalidateQueries({ queryKey: ['activity'] })
   }
   const goAhead = async () => {
+    // Inside the window it starts within a minute and can't be taken back.
+    if (new Date(d.start).getTime() <= Date.now()) return onSheet('late')
     if (!(await run('go', () => resolve(d.id, 'proceed')))) return
     refresh()
     // Can be taken back until the start time; the server refuses after that.
@@ -222,6 +237,18 @@ function AttentionPanel({ d, onSheet }: { d: Downtime; onSheet: (k: SheetKind) =
       <b>{label.replace('…', '')}</b><small>{desc}</small>
     </button>
   )
+  if (ended(d, now)) {
+    const ok = aps.filter((p) => p.state === 'approved').length
+    return (
+      <section className="panel attn" aria-labelledby="attn-h">
+        <h2 id="attn-h">{rej ? t('attn.endedDeclined') : t('attn.ended', { ok, of: aps.length })}</h2>
+        <div className="choices two">
+          {choice(t('act.reschedule'), t('x.d.reschedule'), () => onSheet('reschedule'))}
+          {choice(t('act.cancelDowntime'), t('x.d.cancel'), () => onSheet('cancel'), true)}
+        </div>
+      </section>
+    )
+  }
   if (d.attention_reason === 'unapproved') {
     return (
       <section className="panel attn" aria-labelledby="attn-h">
@@ -240,7 +267,7 @@ function AttentionPanel({ d, onSheet }: { d: Downtime; onSheet: (k: SheetKind) =
       <h2 id="attn-h">{t('detail.attentionDeclined')}</h2>
       {rej?.reason && <p className="attn-why"><bdi>{rej.expand?.user?.name}</bdi>: <q dir="auto">{rej.reason}</q></p>}
       <div className="choices">
-        {choice(t('act.goAhead'), t('x.d.goAhead'), goAhead)}
+        {choice(t(began ? 'act.startAnyway' : 'act.goAhead'), t('x.d.goAhead'), goAhead)}
         {choice(t('act.reschedule'), t('x.d.reschedule'), () => onSheet('reschedule'))}
         {choice(t('act.swap'), t('x.d.swap', { name: rej?.expand?.user?.name ?? '' }), () => onSheet('swap'))}
         {choice(t('act.cancelDowntime'), t('x.d.cancel'), () => onSheet('cancel'), true)}
@@ -259,7 +286,8 @@ function MyDecision({ d }: { d: Downtime }) {
   const [changing, setChanging] = useState(false)
   const [reason, setReason] = useState('')
   const me = participants(d).find((p) => p.user === user?.id && p.kind === 'approve')
-  if (!me || user?.role === 'viewer' || !LIVE.includes(d.status)) return null
+  const now = useNow(d.end)
+  if (!me || ended(d, now) || user?.role === 'viewer' || !LIVE.includes(d.status)) return null
   const by = d.expand?.creator?.name ?? ''
 
   const refresh = () => {
@@ -331,7 +359,8 @@ function PersonRow({ p, d, onRecord }: { p: Participant; d: Downtime; onRecord?:
   const qc = useQueryClient()
   const u = p.expand?.user
   const state = p.state || 'pending'
-  const live = LIVE.includes(d.status)
+  const now = useNow(d.end)
+  const live = LIVE.includes(d.status) && !ended(d, now)
   let line: ReactNode[] = []
   if (state !== 'pending') {
     const via = p.via === 'manual' ? t('pvia.manual', { name: `\u2068${p.expand?.recorded_by?.name ?? ''}\u2069` }) : p.via ? t(`pvia.${p.via}` as MessageKey) : ''

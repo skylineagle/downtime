@@ -19,8 +19,9 @@
 .fc-month .fc-daygrid-day-frame { min-height: 108px; padding: 6px; }
 .fc-month .fc-daygrid-day-top { flex-direction: row; }
 .fc-month .fc-daygrid-day-number { padding: 0; }
+.fc-month .fc-daygrid-day-number:hover { text-decoration: none; }
 .fc-month .dn { font-size: 12.5px; color: var(--mute); width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; }
-.fc-month .fc-day-today .dn { color: #fff; background: var(--acc); font-weight: 600; }
+.fc-month .fc-day-today .dn { color: var(--bg); background: var(--acc); font-weight: 600; }
 .fc-month .fc-daygrid-day-events { margin: 3px 0 0; }
 .fc-month .fc-daygrid-event-harness { margin-bottom: 3px; }
 .fc-month .fc .fc-daygrid-event { background: none; border: 0; margin: 0; padding: 0; display: block; }
@@ -34,7 +35,8 @@
   .fc-month .fc-col-header-cell-cushion { padding: 4px 2px; font-size: 11.5px; }
   .fc-month .fc-daygrid-day-top { justify-content: center; }
   .fc-month .fc-daygrid-event-harness { margin-bottom: 2px; }
-  .fc-month .ev { font-size: 0; padding: 0; height: 5px; border: 0; background: var(--c) !important; border-radius: 3px; pointer-events: none; }
-  .fc-month .ev * { display: none; }
+  /* Stripes only: the day button and the list below carry the names. */
+  .fc-month .evw { display: block; height: 5px; background: var(--c); border-radius: 3px; pointer-events: none; }
+  .fc-month .ev { display: none; }
   .fc-month .fc-daygrid-more-link { display: none; }
 }

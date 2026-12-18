@@ -3,13 +3,14 @@ import { toast } from '@yusufceng1z/ding-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Sheet } from '@/components/bits'
-import { DateTimeField } from '@/components/date-time'
+import { DateTimeField, type TimeDraft } from '@/components/date-time'
 import { ensureUsers, PeopleList } from '@/components/pickers'
+import { useNow } from '@/hooks/use-now'
 import { useFormat, useI18n } from '@/lib/i18n'
 import { approvers, participants, pb, type Downtime, type Participant } from '@/lib/pb'
 import { recordAnswer, reschedule, resolve, undoDecision, useAction } from '@/lib/queries'
 
-export type SheetKind = 'record' | 'reschedule' | 'postpone' | 'swap' | 'cancel' | 'delete'
+export type SheetKind = 'record' | 'reschedule' | 'postpone' | 'swap' | 'cancel' | 'delete' | 'late'
 
 function useRefresh() {
   const qc = useQueryClient()
@@ -28,6 +29,7 @@ export function ActionSheets({ d, open, person, onClose }: { d: Downtime; open: 
       {(open === 'reschedule' || open === 'postpone') && <RescheduleSheet {...props} mode={open} />}
       {open === 'swap' && <SwapSheet {...props} />}
       {open === 'cancel' && <CancelSheet {...props} />}
+      {open === 'late' && <LateStartSheet {...props} />}
       {open === 'delete' && <DeleteSheet {...props} />}
     </>
   )
@@ -100,7 +102,13 @@ function RescheduleSheet({ d, mode, onClose }: { d: Downtime; mode: 'reschedule'
   const { run, busy } = useAction()
   const lengthMin = d.start && d.end ? Math.round((new Date(d.end).getTime() - new Date(d.start).getTime()) / 60000) : 120
   const [start, setStart] = useState(() => {
-    if (d.start) return new Date(new Date(d.start).getTime() + 7 * 864e5)
+    if (d.start) {
+      // Same time a week later, or the first such week still ahead.
+      const s = new Date(d.start)
+      do s.setDate(s.getDate() + 7)
+      while (s.getTime() <= Date.now())
+      return s
+    }
     const s = new Date()
     s.setDate(s.getDate() + 7)
     s.setHours(22, 0, 0, 0)
@@ -108,7 +116,9 @@ function RescheduleSheet({ d, mode, onClose }: { d: Downtime; mode: 'reschedule'
   })
   const [reason, setReason] = useState('')
   const postpone = mode === 'postpone'
+  const [draft, setDraft] = useState<TimeDraft | null>(null)
   const submit = async () => {
+    if (draft && !postpone) return document.querySelector<HTMLElement>('.sheet [aria-invalid]')?.focus()
     const end = new Date(start.getTime() + lengthMin * 60000)
     const ok = await run('go', () => reschedule(d.id, postpone ? { tbd: true, reason } : { start: start.toISOString(), end: end.toISOString(), reason }),
       t(postpone ? 'x.postponed' : 'x.rescheduled'))
@@ -126,7 +136,8 @@ function RescheduleSheet({ d, mode, onClose }: { d: Downtime; mode: 'reschedule'
         <>
           <div className="f">
             <label htmlFor="rs-start">{t('x.newStart')}</label>
-            <DateTimeField id="rs-start" label={t('x.newStart')} value={start} onChange={setStart} />
+            <DateTimeField id="rs-start" label={t('x.newStart')} value={start} onChange={setStart} draft={draft} onDraft={setDraft} describedBy={draft ? 'rs-err' : undefined} />
+            {draft && <p className="ferr" id="rs-err" role="alert">{t('form.badTime')}</p>}
           </div>
           <p className="hint" style={{ marginTop: -8, marginBottom: 16 }}>{t('x.keepsLength', { len: f.duration(lengthMin) })}</p>
         </>
@@ -231,6 +242,37 @@ function CancelSheet({ d, onClose }: { d: Downtime; onClose: () => void }) {
       <div className="btns">
         <button type="button" className="btn danger-btn" disabled={!!busy} onClick={submit}>{title}</button>
         <button type="button" className="btn ghost" onClick={onClose}>{t('x.keepIt')}</button>
+      </div>
+    </Sheet>
+  )
+}
+
+/** Starting inside the window can't be taken back, so it asks first. */
+function LateStartSheet({ d, onClose }: { d: Downtime; onClose: () => void }) {
+  const { t } = useI18n()
+  const f = useFormat()
+  const now = useNow(d.end, new Date(Date.now() + 60_000).toISOString())
+  const refresh = useRefresh()
+  const { run, busy } = useAction()
+  const left = Math.ceil((new Date(d.end).getTime() - now) / 60000)
+  const submit = async () => {
+    const ok = await run('late', () => resolve(d.id, 'proceed'), t('x.goingAhead'))
+    refresh()
+    if (ok) onClose()
+  }
+  if (left <= 0) {
+    return (
+      <Sheet open onOpenChange={close(onClose)} title={t('attn.endedShort')}>
+        <div className="btns"><button type="button" className="btn" onClick={onClose}>{t('common.close')}</button></div>
+      </Sheet>
+    )
+  }
+  return (
+    <Sheet open onOpenChange={close(onClose)} title={t('attn.lateTitle', { left: f.duration(left) })}>
+      <p>{t('attn.lateText')}</p>
+      <div className="btns">
+        <button type="button" className="btn primary" disabled={!!busy} onClick={submit}>{t('attn.lateGo')}</button>
+        <button type="button" className="btn ghost" onClick={onClose}>{t('common.cancel')}</button>
       </div>
     </Sheet>
   )

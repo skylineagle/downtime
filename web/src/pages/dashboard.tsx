@@ -2,7 +2,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { toast } from '@yusufceng1z/ding-react'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { Num, SearchIcon, Skel, StatusPill } from '@/components/bits'
+import { LoadError, Num, SearchIcon, Skel, StatusPill } from '@/components/bits'
+import { useNow } from '@/hooks/use-now'
 import { isAdmin, useUser } from '@/lib/auth'
 import { useFormat, useI18n } from '@/lib/i18n'
 import { affected, approvers, participants, type Downtime, type Participant } from '@/lib/pb'
@@ -40,14 +41,16 @@ export function When({ d }: { d: Pick<Downtime, 'start' | 'end'> }) {
 export default function DashboardPage() {
   const user = useUser()
   const { t } = useI18n()
-  const { data = [], isLoading } = useDowntimes()
+  const downtimes = useDowntimes()
+  const { data = [] } = downtimes
+  const known = !!downtimes.data // counts and "all clear" need an answer from the server
   const [tab, setTab] = useState<TabKey>('upcoming')
   const [system, setSystem] = useState('')
   const [tag, setTag] = useState('')
   const [q, setQ] = useState('')
   const listRef = useRef<HTMLElement>(null)
   const admin = isAdmin(user)
-  const now = Date.now()
+  const now = useNow(...data.map((d) => d.end))
 
   const count = (s: Downtime['status']) => data.filter((d) => d.status === s).length
   const stats = [['started', count('started')], ['attention', count('attention')], ['pending', count('pending')]] as const
@@ -100,24 +103,28 @@ export default function DashboardPage() {
           {stats.map(([k, n], i) => (
             <span key={k} className="contents">
               {i > 0 && <span className="sep" aria-hidden="true">·</span>}
-              <button type="button" className={`stat ${n ? '' : 'zero'}`} onClick={() => showStat(k)}>
-                <b className="num">{n}</b> {t(`x.stat.${k}`)}
+              <button type="button" className={`stat ${n ? '' : 'zero'}`} disabled={!known} onClick={() => showStat(k)}>
+                <b className="num">{known ? n : '–'}</b> {t(`x.stat.${k}`)}
               </button>
             </span>
           ))}
         </p>
       </header>
 
-      {!isLoading && <NeedsYou data={data} />}
+      <LoadError q={downtimes} text={t('load.schedule')} />
+
+      <label className="search home-search">
+        <span className="sr">{t('common.search')}</span>
+        <SearchIcon />
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('dash.searchPh')} aria-label={t('dash.searchPh')} autoComplete="off" />
+      </label>
+
+      {/* Hidden, not unmounted: answers just given keep their Undo. */}
+      {known && <div hidden={searching}><NeedsYou data={data} now={now} /></div>}
 
       <section className="list" ref={listRef} aria-labelledby="list-h">
         <h2 className="sec-h" id="list-h">{t('nav.downtimes')}</h2>
         <div className="tools">
-          <label className="search">
-            <span className="sr">{t('common.search')}</span>
-            <SearchIcon />
-            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('dash.searchPh')} aria-label={t('dash.searchPh')} autoComplete="off" />
-          </label>
           {systems.length > 0 && (
             <select className={`fsel ${system ? 'set' : ''}`} aria-label={t('dash.allSystems')} value={system} onChange={(e) => setSystem(e.target.value)}>
               <option value="">{t('dash.allSystems')}</option>
@@ -144,11 +151,11 @@ export default function DashboardPage() {
             {t('x.searchAll', { n: list.length })} <button className="link sm" onClick={() => setQ('')}>{t('x.clearSearch')}</button>
           </p>
         )}
-        {isLoading ? (
+        {downtimes.isPending ? (
           <div className="mt-3 grid gap-2">{[0, 1, 2].map((i) => <Skel key={i} h={58} />)}</div>
         ) : list.length ? (
           <ol className="rows">{list.map((d) => <Row key={d.id} d={d} />)}</ol>
-        ) : (
+        ) : known && (
           <div className="empty">{empty}</div>
         )}
       </section>
@@ -193,7 +200,7 @@ export function Row({ d }: { d: Downtime }) {
 
 type Done = Record<string, 'approved' | 'rejected'>
 
-function NeedsYou({ data }: { data: Downtime[] }) {
+function NeedsYou({ data, now }: { data: Downtime[]; now: number }) {
   const user = useUser()
   const { t } = useI18n()
   const admin = isAdmin(user)
@@ -208,7 +215,7 @@ function NeedsYou({ data }: { data: Downtime[] }) {
   if (user?.role === 'viewer') return null
 
   const mine = (d: Downtime) => participants(d).find((p) => p.user === user?.id && p.kind === 'approve')
-  const waiting = data.filter((d) => ['pending', 'attention'].includes(d.status) && mine(d)?.state === 'pending')
+  const waiting = data.filter((d) => ['pending', 'attention'].includes(d.status) && mine(d)?.state === 'pending' && !(d.end && new Date(d.end).getTime() <= now))
   const ids = new Set(waiting.map((d) => d.id))
   const asked = [...waiting, ...Object.values(kept).filter((d) => !ids.has(d.id))]
   const attention = admin ? data.filter((d) => d.status === 'attention') : []
@@ -264,7 +271,7 @@ function NeedsYou({ data }: { data: Downtime[] }) {
     <section className="needs" aria-labelledby="needs-h">
       <h2 className="sec-h" id="needs-h">{t('x.needsYou')} <span className="count">{total}</span></h2>
       <ul className="cards">
-        {attention.map((d) => <AttentionCard key={d.id} d={d} />)}
+        {attention.map((d) => <AttentionCard key={d.id} d={d} ended={!!d.end && new Date(d.end).getTime() <= now} />)}
         {asked.map((d) => {
           const p = mine(d) ?? participants(kept[d.id] ?? d).find((x) => x.user === user?.id && x.kind === 'approve')
           if (!p) return null
@@ -275,7 +282,7 @@ function NeedsYou({ data }: { data: Downtime[] }) {
   )
 }
 
-function AttentionCard({ d }: { d: Downtime }) {
+function AttentionCard({ d, ended }: { d: Downtime; ended: boolean }) {
   const { t } = useI18n()
   const navigate = useNavigate()
   const aps = approvers(d)
@@ -286,7 +293,7 @@ function AttentionCard({ d }: { d: Downtime }) {
         <span className="need-k acc">{t('dash.attentionTitle')}</span>
         <Link to={`/downtimes/${d.id}`} className="need-name"><bdi>{d.name}</bdi></Link>
         <span className="muted">
-          {d.attention_reason === 'unapproved'
+          {ended ? t('attn.endedShort') : d.attention_reason === 'unapproved'
             ? t('dash.unapprovedText', { ok: aps.filter((p) => p.state === 'approved').length, of: aps.length })
             : t('dash.declinedBy', { who })}
           {' · '}<When d={d} />

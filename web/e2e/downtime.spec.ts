@@ -270,6 +270,7 @@ test('scheduler starts approved work, finishes it and holds unapproved work for 
   await shift(30)
   await expect(page.getByText(/start time passed without full approval/i)).toBeVisible()
   await page.getByRole('button', { name: /Start anyway/ }).click()
+  await button(page, 'Start now').click()
   await expect(page.getByText(/chose to go ahead anyway/)).toBeVisible()
 })
 

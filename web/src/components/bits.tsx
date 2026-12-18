@@ -62,6 +62,26 @@ export function Empty({ children }: { children: ReactNode }) {
   return <div className="empty">{children}</div>
 }
 
+/**
+ * A failed load is not an empty answer. With nothing to show it says so; when an earlier
+ * answer is still on screen it says how old that is. Renders nothing while all is well.
+ */
+export function LoadError({ q, text }: {
+  q: { isError: boolean; data: unknown; dataUpdatedAt: number; isFetching: boolean; refetch: () => unknown }
+  text?: string
+}) {
+  const { t } = useI18n()
+  const f = useFormat()
+  if (!q.isError) return null
+  const at = new Date(q.dataUpdatedAt)
+  return (
+    <div className="note load-err" role="alert">
+      <span>{q.data === undefined ? text ?? t('load.failed') : t('load.stale', { time: `${f.day(at)} ${f.hm(at)}` })}</span>
+      <button type="button" className="link" disabled={q.isFetching} onClick={() => void q.refetch()}>{t('load.retry')}</button>
+    </div>
+  )
+}
+
 export function Skel({ h = 64, className }: { h?: number; className?: string }) {
   return <div className={cn('skel', className)} style={{ height: h }} />
 }

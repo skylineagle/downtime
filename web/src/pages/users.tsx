@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Av, SearchIcon, Skel } from '@/components/bits'
+import { Av, LoadError, SearchIcon, Skel } from '@/components/bits'
 import { useUser } from '@/lib/auth'
 import { useFormat, useI18n } from '@/lib/i18n'
 import { pb, type Role, type User } from '@/lib/pb'
@@ -12,7 +12,8 @@ export default function UsersPage() {
   const me = useUser()
   const { t } = useI18n()
   const f = useFormat()
-  const { data = [], isLoading } = useUsers()
+  const users = useUsers()
+  const { data = [], isPending } = users
   const [q, setQ] = useState('')
   const [role, setRole] = useState<'all' | Role>('all')
   const [sort, setSort] = useState<{ key: SortKey; desc: boolean }>({ key: 'name', desc: false })
@@ -59,7 +60,8 @@ export default function UsersPage() {
           {(['admin', 'user', 'viewer'] as const).map((r) => <option key={r} value={r}>{t(`role.${r}`)}</option>)}
         </select>
       </div>
-      {isLoading ? <Skel h={240} /> : (
+      <LoadError q={users} />
+      {isPending ? <Skel h={240} /> : users.data && (
         <div className="tbl" role="table" aria-label={t('usr.title')}>
           <div className="th" role="row">
             {th('name', t('usr.person'))}

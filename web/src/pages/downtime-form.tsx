@@ -2,8 +2,8 @@ import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from '@yusufceng1z/ding-react'
 import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
-import { Av, Num, SevDot, Skel } from '@/components/bits'
-import { DateTimeField } from '@/components/date-time'
+import { Av, LoadError, Num, SevDot, Skel } from '@/components/bits'
+import { DateTimeField, type TimeDraft } from '@/components/date-time'
 import { Facts, GroupedPeople, InformedChips, Prose, SystemsList, WhenLine } from '@/components/downtime-view'
 import {
   ensureUsers, PeopleChips, PeopleSheet, personFromUser, SystemCombo, TagInput, type CatalogItem, type PickedPerson,
@@ -110,6 +110,10 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
     if (existing?.end && !copyId) return new Date(existing.end)
     return new Date(start.getTime() + len)
   })
+  // What was typed when it isn't a date and time. start/end are stale until it is corrected.
+  const [startDraft, setStartDraft] = useState<TimeDraft | null>(null)
+  const [endDraft, setEndDraft] = useState<TimeDraft | null>(null)
+  const timesTyped = !startDraft && !endDraft
   const [rows, setRows] = useState<AffectedRow[]>(() => initialRows(existing, copyId, defaultSeverity))
   const [tagNames, setTagNames] = useState<string[]>(() => existing?.expand?.tags?.map((tg) => tg.name) ?? [])
   const [approvers, setApprovers] = useState<PickedPerson[]>(() => pickPeople(existing, 'approve'))
@@ -122,7 +126,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   const setStartKeep = (s: Date) => {
     const len = end.getTime() - start.getTime()
     setStart(s)
-    if (len > 0) setEnd(new Date(s.getTime() + len))
+    if (len > 0 && !endDraft) setEnd(new Date(s.getTime() + len))
   }
   const updateRow = (key: string, patch: Partial<AffectedRow>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)))
 
@@ -133,11 +137,12 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   const tKey = targetIds.join(',')
   const startIso = start.toISOString()
   const endIso = end.toISOString()
-  const { data: overlaps = [] } = useQuery({
+  const overlapCheck = useQuery({
     queryKey: ['overlaps', 'form', tKey, startIso, endIso, id ?? ''],
-    enabled: targetIds.length > 0 && end > start,
+    enabled: targetIds.length > 0 && timesTyped && end > start,
     queryFn: () => fetchOverlaps(targetIds, startIso, endIso, id ?? ''),
   })
+  const overlaps = overlapCheck.data ?? []
   // Suggestions per chosen system: groups usually on it.
   const uniqueTargets = [...new Set(targetIds)]
   const suggestions = useQueries({
@@ -159,9 +164,11 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   const inList = (list: PickedPerson[], gName: string, members: { email: string }[]) =>
     members.length > 0 && members.every((m) => list.some((p) => normalizeEmail(p.email) === normalizeEmail(m.email))) || list.some((p) => p.group === gName)
 
-  const minutes = Math.round((end.getTime() - start.getTime()) / 60000)
+  const minutes = timesTyped ? Math.round((end.getTime() - start.getTime()) / 60000) : 0
   const quick = (m: number | 'night') => {
+    setEndDraft(null)
     if (m === 'night') {
+      setStartDraft(null)
       const s = new Date(start)
       s.setHours(22, 0, 0, 0)
       const e = new Date(s)
@@ -177,7 +184,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   const needsTarget = (row: AffectedRow) => !!row.note.trim() && !row.target.trim()
   const errors = {
     name: !name.trim() ? t('form.needName') : '',
-    times: !(end > start) ? t('form.needTimes') : '',
+    times: !timesTyped ? t('form.badTime') : !(end > start) ? t('form.needTimes') : '',
     systems: rows.some(needsTarget) ? t('form.needTarget') : filled.some((r) => !r.severity) ? t('form.needSeverity') : '',
   }
   const isDraft = !editing || existing?.status === 'draft'
@@ -381,13 +388,14 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   const editSchedule = (
     <>
       <div className="f2">
-        <div className={`f ${timesBad ? 'bad' : ''}`}>
+        <div className={`f ${timesBad && timesTyped ? 'bad' : ''}`}>
           <label htmlFor="starts">{t('form.starts')}</label>
-          <DateTimeField id="starts" label={t('form.starts')} value={start} onChange={setStartKeep} />
+          <DateTimeField id="starts" label={t('form.starts')} value={start} onChange={setStartKeep} draft={startDraft} onDraft={setStartDraft} describedBy={startDraft ? 'time-error' : undefined} />
         </div>
-        <div className={`f ${timesBad ? 'bad' : ''}`}>
+        <div className={`f ${timesBad && timesTyped ? 'bad' : ''}`}>
           <label htmlFor="ends">{t('form.ends')}</label>
-          <DateTimeField id="ends" label={t('form.ends')} value={end} onChange={setEnd} invalid={timesBad} describedBy={timesBad ? 'time-error' : undefined} />
+          <DateTimeField id="ends" label={t('form.ends')} value={end} onChange={setEnd} draft={endDraft} onDraft={setEndDraft}
+            invalid={timesBad && timesTyped} describedBy={endDraft || (timesBad && timesTyped) ? 'time-error' : undefined} />
         </div>
       </div>
       {timesBad && <p className="ferr" id="time-error" role="alert">{errors.times}</p>}
@@ -439,6 +447,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   const editSystems = (
     <>
       <p className="hint lead-h">{t('form.affectedHint')}</p>
+      <LoadError q={overlapCheck} text={t('load.overlaps')} />
       {rows.map((r) => {
         const tid = targetOf(r)
         const ov = tid ? overlaps.filter((o) => o.target === tid) : []
@@ -481,6 +490,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
     <div className="wsum">
       {filled.length === 0 ? <p className="muted">{t('form.noSystems')}</p> : (
         <div>
+          <LoadError q={overlapCheck} text={t('load.overlaps')} />
           {filled.flatMap((r) => {
             const tid = targetOf(r)
             return tid ? overlaps.filter((o) => o.target === tid).map((o) => (

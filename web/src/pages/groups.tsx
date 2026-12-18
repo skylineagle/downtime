@@ -2,23 +2,24 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from '@yusufceng1z/ding-react'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { Av, Empty, SearchIcon, Sheet, Skel } from '@/components/bits'
+import { Av, Empty, LoadError, SearchIcon, Sheet, Skel } from '@/components/bits'
 import { ensureUsers, PeopleSheet, useDebounced } from '@/components/pickers'
 import { useFormat, useI18n } from '@/lib/i18n'
 import { pb, type DirectoryGroup, type Group } from '@/lib/pb'
 import { useAction, useGroups } from '@/lib/queries'
 
 export default function GroupsPage() {
-  const { data = [], isLoading } = useGroups()
+  const q = useGroups()
+  const { data = [], isPending } = q
   const [params] = useSearchParams()
   const sel = params.get('g')
   const g = sel ? data.find((x) => x.id === sel) : undefined
-  if (sel && isLoading) return <Skel h={240} />
+  if (sel && isPending) return <Skel h={240} />
   if (g) return <GroupDetail key={g.id} g={g} />
-  return <GroupList groups={data} loading={isLoading} />
+  return <GroupList groups={data} loading={isPending} q={q} />
 }
 
-function GroupList({ groups, loading }: { groups: Group[]; loading: boolean }) {
+function GroupList({ groups, loading, q }: { groups: Group[]; loading: boolean; q: ReturnType<typeof useGroups> }) {
   const { t, tn } = useI18n()
   const f = useFormat()
   const [sheet, setSheet] = useState<null | 'new' | 'link'>(null)
@@ -31,7 +32,8 @@ function GroupList({ groups, loading }: { groups: Group[]; loading: boolean }) {
           <button type="button" className="btn" onClick={() => setSheet('link')}>{t('grp.link')}</button>
         </div>
       </header>
-      {loading ? <Skel h={160} /> : groups.length === 0 ? <Empty>{t('grp.empty')}</Empty> : (
+      <LoadError q={q} />
+      {loading ? <Skel h={160} /> : !q.data ? null : groups.length === 0 ? <Empty>{t('grp.empty')}</Empty> : (
         <ol className="rows">
           {groups.map((g) => {
             const members = g.expand?.members ?? []
