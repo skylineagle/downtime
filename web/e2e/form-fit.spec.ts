@@ -90,6 +90,9 @@ test('every planner step and its buttons fit the screen', async ({ page }) => {
   for (const [width, height] of SIZES) {
     await page.setViewportSize({ width, height })
     await fits(page, `overview at ${width}x${height}`)
+    // Too long for the screen, it scrolls; its steps never slide over each other.
+    const gaps = await page.locator('.woverview .wstep').evaluateAll(els => els.slice(1).map((e, i) => e.getBoundingClientRect().top - Math.max(...[...els[i].querySelectorAll('*')].map(c => c.getBoundingClientRect().bottom))))
+    expect(Math.min(...gaps), `overview at ${width}x${height}`).toBeGreaterThanOrEqual(0)
     if (width === 1440 || width === 390) await shot(page, `overview-${width}`)
   }
   await page.evaluate(() => localStorage.setItem('downtime.lang', 'he'))
