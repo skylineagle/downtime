@@ -355,7 +355,7 @@ function PersonRow({ p, d, onRecord }: { p: Participant; d: Downtime; onRecord?:
     const mark = p.via === 'manual' ? null : p.via === 'email' ? 'mail' : p.via === 'app' ? 'app' : null
     const at = p.decided_at && f.relative(p.decided_at)
     // "by email" / "in the app" is an icon with the words behind it; who recorded an answer is spelled out.
-    line = mark ? [<span className="p-via" title={via}><Icon name={mark} /><span className="sr">{via} </span>{at}</span>] : [via, at]
+    line = mark ? [<span key="via" className="p-via" title={via}><Icon name={mark} /><span className="sr">{via} </span>{at}</span>] : [via, at]
   } else if (d.status !== 'draft') {
     line = [p.last_emailed ? t('p.emailed', { rel: f.relative(p.last_emailed) }) : t('x.notEmailed')]
   } else {
