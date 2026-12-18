@@ -547,7 +547,7 @@ test('time adjustments keep the chosen duration and flag a cleared time', async 
 test('slow saves show progress and recover and recover from an error without losing input', async ({ page }) => {
   await plan(page, 'Retry rehearsal')
   const notifications = page.getByRole('region', { name: 'Notifications' })
-  await expect(notifications).toHaveAttribute('data-position', 'bottom-left')
+  await expect(notifications).toHaveAttribute('data-position', 'top-center')
   let release!: () => void
   const gate = new Promise<void>(resolve => { release = resolve })
   await page.route('**/api/collections/downtimes/records', async route => {

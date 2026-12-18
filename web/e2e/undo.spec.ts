@@ -84,3 +84,43 @@ test('admin undoes a recorded answer and going ahead anyway', async ({ page }) =
   await expect(page.getByText(/An approver declined/)).toBeVisible()
   await expect(page.getByText(/took back going ahead anyway/)).toBeVisible()
 })
+
+test('a toast holds its whole message, top center and clear of the header', async ({ page }) => {
+  await login(page)
+  const { id } = await planned(page, 'Toast shape', ['dana.levi@corp.local', 'avi.friedman@corp.local'])
+  for (const [width, height, language] of [[1482, 924, 'en'], [390, 844, 'he']] as const) {
+    await page.setViewportSize({ width, height })
+    if (language === 'he') {
+      await page.goto('/settings')
+      await button(page, 'Language').click()
+      const saved = page.waitForResponse(r => r.request().method() === 'PATCH' && r.url().includes('/collections/users/records/'))
+      await button(page, 'עברית').click()
+      await saved
+      await expect(page.locator('html')).toHaveAttribute('dir', 'rtl')
+    }
+    await page.goto('/downtimes/' + id)
+    await expect(page.locator('html')).toHaveAttribute('dir', language === 'he' ? 'rtl' : 'ltr')
+    await button(page, language === 'he' ? 'רישום תשובה' : 'Record answer').first().click()
+    await button(page, language === 'he' ? 'הם אישרו' : 'They approved').click()
+    const toast = page.locator('.tst[data-phase=open]')
+    await expect(toast).toBeVisible()
+    await expect.poll(() => toast.evaluate(el => {
+      const box = el.getBoundingClientRect()
+      const inside = [...el.querySelectorAll('.tst-title, .tst-action')].every(x => {
+        const r = x.getBoundingClientRect()
+        return r.width > 0 && r.left >= box.left && r.right <= box.right && r.top >= box.top && r.bottom <= box.bottom
+      })
+      const header = innerWidth > 980 ? document.querySelector('.shell-bar')!.getBoundingClientRect().bottom : 0
+      return {
+        inside, centered: Math.abs(box.left + box.right - innerWidth) <= 2,
+        near: box.top >= header && box.top < header + 40, rounded: parseFloat(getComputedStyle(el).borderTopLeftRadius) >= 8,
+      }
+    })).toEqual({ inside: true, centered: true, near: true, rounded: true })
+  }
+  // The account is shared with the other tests.
+  await page.goto('/settings')
+  await button(page, 'שפה').click()
+  const restored = page.waitForResponse(r => r.request().method() === 'PATCH' && r.url().includes('/collections/users/records/'))
+  await button(page, 'English').click()
+  expect((await restored).ok()).toBe(true)
+})

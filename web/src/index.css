@@ -669,6 +669,9 @@
 }
 
 /* ============================================================== toasts (ding) */
+/* ding reads these with parseFloat, so they must compute to px: registered as lengths, rem resolves first. */
+@property --tst-size { syntax: '<length>'; inherits: true; initial-value: 44px; }
+@property --tst-radius { syntax: '<length>'; inherits: true; initial-value: 12px; }
 :root .tst-viewport {
   color-scheme: dark;
   --tst-size: 2.75rem;
@@ -681,7 +684,12 @@
   --tst-info: var(--bg);
   --tst-shadow: 0 0.75rem 2rem -0.75rem rgba(0, 0, 0, 0.35);
   font-family: var(--sans);
+  font-size: 0.9375rem;
 }
+/* Below the header, so it never covers the navigation. */
+html:has(.app-shell) .tst-viewport[data-position^='top'] .tst-slot { top: calc(var(--shell-h) + 0.5rem + env(safe-area-inset-top, 0px)); }
+.tst-viewport .tst-desc, .tst-viewport .tst-action { font-size: 0.875rem; }
+.tst-viewport .tst-copy { max-width: min(24rem, calc(100vw - 11rem)); }
 :root.dark .tst-viewport { color-scheme: light; --tst-error: #b3261e; }
 .tst-viewport .tst[data-type='loading'] { --c: var(--bg); }
 .tst-viewport .tst-desc { color: color-mix(in srgb, var(--bg) 70%, transparent); opacity: 1; }
