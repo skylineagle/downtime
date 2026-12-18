@@ -1,5 +1,5 @@
 import { closePage, extraPage, test, expect, type Page } from './fixtures'
-import { authHeaders, login } from './helpers'
+import { authHeaders, frontCard, login } from './helpers'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
@@ -32,16 +32,18 @@ test('approver undoes an answer from home and from the downtime page', async ({ 
   const { id, participants: [p] } = await planned(page, 'Undo from home', ['dana.levi@corp.local'])
   const dana = await extraPage(browser)
   await login(dana, 'dlevi')
-  const card = dana.locator('li.need').filter({ hasText: 'Undo from home' })
+  const card = await frontCard(dana, 'Undo from home')
   await card.getByRole('button', { name: 'Approve', exact: true }).click()
-  await expect(card.getByText('You approved')).toBeVisible()
+  await expect(dana.locator('li.need').filter({ hasText: 'Undo from home' })).toHaveCount(0)
   await expect.poll(() => state(page, p)).toBe('approved')
   // The toast's Undo goes to the server; the card asks again.
   await dana.locator('.tst-action').filter({ hasText: 'Undo' }).last().click()
+  await expect(card).toContainText('Undo from home')
   await expect(card.getByRole('button', { name: 'Approve', exact: true })).toBeVisible()
   await expect.poll(() => state(page, p)).toBe('pending')
 
   // Decline, then the card's own Undo.
+  await dana.waitForTimeout(450) // a card that just came up ignores the rest of a double click
   await card.getByRole('button', { name: 'Decline', exact: true }).click()
   await expect.poll(() => state(page, p)).toBe('rejected')
   await card.getByRole('button', { name: 'Undo', exact: true }).click()

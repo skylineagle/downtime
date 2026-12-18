@@ -1,13 +1,13 @@
-import { useQueryClient } from '@tanstack/react-query'
-import { toast } from '@yusufceng1z/ding-react'
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router'
-import { LoadError, Num, SearchIcon, Skel, StatusPill } from '@/components/bits'
+import { useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router'
+import { LoadError, SearchIcon, Skel, StatusPill } from '@/components/bits'
+import { systemsOf, When } from '@/components/downtime-view'
+import { NeedsYou } from '@/components/needs-you'
 import { useNow } from '@/hooks/use-now'
 import { isAdmin, useUser } from '@/lib/auth'
 import { useFormat, useI18n } from '@/lib/i18n'
-import { affected, approvers, participants, type Downtime, type Participant } from '@/lib/pb'
-import { addReason, decide, undoDecision, useDowntimes } from '@/lib/queries'
+import { affected, approvers, type Downtime } from '@/lib/pb'
+import { useDowntimes } from '@/lib/queries'
 
 type TabKey = 'upcoming' | 'started' | 'past' | 'drafts' | 'all'
 
@@ -28,15 +28,6 @@ function inTab(d: Downtime, tab: TabKey, now: number) {
 }
 
 const startTime = (d: Downtime) => (d.start ? new Date(d.start).getTime() : Infinity)
-const systemsOf = (d: Downtime) => affected(d).map((a) => a.expand?.target?.name).filter(Boolean).join(', ')
-
-/** "Sat 19 Dec · 22:00–02:00", or "Date to be decided". */
-export function When({ d }: { d: Pick<Downtime, 'start' | 'end'> }) {
-  const { t } = useI18n()
-  const f = useFormat()
-  if (!d.start) return <>{t('common.tbd')}</>
-  return <>{f.day(d.start)} · <Num>{f.hm(d.start)}–{f.hm(d.end)}</Num></>
-}
 
 export default function DashboardPage() {
   const user = useUser()
@@ -119,7 +110,7 @@ export default function DashboardPage() {
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('dash.searchPh')} aria-label={t('dash.searchPh')} autoComplete="off" />
       </label>
 
-      {/* Hidden, not unmounted: answers just given keep their Undo. */}
+      {/* Hidden, not unmounted: the deck keeps its place. */}
       {known && <div hidden={searching}><NeedsYou data={data} now={now} /></div>}
 
       <section className="list" ref={listRef} aria-labelledby="list-h">
@@ -192,185 +183,6 @@ export function Row({ d }: { d: Downtime }) {
           )}
         </span>
       </Link>
-    </li>
-  )
-}
-
-/* ------------------------------------------------------------------ needs you */
-
-type Done = Record<string, 'approved' | 'rejected'>
-
-function NeedsYou({ data, now }: { data: Downtime[]; now: number }) {
-  const user = useUser()
-  const { t } = useI18n()
-  const admin = isAdmin(user)
-  const qc = useQueryClient()
-  const [done, setDone] = useState<Done>({})
-  const [busy, setBusy] = useState<Record<string, boolean>>({})
-  // Bumped on undo so the card starts fresh (no leftover decline reason).
-  const [round, setRound] = useState<Record<string, number>>({})
-  // Cards answered here stay on screen (with Undo) even after the list refreshes.
-  const [kept, setKept] = useState<Record<string, Downtime>>({})
-
-  if (user?.role === 'viewer') return null
-
-  const mine = (d: Downtime) => participants(d).find((p) => p.user === user?.id && p.kind === 'approve')
-  const waiting = data.filter((d) => ['pending', 'attention'].includes(d.status) && mine(d)?.state === 'pending' && !(d.end && new Date(d.end).getTime() <= now))
-  const ids = new Set(waiting.map((d) => d.id))
-  const asked = [...waiting, ...Object.values(kept).filter((d) => !ids.has(d.id))]
-  const attention = admin ? data.filter((d) => d.status === 'attention') : []
-  const total = attention.length + asked.length
-
-  const refresh = () => {
-    qc.invalidateQueries({ queryKey: ['downtimes'] })
-    qc.invalidateQueries({ queryKey: ['activity'] })
-  }
-  const forget = (id: string) => setDone((x) => { const n = { ...x }; delete n[id]; return n })
-  const working = async (id: string, fn: () => Promise<unknown>) => {
-    setBusy((b) => ({ ...b, [id]: true }))
-    try {
-      await fn()
-      return true
-    } catch {
-      toast.error(t('common.error'))
-      return false
-    } finally {
-      setBusy((b) => { const n = { ...b }; delete n[id]; return n })
-    }
-  }
-
-  const answer = async (d: Downtime, p: Participant, decision: 'approved' | 'rejected') => {
-    setKept((k) => ({ ...k, [d.id]: d }))
-    setDone((x) => ({ ...x, [d.id]: decision }))
-    if (!(await working(d.id, () => decide(p.id, decision)))) return forget(d.id)
-    refresh()
-    toast.success(t(decision === 'approved' ? 'act.approved' : 'act.declined'), {
-      id: `decide-${d.id}`,
-      action: { label: t('x.undo'), onClick: () => void undo(d, p) },
-    })
-  }
-  const undo = async (d: Downtime, p: Participant) => {
-    toast.dismiss(`decide-${d.id}`)
-    if (!(await working(d.id, () => undoDecision(p.id)))) return
-    forget(d.id)
-    setRound((r) => ({ ...r, [d.id]: (r[d.id] ?? 0) + 1 }))
-    refresh()
-    toast.success(t('x.undone'))
-  }
-
-  if (!total) {
-    return (
-      <section className="needs">
-        <h2 className="sec-h">{t('x.needsYou')}</h2>
-        <p className="allclear">{t('x.allClear')}</p>
-      </section>
-    )
-  }
-
-  return (
-    <section className="needs" aria-labelledby="needs-h">
-      <h2 className="sec-h" id="needs-h">{t('x.needsYou')} <span className="count">{total}</span></h2>
-      <ul className="cards">
-        {attention.map((d) => <AttentionCard key={d.id} d={d} ended={!!d.end && new Date(d.end).getTime() <= now} />)}
-        {asked.map((d) => {
-          const p = mine(d) ?? participants(kept[d.id] ?? d).find((x) => x.user === user?.id && x.kind === 'approve')
-          if (!p) return null
-          return <AskCard key={`${d.id}-${round[d.id] ?? 0}`} d={d} done={done[d.id]} onAnswer={(v) => answer(d, p, v)} busy={!!busy[d.id]} onUndo={() => void undo(d, p)} p={p} />
-        })}
-      </ul>
-    </section>
-  )
-}
-
-function AttentionCard({ d, ended }: { d: Downtime; ended: boolean }) {
-  const { t } = useI18n()
-  const navigate = useNavigate()
-  const aps = approvers(d)
-  const who = aps.filter((p) => p.state === 'rejected').map((p) => p.expand?.user?.name).filter(Boolean).join(', ')
-  return (
-    <li className="need attn-card">
-      <div className="need-txt">
-        <span className="need-k acc">{t('dash.attentionTitle')}</span>
-        <Link to={`/downtimes/${d.id}`} className="need-name"><bdi>{d.name}</bdi></Link>
-        <span className="muted">
-          {ended ? t('attn.endedShort') : d.attention_reason === 'unapproved'
-            ? t('dash.unapprovedText', { ok: aps.filter((p) => p.state === 'approved').length, of: aps.length })
-            : t('dash.declinedBy', { who })}
-          {' · '}<When d={d} />
-        </span>
-      </div>
-      <div className="need-act">
-        <button type="button" className="btn primary" onClick={() => navigate(`/downtimes/${d.id}`)}>{t('x.resolve')}</button>
-      </div>
-    </li>
-  )
-}
-
-function AskCard({ d, p, done, busy, onAnswer, onUndo }: {
-  d: Downtime
-  p: Participant
-  done?: 'approved' | 'rejected'
-  busy: boolean
-  onAnswer: (v: 'approved' | 'rejected') => void
-  onUndo: () => void
-}) {
-  const { t } = useI18n()
-  const qc = useQueryClient()
-  const [reason, setReason] = useState('')
-  const [sent, setSent] = useState(false)
-  const reasonRef = useRef<HTMLInputElement>(null)
-  const by = d.expand?.creator?.name?.split(' ')[0] ?? ''
-  const sys = systemsOf(d)
-
-  useEffect(() => {
-    if (done === 'rejected') reasonRef.current?.focus()
-  }, [done])
-
-  const sendReason = async (e: FormEvent) => {
-    e.preventDefault()
-    if (!reason.trim()) return
-    try {
-      await addReason(p.id, reason.trim())
-      setSent(true)
-      toast.success(t('ap.reasonSaved'))
-      qc.invalidateQueries({ queryKey: ['activity'] })
-    } catch {
-      toast.error(t('common.error'))
-    }
-  }
-
-  return (
-    <li className={`need ${done ? 'is-done' : ''}`}>
-      <div className="need-txt">
-        <span className="need-k">{t('x.askedYou', { name: by })}</span>
-        <Link to={`/downtimes/${d.id}`} className="need-name"><bdi>{d.name}</bdi></Link>
-        <span className="muted"><When d={d} />{sys && <> · <bdi>{sys}</bdi></>}</span>
-        {d.meaning?.trim() && <span className="need-m">{d.meaning}</span>}
-        {done === 'rejected' && (sent
-          ? <p className="hint">{t('ap.reasonSaved')}</p>
-          : (
-            <form className="reason" onSubmit={sendReason}>
-              <input ref={reasonRef} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('x.whyPh', { name: by })} aria-label={t('ap.reasonLabel')} />
-              <button className="btn" disabled={!reason.trim()}>{t('ap.reasonSend')}</button>
-            </form>
-          ))}
-      </div>
-      <div className="need-act">
-        {done ? (
-          <>
-            <span className={`done-l ${done === 'rejected' ? 'neg' : ''}`} role="status">
-              {done === 'approved' ? `✓ ${t('x.youApproved')}` : t('x.youDeclined')}
-            </span>
-            <button type="button" className="link" disabled={busy} onClick={onUndo}>{t('x.undo')}</button>
-          </>
-        ) : (
-          <>
-            <button type="button" className="btn primary" disabled={busy} onClick={() => onAnswer('approved')}>{t('act.approve')}</button>
-            <button type="button" className="btn" disabled={busy} onClick={() => onAnswer('rejected')}>{t('act.decline')}</button>
-            <Link to={`/downtimes/${d.id}`} className="link sm">{t('x.details')}</Link>
-          </>
-        )}
-      </div>
     </li>
   )
 }

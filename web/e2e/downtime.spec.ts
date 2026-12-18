@@ -1,5 +1,5 @@
 import { closePage, extraPage, test, expect, type Page } from './fixtures'
-import { authHeaders, login, mail, setAppPassword, signIn } from './helpers'
+import { authHeaders, frontCard, login, mail, setAppPassword, signIn } from './helpers'
 
 function approvalPath(html: string) {
   const path = html.match(/\/approve\/[a-zA-Z0-9]+/)?.[0]
@@ -528,9 +528,9 @@ test('a note without a system focuses the system field, and a decline surfaces o
   await expect(guest.getByText('Got it, you declined.')).toBeVisible()
   await closePage(guest)
   await page.goto('/')
-  const card = page.locator('.needs li').filter({ hasText: 'Pulse rehearsal' }).first()
-  await expect(card).toBeVisible()
-  await card.getByRole('button').click()
+  const card = await frontCard(page, 'Pulse rehearsal')
+  await expect(card.getByRole('button', { name: 'Go ahead anyway' })).toBeVisible()
+  await card.getByRole('link', { name: 'Pulse rehearsal' }).click()
   await expect(page.getByText(/An approver declined/)).toBeVisible()
 })
 

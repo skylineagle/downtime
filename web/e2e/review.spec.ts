@@ -1,5 +1,5 @@
 import { closePage, extraPage, test, expect, type Page } from './fixtures'
-import { authHeaders, login } from './helpers'
+import { authHeaders, frontCard, login } from './helpers'
 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true })
 const LIST = '**/api/collections/downtimes/records?*'
@@ -168,7 +168,7 @@ test('an ended window can only be rescheduled or cancelled, and a late start ask
   await shot(page, 'ended')
   const dana = await extraPage(browser)
   await login(dana, 'dlevi')
-  await expect(dana.locator('li.need').filter({ hasText: 'Window is open' })).toBeVisible()
+  await frontCard(dana, 'Window is open')
   await expect(dana.locator('li.need').filter({ hasText: 'Window is over' })).toHaveCount(0)
   await dana.goto('/downtimes/' + over)
   await expect(dana.getByRole('heading', { name: 'Window is over' })).toBeVisible()

@@ -100,8 +100,8 @@ export default function CalendarPage() {
       <header className="pagehead"><h1>{t('cal.title')}</h1></header>
       <div className="calbar">
         <div className="mnav">
-          <button type="button" className="icon" onClick={() => step(-1)} aria-label={t(month ? 'cal.prevMonth' : 'cal.prev')}><span className="flip">‹</span></button>
-          <button type="button" className="icon" onClick={() => step(1)} aria-label={t(month ? 'cal.nextMonth' : 'cal.next')}><span className="flip">›</span></button>
+          <button type="button" className="icon" onClick={() => step(-1)} aria-label={t(month ? 'cal.prevMonth' : 'cal.prev')}><span aria-hidden="true">‹</span></button>
+          <button type="button" className="icon" onClick={() => step(1)} aria-label={t(month ? 'cal.nextMonth' : 'cal.next')}><span aria-hidden="true">›</span></button>
           <b className="cal-l" aria-live="polite">{label}</b>
           <button type="button" className="btn sm" onClick={today}>{t('cal.today')}</button>
         </div>

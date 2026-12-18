@@ -5,13 +5,13 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Av, LoadError, Menu, Num, Skel, StatusPill, type MenuItem } from '@/components/bits'
 import { Facts, GroupedPeople, InformedChips, Prose, SystemsList, WhenLine } from '@/components/downtime-view'
-import { ActionSheets, type SheetKind } from '@/components/downtime-actions'
+import { ActionSheets, useAttentionChoices, type SheetKind } from '@/components/downtime-actions'
 import { useNow } from '@/hooks/use-now'
 import { isAdmin, useUser } from '@/lib/auth'
 import { celebrate } from '@/lib/celebrate'
 import { useFormat, useI18n, type MessageKey } from '@/lib/i18n'
-import { affected, approvers, participants, pb, type Activity, type Downtime, type Participant } from '@/lib/pb'
-import { addReason, decide, fetchOverlaps, resend, resolve, undoDecision, useAction, useActivity, useDowntime } from '@/lib/queries'
+import { affected, approvers, participants, pb, windowEnded, type Activity, type Downtime, type Participant } from '@/lib/pb'
+import { addReason, decide, fetchOverlaps, resend, undoDecision, useAction, useActivity, useDowntime } from '@/lib/queries'
 
 export default function DowntimePage() {
   const { id } = useParams()
@@ -33,8 +33,6 @@ export default function DowntimePage() {
 }
 
 const LIVE = ['pending', 'attention', 'approved']
-/** The end time passed. Nothing can approve or start it any more; the server refuses too. */
-const ended = (d: Downtime, now: number) => !!d.end && new Date(d.end).getTime() <= now
 
 function Detail({ d, failed }: { d: Downtime; failed: ReactNode }) {
   const user = useUser()
@@ -143,7 +141,7 @@ function AdminBar({ d, onSheet }: { d: Downtime; onSheet: (k: SheetKind) => void
   const s = d.status
   const live = LIVE.includes(s)
   const now = useNow(d.end)
-  const waiting = ended(d, now) ? 0 : approvers(d).filter((p) => p.state === 'pending').length
+  const waiting = windowEnded(d, now) ? 0 : approvers(d).filter((p) => p.state === 'pending').length
 
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ['downtimes'] })
@@ -203,74 +201,22 @@ function AdminBar({ d, onSheet }: { d: Downtime; onSheet: (k: SheetKind) => void
 }
 
 function AttentionPanel({ d, onSheet }: { d: Downtime; onSheet: (k: SheetKind) => void }) {
-  const { t, tn } = useI18n()
-  const qc = useQueryClient()
-  const { run, busy } = useAction()
+  const { t } = useI18n()
+  const { choices, busy, ended, rejected } = useAttentionChoices(d, onSheet)
   const aps = approvers(d)
-  const rej = aps.find((p) => p.state === 'rejected')
-  const now = useNow(d.start, d.end)
-  const began = !!d.start && new Date(d.start).getTime() <= now
-  const refresh = () => {
-    qc.invalidateQueries({ queryKey: ['downtimes'] })
-    qc.invalidateQueries({ queryKey: ['activity'] })
-  }
-  const goAhead = async () => {
-    // Inside the window it starts within a minute and can't be taken back.
-    if (new Date(d.start).getTime() <= Date.now()) return onSheet('late')
-    if (!(await run('go', () => resolve(d.id, 'proceed')))) return
-    refresh()
-    // Can be taken back until the start time; the server refuses after that.
-    toast.success(t('x.goingAhead'), {
-      action: {
-        label: t('x.undo'),
-        onClick: () => void run('undo-go', () => resolve(d.id, 'undo_proceed'), t('x.goAheadUndone')).then((ok) => ok && refresh()),
-      },
-    })
-  }
-  const remind = () => run('remind', async () => {
-    const r = await resend(d.id)
-    toast.success(tn('act.remindSent', r.sent))
-    refresh()
-  })
-  const choice = (label: string, desc: string, on: () => void, danger = false) => (
-    <button type="button" className={`choice ${danger ? 'danger' : ''}`} onClick={on} disabled={!!busy}>
-      <b>{label.replace('…', '')}</b><small>{desc}</small>
-    </button>
-  )
-  if (ended(d, now)) {
-    const ok = aps.filter((p) => p.state === 'approved').length
-    return (
-      <section className="panel attn" aria-labelledby="attn-h">
-        <h2 id="attn-h">{rej ? t('attn.endedDeclined') : t('attn.ended', { ok, of: aps.length })}</h2>
-        <div className="choices two">
-          {choice(t('act.reschedule'), t('x.d.reschedule'), () => onSheet('reschedule'))}
-          {choice(t('act.cancelDowntime'), t('x.d.cancel'), () => onSheet('cancel'), true)}
-        </div>
-      </section>
-    )
-  }
-  if (d.attention_reason === 'unapproved') {
-    return (
-      <section className="panel attn" aria-labelledby="attn-h">
-        <h2 id="attn-h">{t('detail.attentionUnapproved')}</h2>
-        <div className="choices">
-          {choice(t('act.startAnyway'), t('x.d.startAnyway'), goAhead)}
-          {choice(t('act.reschedule'), t('x.d.reschedule'), () => onSheet('reschedule'))}
-          {choice(t('act.remindAll'), t('x.d.remind'), remind)}
-          {choice(t('act.cancelDowntime'), t('x.d.cancel'), () => onSheet('cancel'), true)}
-        </div>
-      </section>
-    )
-  }
+  const title = ended
+    ? rejected ? t('attn.endedDeclined') : t('attn.ended', { ok: aps.filter((p) => p.state === 'approved').length, of: aps.length })
+    : t(d.attention_reason === 'unapproved' ? 'detail.attentionUnapproved' : 'detail.attentionDeclined')
   return (
     <section className="panel attn" aria-labelledby="attn-h">
-      <h2 id="attn-h">{t('detail.attentionDeclined')}</h2>
-      {rej?.reason && <p className="attn-why"><bdi>{rej.expand?.user?.name}</bdi>: <q dir="auto">{rej.reason}</q></p>}
-      <div className="choices">
-        {choice(t(began ? 'act.startAnyway' : 'act.goAhead'), t('x.d.goAhead'), goAhead)}
-        {choice(t('act.reschedule'), t('x.d.reschedule'), () => onSheet('reschedule'))}
-        {choice(t('act.swap'), t('x.d.swap', { name: rej?.expand?.user?.name ?? '' }), () => onSheet('swap'))}
-        {choice(t('act.cancelDowntime'), t('x.d.cancel'), () => onSheet('cancel'), true)}
+      <h2 id="attn-h">{title}</h2>
+      {!ended && rejected?.reason && <p className="attn-why"><bdi>{rejected.expand?.user?.name}</bdi>: <q dir="auto">{rejected.reason}</q></p>}
+      <div className={`choices ${ended ? 'two' : ''}`}>
+        {choices.map((c) => (
+          <button key={c.key} type="button" className={`choice ${c.key === 'cancel' ? 'danger' : ''}`} onClick={c.on} disabled={busy}>
+            <b>{c.label}</b><small>{c.desc}</small>
+          </button>
+        ))}
       </div>
     </section>
   )
@@ -287,7 +233,7 @@ function MyDecision({ d }: { d: Downtime }) {
   const [reason, setReason] = useState('')
   const me = participants(d).find((p) => p.user === user?.id && p.kind === 'approve')
   const now = useNow(d.end)
-  if (!me || ended(d, now) || user?.role === 'viewer' || !LIVE.includes(d.status)) return null
+  if (!me || windowEnded(d, now) || user?.role === 'viewer' || !LIVE.includes(d.status)) return null
   const by = d.expand?.creator?.name ?? ''
 
   const refresh = () => {
@@ -360,7 +306,7 @@ function PersonRow({ p, d, onRecord }: { p: Participant; d: Downtime; onRecord?:
   const u = p.expand?.user
   const state = p.state || 'pending'
   const now = useNow(d.end)
-  const live = LIVE.includes(d.status) && !ended(d, now)
+  const live = LIVE.includes(d.status) && !windowEnded(d, now)
   let line: ReactNode[] = []
   if (state !== 'pending') {
     const via = p.via === 'manual' ? t('pvia.manual', { name: `\u2068${p.expand?.recorded_by?.name ?? ''}\u2069` }) : p.via ? t(`pvia.${p.via}` as MessageKey) : ''

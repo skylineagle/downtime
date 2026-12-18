@@ -216,8 +216,8 @@ export function BigList<T>({ items, label, searchText, children, size = 8 }: {
         </span>
         {last > 0 && (
           <span className="pager">
-            <button type="button" className="icon" aria-label={t('detail.prev')} disabled={!current} onClick={() => setPage(current - 1)}><span className="flip">‹</span></button>
-            <button type="button" className="icon" aria-label={t('detail.next')} disabled={current === last} onClick={() => setPage(current + 1)}><span className="flip">›</span></button>
+            <button type="button" className="icon" aria-label={t('detail.prev')} disabled={!current} onClick={() => setPage(current - 1)}><span aria-hidden="true">‹</span></button>
+            <button type="button" className="icon" aria-label={t('detail.next')} disabled={current === last} onClick={() => setPage(current + 1)}><span aria-hidden="true">›</span></button>
           </span>
         )}
       </div>

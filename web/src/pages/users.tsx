@@ -109,8 +109,8 @@ export default function UsersPage() {
             </label>
             <span className="muted">{t('grid.info', { from: rows.length ? cur * size + 1 : 0, to: cur * size + shown.length, count: rows.length })}</span>
             <span>
-              <button type="button" className="icon" disabled={cur === 0} onClick={() => setPage(cur - 1)} aria-label={t('grid.prev')}><span className="flip">‹</span></button>
-              <button type="button" className="icon" disabled={cur >= pages - 1} onClick={() => setPage(cur + 1)} aria-label={t('grid.next')}><span className="flip">›</span></button>
+              <button type="button" className="icon" disabled={cur === 0} onClick={() => setPage(cur - 1)} aria-label={t('grid.prev')}><span aria-hidden="true">‹</span></button>
+              <button type="button" className="icon" disabled={cur >= pages - 1} onClick={() => setPage(cur + 1)} aria-label={t('grid.next')}><span aria-hidden="true">›</span></button>
             </span>
           </div>
         </div>

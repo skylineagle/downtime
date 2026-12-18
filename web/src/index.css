@@ -24,6 +24,7 @@
   --acc: #b4441f;
   --acc-soft: #f8ebe5;
   --danger: #b3261e;
+  --ok: #1f7a4d;
   --btn: #1b1b19;
   --btn-ink: #fff;
   --r: 8px;
@@ -70,6 +71,7 @@
   --acc: #e58a63;
   --acc-soft: #33231c;
   --danger: #f08a7e;
+  --ok: #5fc28d;
   --btn: #ecebe7;
   --btn-ink: #151514;
   color-scheme: dark;
@@ -171,6 +173,7 @@
   .sub-h { font: 600 15px/1.4 var(--sans); margin: 28px 0 4px; }
   .pad { padding: 10px; }
   .ta-end { text-align: end; }
+  /* For ← and →. Not for ‹ and ›: browsers already mirror those in right-to-left text. */
   [dir='rtl'] .flip { display: inline-block; transform: scaleX(-1); }
 
   /* buttons */
@@ -236,7 +239,7 @@
   .st-pending .sdot { background: none; box-shadow: inset 0 0 0 1.5px var(--acc); }
   .st-attention.st, .st-attention .st { color: var(--acc); }
   .st-attention .sdot { background: var(--acc); }
-  .st-approved .sdot { background: var(--ink); }
+  .st-approved .sdot { background: var(--ok); }
   .st-started .sdot { background: var(--acc); animation: dt-pulse 2s ease-in-out infinite; }
   .st-started.st { color: var(--ink); }
   .st-draft .sdot { background: none; box-shadow: inset 0 0 0 1.5px var(--mute); }
@@ -282,7 +285,6 @@
   .stat.zero, .stat.zero b { color: var(--mute); font-weight: 400; }
   .home-search { margin-top: 24px; }
   .needs { margin-top: 32px; }
-  .cards { display: grid; gap: 10px; }
   .need {
     display: grid; grid-template-columns: 1fr auto; gap: 12px 24px; align-items: center; padding: 18px 20px;
     border: 1px solid var(--line); border-radius: var(--rl); background: var(--panel); transition: border-color 0.15s, opacity 0.2s, background 0.2s;
@@ -296,10 +298,6 @@
   .need .muted { font-size: 14.5px; }
   .need-m { font-size: 14.5px; color: var(--ink2); margin-top: 6px; max-width: 60ch; }
   .need-act { display: flex; gap: 8px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
-  .need.is-done { background: var(--soft); border-color: transparent; }
-  .need.is-done .need-m { display: none; }
-  .done-l { font-weight: 500; font-size: 15px; }
-  .need .reason { margin-top: 10px; }
   .allclear { color: var(--mute); padding: 16px 20px; border: 1px dashed var(--line2); border-radius: var(--rl); }
   .list { margin-top: 48px; }
   .tools { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }

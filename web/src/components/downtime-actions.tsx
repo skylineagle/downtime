@@ -7,8 +7,8 @@ import { DateTimeField, type TimeDraft } from '@/components/date-time'
 import { ensureUsers, PeopleList } from '@/components/pickers'
 import { useNow } from '@/hooks/use-now'
 import { useFormat, useI18n } from '@/lib/i18n'
-import { approvers, participants, pb, type Downtime, type Participant } from '@/lib/pb'
-import { recordAnswer, reschedule, resolve, undoDecision, useAction } from '@/lib/queries'
+import { approvers, participants, pb, windowEnded, type Downtime, type Participant } from '@/lib/pb'
+import { recordAnswer, resend, reschedule, resolve, undoDecision, useAction } from '@/lib/queries'
 
 export type SheetKind = 'record' | 'reschedule' | 'postpone' | 'swap' | 'cancel' | 'delete' | 'late'
 
@@ -18,6 +18,56 @@ function useRefresh() {
     qc.invalidateQueries({ queryKey: ['downtimes'] })
     qc.invalidateQueries({ queryKey: ['activity'] })
   }
+}
+
+export interface Choice {
+  key: 'go' | 'reschedule' | 'remind' | 'swap' | 'cancel'
+  label: string
+  desc: string
+  on: () => void
+}
+
+/** What an admin can do about a held downtime. Used by the downtime page and the cards on home. */
+export function useAttentionChoices(d: Downtime, onSheet: (k: SheetKind) => void) {
+  const { t, tn } = useI18n()
+  const refresh = useRefresh()
+  const { run, busy } = useAction()
+  const now = useNow(d.start, d.end)
+  const aps = approvers(d)
+  const rejected = aps.find((p) => p.state === 'rejected')
+  const began = !!d.start && new Date(d.start).getTime() <= now
+  const ended = windowEnded(d, now)
+
+  const goAhead = async () => {
+    // Inside the window it starts within a minute and can't be taken back.
+    if (new Date(d.start).getTime() <= Date.now()) return onSheet('late')
+    if (!(await run('go', () => resolve(d.id, 'proceed')))) return
+    refresh()
+    // Can be taken back until the start time; the server refuses after that.
+    toast.success(t('x.goingAhead'), {
+      action: {
+        label: t('x.undo'),
+        onClick: () => void run('undo-go', () => resolve(d.id, 'undo_proceed'), t('x.goAheadUndone')).then((ok) => ok && refresh()),
+      },
+    })
+  }
+  const remind = () => void run('remind', async () => {
+    const r = await resend(d.id)
+    toast.success(tn('act.remindSent', r.sent))
+    refresh()
+  })
+
+  const late = d.attention_reason === 'unapproved'
+  const go: Choice = {
+    key: 'go', label: t(late || began ? 'act.startAnyway' : 'act.goAhead'), desc: t(late ? 'x.d.startAnyway' : 'x.d.goAhead'), on: () => void goAhead(),
+  }
+  const move: Choice = { key: 'reschedule', label: t('act.reschedule'), desc: t('x.d.reschedule'), on: () => onSheet('reschedule') }
+  const ask: Choice = late
+    ? { key: 'remind', label: t('act.remindAll'), desc: t('x.d.remind'), on: remind }
+    : { key: 'swap', label: t('act.swap'), desc: t('x.d.swap', { name: rejected?.expand?.user?.name ?? '' }), on: () => onSheet('swap') }
+  const cancel: Choice = { key: 'cancel', label: t('act.cancelDowntime'), desc: t('x.d.cancel'), on: () => onSheet('cancel') }
+  const choices = (ended ? [move, cancel] : [go, move, ask, cancel]).map((c) => ({ ...c, label: c.label.replace('…', '') }))
+  return { choices, busy: !!busy, ended, rejected }
 }
 
 /** One place that renders whichever action sheet is open. */

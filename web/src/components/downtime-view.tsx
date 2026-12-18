@@ -1,16 +1,27 @@
 import { Fragment, type ReactNode } from 'react'
 import { BigList, MoreText, Num, SevDot } from '@/components/bits'
 import { useFormat, useI18n } from '@/lib/i18n'
+import { affected, type Downtime } from '@/lib/pb'
 
 /**
  * Read-only pieces shared by the downtime page and the planner's step summaries,
  * so a finished step looks the way the downtime page will.
  */
 
-type When = Date | string | undefined
+type Moment = Date | string | undefined
+
+export const systemsOf = (d: Downtime) => affected(d).map((a) => a.expand?.target?.name).filter(Boolean).join(', ')
+
+/** "Sat 19 Dec · 22:00–02:00", or "Date to be decided". */
+export function When({ d }: { d: Pick<Downtime, 'start' | 'end'> }) {
+  const { t } = useI18n()
+  const f = useFormat()
+  if (!d.start) return <>{t('common.tbd')}</>
+  return <>{f.day(d.start)} · <Num>{f.hm(d.start)}–{f.hm(d.end)}</Num></>
+}
 
 /** "Tuesday 18 March · 20:00–22:00 · 2h · roll back by 21:30" */
-export function WhenLine({ start, end, rollback, className = 'd-when' }: { start: When; end: When; rollback?: number; className?: string }) {
+export function WhenLine({ start, end, rollback, className = 'd-when' }: { start: Moment; end: Moment; rollback?: number; className?: string }) {
   const { t } = useI18n()
   const f = useFormat()
   const rollbackAt = (e: Date | string, m: number) => f.hm(new Date(new Date(e).getTime() - m * 60000))
@@ -30,7 +41,7 @@ export function Facts({ contact, mailSubject, rollback, end, tags, hideRollback 
   contact?: { name?: string; email?: string } | null
   mailSubject?: string
   rollback?: number
-  end: When
+  end: Moment
   tags: { key: string; name: string }[]
   /** The downtime page shows rollback in its time line instead. */
   hideRollback?: boolean

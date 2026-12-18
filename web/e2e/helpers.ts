@@ -38,3 +38,13 @@ export async function mail(page: Page, address: string, subject = '') {
 export async function authHeaders(page: Page) {
   return { Authorization: await page.evaluate(() => JSON.parse(localStorage.getItem('pocketbase_auth')!).token) }
 }
+
+/** The "Needs you" card for a downtime, stepped to the front of the stack. */
+export async function frontCard(page: Page, name: string) {
+  const card = page.locator('.deck li[data-front]:not([inert])')
+  await expect(card).toBeVisible()
+  for (let i = 0; i < 60 && !(await card.innerText()).includes(name); i++)
+    await page.locator('.deck-nav').getByRole('button').last().click()
+  await expect(card).toContainText(name)
+  return card
+}
