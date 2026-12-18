@@ -166,8 +166,10 @@ test('a handled card says how it ended, lifts off, and the next one moves up', a
   await frontCard(p, 'Lift one')
   const errors: string[] = []
   p.on('pageerror', e => errors.push(String(e)))
+  // It shows for a fraction of a second, so watch every frame from before the click.
+  const said = p.waitForFunction(() => document.querySelector('.need-done')?.textContent === 'Approved')
   await act(p, 'Approve').click()
-  await expect(p.locator('.need-done')).toHaveText('Approved')
+  await said
   await expect(p.locator('.need-done')).toHaveCount(0)
   await expect(front).toContainText('Lift two')
 

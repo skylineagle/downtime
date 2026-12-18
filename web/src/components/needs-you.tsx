@@ -276,7 +276,7 @@ function Card({ x, depth, move, children }: { x: Item; depth: number; move: Move
       {children}
       {ended && (
         <motion.div className={`need-done ${OUTCOMES[ended].tone}`} aria-hidden="true"
-          initial={still ? { opacity: 0 } : { clipPath: `circle(23px at ${from})` }}
+          initial={still ? { opacity: 0 } : { clipPath: `circle(1.4rem at ${from})` }}
           animate={still ? { opacity: 1 } : { clipPath: `circle(150% at ${from})` }}
           transition={{ duration: FILL, ease: OUT }}>
           <Icon name={OUTCOMES[ended].icon} />

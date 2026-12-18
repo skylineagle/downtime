@@ -120,8 +120,8 @@ function Detail({ d, failed }: { d: Downtime; failed: ReactNode }) {
             <Approvals d={d} onRecord={(p) => open('record', p)} />
             <Informed d={d} />
           </div>
-          <ActivityFeed d={d} activity={activity} />
         </div>
+        <ActivityFeed d={d} activity={activity} />
       </article>
       <ActionSheets d={d} open={sheet} person={person} onClose={() => setSheet(null)} />
     </div>
@@ -279,7 +279,7 @@ function AttentionPanel({ d, onSheet }: { d: Downtime; onSheet: (k: SheetKind) =
               </button>
             </TooltipTrigger>
             {/* Below this width the sentence is printed in the button. */}
-            <TooltipContent sideOffset={6} className="max-[999px]:hidden">{c.desc}</TooltipContent>
+            <TooltipContent sideOffset={6} className="max-[62.4375em]:hidden">{c.desc}</TooltipContent>
           </Tooltip>
         ))}
       </div>
@@ -525,15 +525,24 @@ function ActivityFeed({ d, activity }: { d: Downtime; activity: Activity[] }) {
     return t(`ev.${a.type}` as MessageKey, { actor, subject })
   }
 
-  const days: { day: string; items: Activity[] }[] = []
-  for (const a of activity.slice(0, limit)) {
-    const day = f.day(a.created)
-    if (days.at(-1)?.day === day) days.at(-1)!.items.push(a)
-    else days.push({ day, items: [a] })
+  // Planning adds people one by one; several in a row by the same person read as one event.
+  const rows: { a: Activity; added: string[] }[] = []
+  for (const a of activity) {
+    const last = rows.at(-1)
+    const name = a.type === 'participant_added' ? a.expand?.subject?.name ?? '' : ''
+    if (name && last?.added.length && last.a.actor === a.actor && f.day(last.a.created) === f.day(a.created)) last.added.push(name)
+    else rows.push({ a, added: name ? [name] : [] })
+  }
+
+  const days: { day: string; items: typeof rows }[] = []
+  for (const e of rows.slice(0, limit)) {
+    const day = f.day(e.a.created)
+    if (days.at(-1)?.day === day) days.at(-1)!.items.push(e)
+    else days.push({ day, items: [e] })
   }
 
   return (
-    <section className="d-sec d-activity" aria-labelledby="act-h">
+    <section className="d-activity" aria-labelledby="act-h">
         <h2 className="sec-h" id="act-h"><Icon name="clock" />{t('detail.activity')} {activity.length > 0 && <span className="count">{activity.length}</span>}</h2>
         {user?.role !== 'viewer' || participants(d).some((p) => p.user === user?.id) ? (
           <form className="comment" onSubmit={post}>
@@ -541,16 +550,17 @@ function ActivityFeed({ d, activity }: { d: Downtime; activity: Activity[] }) {
             <button className="btn" disabled={busy === 'post' || !text.trim()}>{t('detail.post')}</button>
           </form>
         ) : null}
-        <Scroller className="feed" labelledBy="act-h">
+        <div className="feed">
           {days.map(({ day, items }) => (
-            <section key={items[0].id} aria-label={day}>
+            <section key={items[0].a.id} aria-label={day}>
               <h3>{day}</h3>
               <ol>
-                {items.map((a) => (
+                {items.map(({ a, added }) => (
                   <li key={a.id} className={EVENT_TONES[a.type]}>
                     <Icon name={EVENT_ICONS[a.type] ?? 'edit'} />
                     <span className="a-t">
-                      {describe(a)}
+                      {added.length > 1 ? t('ev.addedMany', { actor: a.expand?.actor?.name ?? t('ev.system'), n: added.length }) : describe(a)}
+                      {added.length > 1 && <small>{added.map((n) => `\u2068${n}\u2069`).join(', ')}</small>}
                       {a.text && <small dir="auto">{a.type === 'comment' ? a.text : `“${a.text}”`}</small>}
                     </span>
                     <time dateTime={a.created}><Num>{f.hm(a.created)}</Num></time>
@@ -559,8 +569,8 @@ function ActivityFeed({ d, activity }: { d: Downtime; activity: Activity[] }) {
               </ol>
             </section>
           ))}
-          {limit < activity.length && <button type="button" className="link sm more-link" onClick={() => setLimit(limit + FEED)}>{t('detail.older')}</button>}
-        </Scroller>
+          {limit < rows.length && <button type="button" className="link sm more-link" onClick={() => setLimit(limit + FEED)}>{t('detail.older')}</button>}
+        </div>
     </section>
   )
 }

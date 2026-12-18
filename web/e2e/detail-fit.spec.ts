@@ -2,7 +2,7 @@ import { test, expect, type Page } from './fixtures'
 import { authHeaders, login } from './helpers'
 
 const url = (c: string) => `/api/collections/${c}/records`
-const columns = (page: Page) => page.locator('.d-main, .d-people, .d-activity').evaluateAll(els =>
+const columns = (page: Page) => page.locator('.d-main, .d-people').evaluateAll(els =>
   new Set(els.map(e => Math.round(e.getBoundingClientRect().left))).size)
 
 test('the downtime page shows everything, in as many columns as the screen has room for', async ({ page }) => {
@@ -32,14 +32,16 @@ test('the downtime page shows everything, in as many columns as the screen has r
   await page.goto('/downtimes/' + downtime)
   const people = page.locator('.d-people')
   for (const [width, height, cols, whole] of [
-    [1920, 1080, 3, true], [1440, 900, 3, true], [1280, 800, 3, true], [1024, 768, 3, true], [768, 1024, 2, false], [390, 844, 1, false], [320, 568, 1, false],
+    [2560, 1440, 2, true], [1920, 1080, 2, true], [1440, 900, 2, true], [1280, 800, 2, true], [1024, 768, 2, true], [768, 1024, 2, false], [390, 844, 1, false], [320, 568, 1, false],
   ] as const) {
     await page.setViewportSize({ width, height })
     const where = `${width}x${height}`
     expect(await columns(page), where).toBe(cols)
     const over = await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight])
     expect(over[0], where).toBeLessThanOrEqual(0)
-    if (whole) expect(over[1], where).toBeLessThanOrEqual(0)
+    // The activity comes after both columns; on a desktop its heading is already in sight.
+    expect(await page.evaluate(() => document.querySelector('.d-activity')!.getBoundingClientRect().top - document.querySelector('.d-body')!.getBoundingClientRect().bottom), where).toBeGreaterThanOrEqual(0)
+    if (whole) await expect(page.getByRole('heading', { name: /^Activity/ }), where).toBeInViewport({ ratio: 1 })
     for (const text of ['Replace the failing controller in rack 4.', 'File shares are read-only for about an hour.', 'File shares note', 'Backup jobs note'])
       await expect(page.locator('.d-main').getByText(text)).toBeVisible()
     for (const c of ['when', 'contact']) await expect(page.locator('.d-' + c)).toBeVisible()
@@ -49,6 +51,12 @@ test('the downtime page shows everything, in as many columns as the screen has r
     await expect(page.locator('.feed li').first()).toBeVisible()
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/detail-${width}.png` })
   }
+  // Sizes follow the reader's text size, and grow on screens above 1920x1080.
+  const size = () => page.locator('.d-title').evaluate(el => parseFloat(getComputedStyle(el).fontSize))
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const normal = await size()
+  await page.setViewportSize({ width: 2560, height: 1440 })
+  expect(await size()).toBeGreaterThan(normal * 1.15)
 })
 
 test('sheets animate out and reopen empty; reduced motion keeps only the fade', async ({ page }) => {

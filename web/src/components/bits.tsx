@@ -112,7 +112,7 @@ export function Scroller({ className, labelledBy, children }: { className?: stri
 }
 
 export function Skel({ h = 64, className }: { h?: number; className?: string }) {
-  return <div className={cn('skel', className)} style={{ height: h }} />
+  return <div className={cn('skel', className)} style={{ height: `${h / 16}rem` }} />
 }
 
 /* ------------------------------------------------------------------ sheet */
@@ -175,7 +175,7 @@ export function Menu({ trigger, items, header, align = 'end' }: { trigger: React
 /** Search icon used in search fields. */
 export function SearchIcon() {
   return (
-    <svg aria-hidden="true" viewBox="0 0 20 20" width="16" height="16">
+    <svg aria-hidden="true" viewBox="0 0 20 20" width="1em" height="1em">
       <circle cx="9" cy="9" r="6" fill="none" stroke="currentColor" strokeWidth="1.6" />
       <path d="m14 14 4 4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
     </svg>

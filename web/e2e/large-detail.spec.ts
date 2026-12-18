@@ -61,7 +61,7 @@ test('large detail keeps decisions, full text and off-page people accessible', a
   await expect(informed.getByText('Customer operations · 69')).toBeVisible()
 })
 
-test('a huge held downtime keeps every section on screen; its lists scroll inside themselves', async ({ page }) => {
+test('a huge held downtime keeps both columns on screen; its lists scroll inside themselves', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await login(page)
   await page.route('**/api/collections/downtimes/records/' + id + '**', r => r.fulfill({ json: { ...data, status: 'attention', attention_reason: 'declined', rollback_minutes: 45, meaning: 'Payments stop. '.repeat(60) } }))
@@ -71,8 +71,9 @@ test('a huge held downtime keeps every section on screen; its lists scroll insid
   for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [1024, 768]]) {
     await page.setViewportSize({ width, height })
     const where = `${width}x${height}`
-    await expect.poll(() => page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight]), where).toEqual([0, 0])
-    for (const name of [/^Purpose/, /What's affected/, /^Approvals/, /Kept informed/, /^Activity/])
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth), where).toBe(0)
+    expect(await page.locator('.d-body').evaluate(el => el.getBoundingClientRect().bottom - innerHeight), where).toBeLessThanOrEqual(0)
+    for (const name of [/^Purpose/, /What's affected/, /^Approvals/, /Kept informed/])
       await expect(page.getByRole('heading', { name }), where).toBeInViewport({ ratio: 1 })
     for (const name of ['Go ahead anyway', 'Reschedule', 'Swap approver', 'Cancel downtime'])
       await expect(page.locator('.choice', { hasText: name }), where).toBeInViewport({ ratio: 1 })
