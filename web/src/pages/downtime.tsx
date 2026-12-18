@@ -93,7 +93,7 @@ function Detail({ d, failed }: { d: Downtime; failed: ReactNode }) {
         {d.override && ['approved', 'started'].includes(d.status) && <p className="note">{t(aps.some((p) => p.state === 'rejected') ? 'detail.overridden' : 'attn.overriddenMissing')}</p>}
         {cancelled && (
           <p className="note">
-            {t('ev.cancelled', { actor: cancelled.expand?.actor?.name ?? t('ev.system') })}{cancelled.text ? ` — ${cancelled.text}` : ''}
+            {t(cancelled.data?.quiet ? 'ev.cancelledQuiet' : 'ev.cancelled', { actor: cancelled.expand?.actor?.name ?? t('ev.system') })}{cancelled.text ? ` — ${cancelled.text}` : ''}
           </p>
         )}
         {admin && d.status === 'attention' && <AttentionPanel d={d} onSheet={open} />}
@@ -419,6 +419,7 @@ function ActivityFeed({ d, activity }: { d: Downtime; activity: Activity[] }) {
     if (a.type === 'edited' && Array.isArray(data.to)) return t('ev.editedTime', { actor, when: when(data.to) })
     if (a.type === 'rescheduled' && Array.isArray(data.to)) return t('ev.rescheduled', { actor, when: when(data.to) })
     if (a.type === 'recorded') return t('ev.recorded', { actor, subject, answer: t(data.decision === 'approved' ? 'pstate.approved' : 'pstate.rejected') })
+    if (a.type === 'cancelled' && data.quiet) return t('ev.cancelledQuiet', { actor })
     if (a.type === 'undone') {
       const answer = t(data.decision === 'approved' ? 'pstate.approved' : 'pstate.rejected')
       return a.actor === a.subject ? t('ev.undone', { subject, answer }) : t('ev.undoneBy', { actor, subject, answer })

@@ -309,3 +309,35 @@ func TestEndedWindowCannotBeApproved(t *testing.T) {
 		t.Fatalf("proceed in an open window: %d", code)
 	}
 }
+
+func TestCancelWithoutEmail(t *testing.T) {
+	f := newFixture(t)
+	dana, danaTok := f.user("dana@example.com", "user")
+	cancel := func(status, token, body string) (*core.Record, int) {
+		t.Helper()
+		d := f.downtime(time.Now().Add(24*time.Hour), status)
+		f.approver(d, dana)
+		f.mail.take()
+		code, _ := f.call("POST", "/api/downtimes/"+d.Id+"/resolve", token, body)
+		return f.reload(d), code
+	}
+	// Quiet: cancelled and logged with the reason, nobody emailed.
+	d, code := cancel("pending", f.admin, `{"action":"cancel","reason":"Duplicate","notify":false}`)
+	if code != 200 || d.GetString("status") != "cancelled" {
+		t.Fatalf("quiet cancel: %d, %s", code, d.GetString("status"))
+	}
+	if mails := f.mail.take(); len(mails) != 0 {
+		t.Fatalf("a quiet cancel sent %v", mails)
+	}
+	a, err := f.app.FindFirstRecordByFilter("activity", "downtime = {:d} && type = 'cancelled'", map[string]any{"d": d.Id})
+	if err != nil || a.GetString("text") != "Duplicate" || !strings.Contains(a.GetString("data"), `"quiet":true`) {
+		t.Fatalf("quiet cancel log: %v %v", a, err)
+	}
+	// Leaving notify out still emails.
+	if _, code = cancel("pending", f.admin, `{"action":"cancel","reason":"No crew"}`); code != 200 || len(f.mail.take()) != 1 {
+		t.Fatalf("a normal cancel should email the approver (%d)", code)
+	}
+	if d, code = cancel("pending", danaTok, `{"action":"cancel","notify":false}`); code != 403 || d.GetString("status") != "pending" {
+		t.Fatalf("non-admin cancel: %d, %s", code, d.GetString("status"))
+	}
+}

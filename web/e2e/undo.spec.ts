@@ -43,7 +43,7 @@ test('approver undoes an answer from home and from the downtime page', async ({ 
   await expect.poll(() => state(page, p)).toBe('pending')
 
   // Decline, then the card's own Undo.
-  await dana.waitForTimeout(450) // a card that just came up ignores the rest of a double click
+  await dana.waitForTimeout(650) // a card that just came up ignores the rest of a double click
   await card.getByRole('button', { name: 'Decline', exact: true }).click()
   await expect.poll(() => state(page, p)).toBe('rejected')
   await card.getByRole('button', { name: 'Undo', exact: true }).click()

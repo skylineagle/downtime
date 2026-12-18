@@ -8,7 +8,7 @@ import { ensureUsers, PeopleList } from '@/components/pickers'
 import { useNow } from '@/hooks/use-now'
 import { useFormat, useI18n } from '@/lib/i18n'
 import { approvers, participants, pb, windowEnded, type Downtime, type Participant } from '@/lib/pb'
-import { recordAnswer, resend, reschedule, resolve, undoDecision, useAction } from '@/lib/queries'
+import { cancelDowntime, recordAnswer, resend, reschedule, resolve, undoDecision, useAction } from '@/lib/queries'
 
 export type SheetKind = 'record' | 'reschedule' | 'postpone' | 'swap' | 'cancel' | 'delete' | 'late'
 
@@ -267,15 +267,18 @@ function CancelSheet({ d, onClose }: { d: Downtime; onClose: () => void }) {
   const refresh = useRefresh()
   const { run, busy } = useAction()
   const [reason, setReason] = useState('')
+  const [notify, setNotify] = useState(true)
   const [err, setErr] = useState(false)
+  const draft = d.status === 'draft' // nobody was told about it, so there is nobody to email
+  const email = notify && !draft
   const title = t('act.cancelDowntime').replace('…', '')
   const submit = async () => {
-    if (!reason.trim()) {
+    if (email && !reason.trim()) {
       setErr(true)
       document.getElementById('cx-reason')?.focus()
       return
     }
-    if (await run('cancel', () => resolve(d.id, 'cancel', reason.trim()), t('x.cancelled'))) {
+    if (await run('cancel', () => cancelDowntime(d.id, reason.trim(), email), t(email ? 'x.cancelled' : 'x.cancelledQuiet'))) {
       refresh()
       onClose()
     }
@@ -283,8 +286,14 @@ function CancelSheet({ d, onClose }: { d: Downtime; onClose: () => void }) {
   return (
     <Sheet open onOpenChange={close(onClose)} title={title}>
       <p>{t('act.confirmCancel', { name: d.name })}</p>
+      {!draft && (
+        <label className="check cx-mail">
+          <input type="checkbox" checked={notify} onChange={(e) => { setNotify(e.target.checked); setErr(false) }} aria-describedby="cx-mail-d" />
+          <span>{t('cx.email')}<small id="cx-mail-d">{t(notify ? 'cx.emailOn' : 'cx.emailOff')}</small></span>
+        </label>
+      )}
       <label className={`f ${err ? 'bad' : ''}`}>
-        <span>{t('act.cancelReason')}</span>
+        <span>{t(email ? 'act.cancelReason' : 'cx.reasonQuiet')}{!email && <> <small>{t('common.optional')}</small></>}</span>
         <input id="cx-reason" value={reason} onChange={(e) => { setReason(e.target.value); setErr(false) }}
           aria-invalid={err || undefined} aria-describedby={err ? 'cx-err' : undefined} />
       </label>

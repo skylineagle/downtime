@@ -6,11 +6,12 @@
 .deck-nav .icon { font-size: 22px; line-height: 1; color: var(--ink2); }
 .deck-nav .num { min-width: 4.5em; text-align: center; }
 
+.deck-box { transition: height 0.26s cubic-bezier(0.23, 1, 0.32, 1); }
 .deck { display: grid; }
 .deck > * { grid-area: 1 / 1; min-width: 0; }
-.deck > .allclear { align-self: start; }
+.deck > .allclear { align-self: start; outline: none; }
 .deck > .need {
-  min-height: 148px; transform-origin: 50% 100%; align-content: center; padding: 20px 24px;
+  position: relative; min-height: 148px; transform-origin: 50% 100%; align-content: center; padding: 20px 24px;
   box-shadow: 0 1px 2px #1812080a, 0 10px 24px -18px #18120840;
 }
 .dark .deck > .need { box-shadow: 0 10px 24px -16px #000a; }
@@ -20,6 +21,14 @@
 .deck .need-name { font-size: 19px; line-height: 1.35; align-self: start; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .deck .need-m { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .deck .need-act { gap: 10px; flex-wrap: nowrap; }
+
+.need-done {
+  position: absolute; inset: -1px; border-radius: inherit; display: flex; align-items: center; justify-content: center; gap: 10px;
+  background: var(--soft); color: var(--ink); font-size: 19px;
+}
+.need-done.yes { background: color-mix(in srgb, var(--ok) 14%, var(--panel)); color: color-mix(in srgb, var(--ok) 80%, var(--ink)); }
+.need-done.no { background: color-mix(in srgb, var(--danger) 9%, var(--panel)); color: var(--danger); }
+.need-done svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 .need-why { grid-column: 1 / -1; display: flex; gap: 8px; }
 .need-why input { flex: 1; min-width: 0; }
@@ -35,7 +44,7 @@
 .act-l { display: none; font-size: 12.5px; line-height: 1.2; color: var(--ink2); text-align: center; }
 .act:focus-visible { outline: none; }
 .act:focus-visible .act-i { outline: 2px solid var(--acc); outline-offset: 2px; }
-.act:active:not([aria-disabled]) .act-i { transform: scale(0.92); }
+.act:active:not([aria-disabled]) .act-i { transform: scale(0.96); }
 .act[aria-disabled] { opacity: 0.5; cursor: default; }
 .act-yes .act-i { background: var(--ok); border-color: var(--ok); color: var(--btn-ink); }
 .act-main .act-i { background: var(--btn); border-color: var(--btn); color: var(--btn-ink); }

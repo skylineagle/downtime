@@ -134,8 +134,12 @@ export const resend = (downtimeId: string, participantIds?: string[]) =>
 export const reschedule = (downtimeId: string, body: { start?: string; end?: string; tbd?: boolean; reason?: string }) =>
   pb.send(`/api/downtimes/${downtimeId}/reschedule`, { method: 'POST', body })
 
-export const resolve = (downtimeId: string, action: 'proceed' | 'undo_proceed' | 'cancel', reason?: string) =>
-  pb.send(`/api/downtimes/${downtimeId}/resolve`, { method: 'POST', body: { action, reason } })
+export const resolve = (downtimeId: string, action: 'proceed' | 'undo_proceed') =>
+  pb.send(`/api/downtimes/${downtimeId}/resolve`, { method: 'POST', body: { action } })
+
+/** notify: false cancels without emailing anyone; their calendar entry then stays. */
+export const cancelDowntime = (downtimeId: string, reason: string, notify: boolean) =>
+  pb.send(`/api/downtimes/${downtimeId}/resolve`, { method: 'POST', body: { action: 'cancel', reason, notify } })
 
 export interface Overlap {
   id: string

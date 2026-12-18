@@ -630,6 +630,8 @@
   .checks { display: grid; gap: 12px; margin: 12px 0 24px; }
   .check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
   .check input { margin-top: 5px; flex: none; }
+  .cx-mail { margin-bottom: 16px; }
+  .cx-mail small { display: block; color: var(--mute); font-size: 14px; }
   .sevs { border-top: 1px solid var(--line); }
   .sevs > li { display: grid; grid-template-columns: auto auto 1fr 1fr auto; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
   .ord { display: flex; }

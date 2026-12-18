@@ -188,6 +188,7 @@ test('remind, record by phone, override decline, reset approvals and cancel', as
   await page.getByRole('dialog').getByRole('button', { name: /Cancel downtime/ }).click()
   const cancellation = await mail(page, 'dana.levi@corp.local', 'בוטלה: Switch maintenance')
   expect(cancellation.attachments.join()).toContain('METHOD:CANCEL')
+  expect(cancellation.html).toContain('Vendor unavailable')
   await expect(page.getByText('Cancelled', { exact: true }).first()).toBeVisible()
 })
 

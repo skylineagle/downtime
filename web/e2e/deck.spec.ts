@@ -54,7 +54,7 @@ test('the stack answers in one click, brings up the next card and survives a dou
   expect(await dana.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 
   // Decline keeps the card for an optional reason, then moves on.
-  await dana.waitForTimeout(450)
+  await dana.waitForTimeout(650)
   await act(dana, 'Decline').click()
   const why = dana.getByRole('textbox', { name: /why/i })
   await expect(why).toBeFocused()
@@ -71,7 +71,7 @@ test('the stack answers in one click, brings up the next card and survives a dou
   expect(await state(page, ids[2])).toBe('pending')
 
   // By keyboard: the next card takes focus, so Tab reaches its buttons.
-  await dana.waitForTimeout(450)
+  await dana.waitForTimeout(650)
   await act(dana, 'Approve').focus()
   await dana.keyboard.press('Enter')
   await expect.poll(() => state(page, ids[2])).toBe('approved')
@@ -80,7 +80,7 @@ test('the stack answers in one click, brings up the next card and survives a dou
   // A refused answer puts the card back.
   await frontCard(dana, 'Deck four')
   await dana.route('**/decide', route => route.fulfill({ status: 400, json: { message: 'Not now.' } }))
-  await dana.waitForTimeout(450)
+  await dana.waitForTimeout(650)
   await act(dana, 'Approve').click()
   await expect(dana.getByText('Not now.').last()).toBeVisible()
   await expect(dana.locator('.deck li[data-front]:not([inert])')).toContainText('Deck four')
@@ -94,15 +94,19 @@ test('held downtimes offer their choices on the card', async ({ page }) => {
   await page.goto('/')
   const card = await frontCard(page, 'Held in the deck')
   await expect(card.locator('.act')).toHaveCount(4)
-  await page.waitForTimeout(450)
+  await page.waitForTimeout(650)
   await act(page, 'Remind all waiting').click()
   await expect(page.getByText(/Sent 1 reminder/).last()).toBeVisible()
   await act(page, 'Start anyway').click()
   await expect(page.getByRole('dialog')).toContainText(/before the window ends/)
   await page.keyboard.press('Escape')
   await act(page, 'Cancel downtime').click()
-  await page.locator('#cx-reason').fill('Not needed')
+  // Without emails the reason is optional.
+  await page.getByRole('checkbox', { name: 'Email everyone about it' }).uncheck()
+  await expect(page.getByText(/stays in their calendar/)).toBeVisible()
+  await shot(page, 'cancel-quiet')
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel downtime' }).click()
+  await expect(page.getByText('Downtime cancelled. No emails were sent.').last()).toBeVisible()
   await expect(page.locator('li.need').filter({ hasText: 'Held in the deck' })).toHaveCount(0)
 })
 
@@ -150,3 +154,47 @@ for (const [lang, colorScheme] of [['en', 'light'], ['he', 'dark']] as const) {
     await context.close()
   })
 }
+
+test('a handled card says how it ended, lifts off, and the next one moves up', async ({ page, browser }) => {
+  await login(page)
+  await ask(page, ['Lift one', 'Lift two', 'Lift three'], 'avi.friedman@corp.local')
+  const p = await extraPage(browser)
+  await p.emulateMedia({ reducedMotion: 'no-preference' })
+  await login(p, 'afriedman')
+  const front = p.locator('.deck li[data-front]:not([inert])')
+  await frontCard(p, 'Lift one')
+  const errors: string[] = []
+  p.on('pageerror', e => errors.push(String(e)))
+  // Hold the animation clock still at chosen moments.
+  const cdp = await p.context().newCDPSession(p)
+  await cdp.send('Animation.enable')
+  const play = (rate: number) => cdp.send('Animation.setPlaybackRate', { playbackRate: rate })
+  await play(0.1)
+  await act(p, 'Approve').click()
+  await expect(p.locator('.need-done')).toHaveText('Approved')
+  for (const i of [1, 2, 3, 4, 5, 6]) { await p.waitForTimeout(550); await shot(p, `lift-${i}`) }
+  await play(1)
+  await expect(p.locator('.need-done')).toHaveCount(0)
+  await expect(front).toContainText('Lift two')
+
+  // Declined, then skipped at once: it must not come back while the list catches up.
+  await p.waitForTimeout(650)
+  await act(p, 'Decline').click()
+  await p.getByRole('button', { name: 'Skip' }).click()
+  await expect(front).toContainText('Lift three')
+  await expect(p.locator('.need').filter({ hasText: 'Lift two' })).toHaveCount(0)
+
+  // Browsing shows no outcome; the last card leaves the all-clear line behind.
+  await p.waitForTimeout(650)
+  await act(p, 'Approve').click()
+  await expect(p.getByText('Nothing needs you right now.')).toBeVisible()
+  await expect(p.locator('.need')).toHaveCount(0)
+  await expect.poll(async () => (await p.locator('.deck-box').boundingBox())!.height).toBeLessThan(90)
+
+  // Undo brings it back down.
+  await p.locator('.tst-action').filter({ hasText: 'Undo' }).last().click()
+  await expect(front).toContainText('Lift three')
+  await expect(p.locator('.need-done')).toHaveCount(0)
+  expect(errors).toEqual([])
+  await closePage(p)
+})

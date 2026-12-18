@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from '@yusufceng1z/ding-react'
-import { AnimatePresence, motion, type Variants } from 'motion/react'
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { AnimatePresence, motion, useIsPresent, usePresenceData, useReducedMotion, type Variants } from 'motion/react'
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ActionSheets, useAttentionChoices, type SheetKind } from '@/components/downtime-actions'
 import { systemsOf, When } from '@/components/downtime-view'
@@ -19,15 +19,34 @@ type Item = { key: string; d: Downtime; p?: Participant } // p: my own pending a
 
 const PEEK = 10 // px of each card showing under the one in front
 const DEPTH = 3 // cards drawn at once
-/** side: where the front card leaves to, or comes back from. 1 = right, -1 = left. */
-interface Place { depth: number; side: number }
-const variants: Variants = {
-  enter: ({ depth, side }: Place) => depth === 0
-    ? { x: `${side * 40}%`, y: 0, scale: 1, rotate: side * 3, opacity: 0 }
-    : { x: '0%', y: (depth + 1) * PEEK, scale: 1 - (depth + 1) * 0.035, rotate: 0, opacity: 0 },
-  rest: ({ depth }: Place) => ({ x: '0%', y: depth * PEEK, scale: 1 - depth * 0.035, rotate: 0, opacity: 1 }),
-  leave: ({ side }: Place) => ({ x: `${side * 40}%`, rotate: side * 3, opacity: 0, transition: { duration: 0.24, ease: [0.4, 0, 0.8, 0.6] } }),
-}
+const OUT = [0.23, 1, 0.32, 1] as const // strong ease-out
+// A handled card fills with its outcome, starting at the pressed button, then lifts away.
+const FILL = 0.24
+const LIFT_AT = 0.34
+const LIFT = 0.22
+/** The next card takes no answers until the one above it is out of the way. */
+const SETTLED = (LIFT_AT + LIFT * 0.75) * 1000
+
+type Outcome = 'approved' | 'rejected' | 'go' | 'moved' | 'swapped' | 'cancelled'
+/** Why the front card changed: browsing slides sideways, everything else moves up and down. */
+type Move = { by: 'handled' | 'undo' } | { by: 'browse'; side: number; from?: string; to: string }
+/** Reaches cards that already left too, so they can say how they ended. */
+interface Deal { move: Move; outcome: (x: Item) => Outcome | null }
+
+const place = (depth: number) => ({ x: '0%', y: depth * PEEK, scale: 1 - depth * 0.035, rotate: 0, opacity: 1 })
+const cardVariants = (x: Item, depth: number): Variants => ({
+  enter: ({ move }: Deal) => {
+    if (move.by === 'browse' && move.to === x.key) return { ...place(0), x: `${move.side * 40}%`, rotate: move.side * 3, opacity: 0 }
+    if (move.by === 'undo' && depth === 0) return { ...place(0), y: -32, opacity: 0 } // back down the way it left
+    return { ...place(depth + 1), opacity: 0 }
+  },
+  rest: place(depth),
+  leave: ({ move, outcome }: Deal) => {
+    if (outcome(x)) return { y: -32, scale: 0.97, opacity: 0, transition: { delay: LIFT_AT, duration: LIFT, ease: OUT } }
+    if (move.by === 'browse' && move.from === x.key) return { x: `${-move.side * 40}%`, rotate: -move.side * 3, opacity: 0, transition: { duration: 0.22, ease: OUT } }
+    return { opacity: 0, transition: { duration: 0.16, ease: OUT } }
+  },
+})
 
 /* ------------------------------------------------------------------ the deck */
 
@@ -40,13 +59,14 @@ export function NeedsYou({ data, now }: { data: Downtime[]; now: number }) {
   const { t, dir } = useI18n()
   const qc = useQueryClient()
   const [sheet, setSheet] = useState<{ kind: SheetKind; d: Downtime } | null>(null)
-  // Approved here, but the list hasn't caught up yet.
-  const [sent, setSent] = useState<ReadonlySet<string>>(new Set())
+  // Answered here, but the list hasn't caught up yet.
+  const [sent, setSent] = useState<ReadonlyMap<string, 'approved' | 'rejected'>>(new Map())
   // Declined here: the card stays in front for an optional reason.
   const [declined, setDeclined] = useState<Item | null>(null)
   const [at, setAt] = useState<{ key: string; index: number }>({ key: '', index: 0 })
   const [wanted, setWanted] = useState('') // an undone card, to show once it is back
-  const [side, setSide] = useState(1)
+  const [last, setLast] = useState<Move>({ by: 'handled' })
+  const [height, setHeight] = useState<number>()
   const deck = useRef<HTMLUListElement>(null)
   const refocus = useRef(false)
   const changedAt = useRef(-Infinity) // when a card last came up by itself
@@ -60,8 +80,8 @@ export function NeedsYou({ data, now }: { data: Downtime[]; now: number }) {
   const held = isAdmin(user) ? data.filter((d) => d.status === 'attention').sort(soonest).map((d): Item => ({ key: `held-${d.id}`, d })) : []
   const waiting = [...held, ...asked].filter((x) => !sent.has(x.key) && x.key !== declined?.key)
   // Forget a sent answer once the list agrees, so the same downtime can ask again later.
-  const settled = [...sent].filter((k) => !asked.some((x) => x.key === k))
-  if (settled.length) setSent(new Set([...sent].filter((k) => !settled.includes(k))))
+  const catching = [...sent].filter(([k]) => asked.some((x) => x.key === k))
+  if (catching.length < sent.size) setSent(new Map(catching))
 
   const items = [...waiting]
   if (declined) items.splice(Math.min(at.index, items.length), 0, declined)
@@ -81,32 +101,45 @@ export function NeedsYou({ data, now }: { data: Downtime[]; now: number }) {
     if (refocus.current) deck.current?.querySelector<HTMLElement>('[data-front]:not([inert])')?.focus({ preventScroll: true })
     refocus.current = false
   }, [frontKey])
+  // The list below glides up when a shorter card, or nothing, is left.
+  useLayoutEffect(() => {
+    const ul = deck.current
+    if (!ul) return
+    const watch = new ResizeObserver(() => setHeight(ul.offsetHeight))
+    watch.observe(ul)
+    return () => watch.disconnect()
+  }, [])
 
   if (user?.role === 'viewer') return null
 
   const flip = dir === 'rtl' ? -1 : 1
-  const move = (to: 1 | -1) => {
-    setSide(to * flip)
+  const handled = () => {
+    setLast({ by: 'handled' })
     refocus.current = !!deck.current?.contains(document.activeElement)
   }
   /** The second half of a double click must not answer the card that just came up. */
-  const tooSoon = () => performance.now() - changedAt.current < 400
+  const tooSoon = () => performance.now() - changedAt.current < SETTLED
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ['downtimes'] })
     qc.invalidateQueries({ queryKey: ['activity'] })
   }
-  const unsend = (key: string) => setSent((s) => new Set([...s].filter((k) => k !== key)))
+  const unsend = (key: string) => setSent((s) => new Map([...s].filter(([k]) => k !== key)))
   const failed = (e: unknown) => void toast.error(errorText(e, t('common.error')))
 
+  /** The decline itself is already saved. */
+  const skipReason = () => {
+    if (declined) setSent((m) => new Map(m).set(declined.key, 'rejected'))
+    setDeclined(null)
+  }
   const step = (by: 1 | -1) => {
-    setSide(-by * flip)
     // Moving on from a declined card is the same as skipping the reason.
     const list = declined && front?.key === declined.key ? items.filter((x) => x.key !== declined.key) : items
     const i = list === items ? index + by : by === 1 ? index : index - 1
-    setDeclined(null)
+    skipReason()
     if (list.length) {
       const j = (i + list.length) % list.length
       browsed.current = list[j].key !== frontKey
+      setLast({ by: 'browse', side: by * flip, from: front?.key, to: list[j].key })
       setAt({ key: list[j].key, index: j })
     }
   }
@@ -114,14 +147,15 @@ export function NeedsYou({ data, now }: { data: Downtime[]; now: number }) {
     if (!x.p || tooSoon()) return
     const yes = decision === 'approved'
     if (yes) {
-      move(1)
-      setSent((s) => new Set(s).add(x.key))
+      handled()
+      setSent((m) => new Map(m).set(x.key, 'approved'))
     } else setDeclined(x)
     try {
       await decide(x.p.id, decision)
     } catch (e) {
-      if (yes) unsend(x.key)
-      else setDeclined(null)
+      setLast({ by: 'undo' })
+      unsend(x.key)
+      setDeclined((c) => (c?.key === x.key ? null : c))
       setWanted(x.key)
       return failed(e)
     }
@@ -129,17 +163,17 @@ export function NeedsYou({ data, now }: { data: Downtime[]; now: number }) {
     toast.success(t(yes ? 'act.approved' : 'act.declined'), {
       id: `decide-${x.d.id}`,
       description: x.d.name,
-      action: { label: t('x.undo'), onClick: () => void undo(x, yes ? 1 : -1) },
+      action: { label: t('x.undo'), onClick: () => void undo(x) },
     })
   }
-  const undo = async (x: Item, from: 1 | -1) => {
+  const undo = async (x: Item) => {
     toast.dismiss(`decide-${x.d.id}`)
     try {
       await undoDecision(x.p!.id)
     } catch (e) {
       return failed(e)
     }
-    setSide(from * flip)
+    setLast({ by: 'undo' })
     unsend(x.key)
     setDeclined((c) => (c?.key === x.key ? null : c))
     setWanted(x.key)
@@ -147,8 +181,22 @@ export function NeedsYou({ data, now }: { data: Downtime[]; now: number }) {
     toast.success(t('x.undone'))
   }
   const closeDeclined = () => {
-    move(-1)
-    setDeclined(null)
+    handled()
+    skipReason()
+  }
+  // Read from the latest list, so it is also right when a colleague got there first.
+  const outcome = (x: Item): Outcome | null => {
+    const d = data.find((y) => y.id === x.d.id)
+    if (x.p) {
+      const answer = sent.get(x.key) ?? (d && mine(d)?.state)
+      if (answer === 'approved' || answer === 'rejected') return answer
+    }
+    if (!d || waiting.some((y) => y.key === x.key)) return null
+    if (d.status === 'cancelled') return 'cancelled'
+    if (d.status === 'postponed' || d.start !== x.d.start || d.end !== x.d.end) return 'moved'
+    if (x.p) return null
+    if (d.status === 'approved' || d.status === 'started') return 'go'
+    return d.status === 'pending' ? 'swapped' : null
   }
 
   const shown = Array.from({ length: Math.min(DEPTH, total) }, (_, i) => items[(index + i) % total])
@@ -165,22 +213,26 @@ export function NeedsYou({ data, now }: { data: Downtime[]; now: number }) {
           </div>
         )}
       </div>
-      <ul className="deck" ref={deck} style={{ paddingBottom: Math.max(0, Math.min(total, DEPTH) - 1) * PEEK }}>
-        {total === 0 && <li className="allclear enter">{t('x.allClear')}</li>}
-        <AnimatePresence initial={false} custom={{ depth: 0, side }}>
-          {shown.map((x, depth) => (
-            <motion.li key={x.key} className={`need ${x.p ? '' : 'attn-card'}`} style={{ zIndex: DEPTH - depth }}
-              custom={{ depth, side }} variants={variants} initial="enter" animate="rest" exit="leave"
-              transition={{ type: 'spring', duration: 0.5, bounce: 0.18 }}
-              inert={depth > 0} data-front={depth === 0 ? '' : undefined} tabIndex={-1} aria-labelledby={`need-${x.key}`}>
-              {x.p
-                ? <AskCard d={x.d} p={x.p} declined={x.key === declined?.key} titleId={`need-${x.key}`}
-                    onAnswer={(v) => void answer(x, v)} onUndo={() => void undo(x, -1)} onClose={closeDeclined} />
-                : <HeldCard d={x.d} titleId={`need-${x.key}`} tooSoon={tooSoon} onSheet={(kind) => setSheet({ kind, d: x.d })} />}
-            </motion.li>
-          ))}
-        </AnimatePresence>
-      </ul>
+      <div className="deck-box" style={{ height }}>
+        <ul className="deck" ref={deck} style={{ paddingBottom: Math.max(0, Math.min(total, DEPTH) - 1) * PEEK }}>
+          <AnimatePresence initial={false} custom={{ move: last, outcome } satisfies Deal}>
+            {total === 0 && (
+              <motion.li key="clear" className="allclear" tabIndex={-1} data-front="" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, transition: { duration: 0.12 } }} transition={{ delay: LIFT_AT, duration: 0.28, ease: OUT }}>
+                {t('x.allClear')}
+              </motion.li>
+            )}
+            {shown.map((x, depth) => (
+              <Card key={x.key} x={x} depth={depth} move={last}>
+                {x.p
+                  ? <AskCard d={x.d} p={x.p} declined={x.key === declined?.key} titleId={`need-${x.key}`}
+                      onAnswer={(v) => void answer(x, v)} onUndo={() => void undo(x)} onClose={closeDeclined} />
+                  : <HeldCard d={x.d} titleId={`need-${x.key}`} tooSoon={tooSoon} onAct={() => setLast({ by: 'handled' })} onSheet={(kind) => setSheet({ kind, d: x.d })} />}
+              </Card>
+            ))}
+          </AnimatePresence>
+        </ul>
+      </div>
       {sheet && <ActionSheets d={data.find((d) => d.id === sheet.d.id) ?? sheet.d} open={sheet.kind} onClose={() => setSheet(null)} />}
     </section>
   )
@@ -188,7 +240,59 @@ export function NeedsYou({ data, now }: { data: Downtime[]; now: number }) {
 
 /* ------------------------------------------------------------------ cards */
 
-function HeldCard({ d, titleId, tooSoon, onSheet }: { d: Downtime; titleId: string; tooSoon: () => boolean; onSheet: (k: SheetKind) => void }) {
+const OUTCOMES = {
+  approved: { icon: 'approve', tone: 'yes' },
+  rejected: { icon: 'decline', tone: 'no' },
+  go: { icon: 'go', tone: 'yes' },
+  moved: { icon: 'reschedule', tone: '' },
+  swapped: { icon: 'swap', tone: '' },
+  cancelled: { icon: 'cancel', tone: 'no' },
+} as const satisfies Record<Outcome, { icon: keyof typeof ICONS; tone: string }>
+
+function Card({ x, depth, move, children }: { x: Item; depth: number; move: Move; children: ReactNode }) {
+  const { t } = useI18n()
+  const still = useReducedMotion()
+  const here = useIsPresent()
+  const deal = usePresenceData() as Deal | undefined
+  const [from, setFrom] = useState('85% 50%') // the pressed button, as a spot on the card
+  const ended = here ? null : deal?.outcome(x)
+  const away = !here && (ended || depth === 0)
+
+  const press = (target: EventTarget, card: HTMLElement) => {
+    const button = target instanceof Element && target.closest('.act-i, .act')
+    if (!button) return
+    const b = (button.querySelector('.act-i') ?? button).getBoundingClientRect(), c = card.getBoundingClientRect()
+    setFrom(`${b.left + b.width / 2 - c.left}px ${b.top + b.height / 2 - c.top}px`)
+  }
+
+  return (
+    <motion.li className={`need ${x.p ? '' : 'attn-card'}`} style={{ zIndex: away ? DEPTH + 1 : DEPTH - depth }}
+      custom={deal} variants={cardVariants(x, depth)} initial="enter" animate="rest" exit="leave"
+      // The stack moves up as the handled card lifts off it, not while it is still covered.
+      transition={{ type: 'spring', duration: 0.45, bounce: 0.12, delay: move.by === 'handled' ? LIFT_AT : 0 }}
+      onClickCapture={(e) => press(e.target, e.currentTarget)}
+      inert={depth > 0 || !here} data-front={depth === 0 ? '' : undefined} tabIndex={-1} aria-labelledby={`need-${x.key}`}>
+      {children}
+      {ended && (
+        <motion.div className={`need-done ${OUTCOMES[ended].tone}`} aria-hidden="true"
+          initial={still ? { opacity: 0 } : { clipPath: `circle(23px at ${from})` }}
+          animate={still ? { opacity: 1 } : { clipPath: `circle(150% at ${from})` }}
+          transition={{ duration: FILL, ease: OUT }}>
+          <svg viewBox="0 0 24 24">{ICONS[OUTCOMES[ended].icon]}</svg>
+          <b>{t(`done.${ended}`)}</b>
+        </motion.div>
+      )}
+    </motion.li>
+  )
+}
+
+function HeldCard({ d, titleId, tooSoon, onAct, onSheet }: {
+  d: Downtime
+  titleId: string
+  tooSoon: () => boolean
+  onAct: () => void
+  onSheet: (k: SheetKind) => void
+}) {
   const { t } = useI18n()
   const { choices, busy, ended } = useAttentionChoices(d, onSheet)
   const aps = approvers(d)
@@ -210,7 +314,7 @@ function HeldCard({ d, titleId, tooSoon, onSheet }: { d: Downtime; titleId: stri
       <div className="need-act">
         {choices.map((c, i) => (
           <Act key={c.key} icon={c.key} label={c.label} desc={c.desc} disabled={busy}
-            tone={i === 0 ? 'main' : c.key === 'cancel' ? 'no' : undefined} onClick={() => { if (!tooSoon()) c.on() }} />
+            tone={i === 0 ? 'main' : c.key === 'cancel' ? 'no' : undefined} onClick={() => { if (!tooSoon()) { onAct(); c.on() } }} />
         ))}
       </div>
     </>

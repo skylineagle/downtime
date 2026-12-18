@@ -159,10 +159,13 @@ routerAdd("POST", "/api/downtimes/{id}/resolve", (e) => {
   } else if (action === "cancel") {
     if (["finished", "cancelled"].indexOf(d.getString("status")) >= 0) throw new BadRequestError("Already over.")
     const wasDraft = d.getString("status") === "draft"
+    const body = e.requestInfo().body
+    const reason = String(body.reason || "").trim().slice(0, 500)
+    const quiet = body.notify === false // anything else emails, as it always did
     d.set("status", "cancelled")
     $app.unsafeWithoutHooks().save(d)
-    lib.log(d.id, "cancelled", e.auth.id, "", String(e.requestInfo().body.reason || ""))
-    if (!wasDraft) lib.notifyAll(d, "cancelled")
+    lib.log(d.id, "cancelled", e.auth.id, "", reason, quiet && !wasDraft ? { quiet: true } : null)
+    if (!wasDraft && !quiet) lib.notifyAll(d, "cancelled", { reason })
   } else {
     throw new BadRequestError("Unknown action.")
   }
