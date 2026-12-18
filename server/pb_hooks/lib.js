@@ -495,6 +495,13 @@ function log(downtimeId, type, actorId, subjectId, text, data) {
 
 const OPEN = ["pending", "approved", "attention"]
 
+// Once the end time has passed an answer can't change anything. Approving it would only
+// close it as "finished", though the work never ran. It can be rescheduled or cancelled.
+function windowEnded(d) {
+  const end = d.getString("end")
+  return !!end && toDate(end).getTime() <= Date.now()
+}
+
 // Work out pending / approved / attention(declined) from the approvers' answers.
 function recomputeStatus(downtimeId) {
   let d
@@ -512,6 +519,8 @@ function recomputeStatus(downtimeId) {
   } else if (status === "approved" || (status === "attention" && reason === "declined")) {
     next = "pending"; reason = "" // a new approver was added, or the decline was removed
   }
+  // Removing the last missing approver must not approve a held window that is already over.
+  if (status === "attention" && next === "approved" && windowEnded(d)) return
   if (next === status && reason === d.getString("attention_reason")) return
   d.set("status", next)
   d.set("attention_reason", reason)
@@ -525,6 +534,7 @@ function setDecision(p, decision, via, recordedBy, reason) {
   const d = $app.findRecordById("downtimes", p.getString("downtime"))
   const status = d.getString("status")
   if (["finished", "cancelled", "draft"].indexOf(status) >= 0) throw new BadRequestError(`This downtime is ${status}.`)
+  if (windowEnded(d)) throw new BadRequestError("The window has already ended.")
   const before = p.getString("state")
   p.set("state", decision)
   p.set("via", via)
@@ -626,5 +636,5 @@ const isAdmin = (e) => !!e.auth && e.auth.getString("role") === "admin"
 
 module.exports = {
   settings, prefs, toDate, notify, notifyAll, notifyAdmins, log, recomputeStatus, setDecision,
-  undoDecision, resetApprovals, participantByToken, findParticipant, findDowntime, adminOnly, addReason, approvalView, isAdmin, userById, OPEN,
+  undoDecision, resetApprovals, participantByToken, findParticipant, findDowntime, adminOnly, addReason, approvalView, isAdmin, userById, OPEN, windowEnded,
 }

@@ -141,6 +141,7 @@ routerAdd("POST", "/api/downtimes/{id}/resolve", (e) => {
   const action = e.requestInfo().body.action
   if (action === "proceed") {
     if (lib.OPEN.indexOf(d.getString("status")) < 0) throw new BadRequestError("Nothing to resolve.")
+    if (lib.windowEnded(d)) throw new BadRequestError("The window has already ended.")
     d.set("override", true)
     d.set("status", "approved")
     d.set("attention_reason", "")

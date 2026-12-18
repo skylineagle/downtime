@@ -272,3 +272,40 @@ func TestUndoGoAhead(t *testing.T) {
 		t.Fatalf("undo after start time: %d", code)
 	}
 }
+
+// After the end time nothing can approve a held downtime: it would close as finished without running.
+func TestEndedWindowCannotBeApproved(t *testing.T) {
+	f := newFixture(t)
+	dana, danaTok := f.user("dana@example.com", "user")
+	d := f.downtime(time.Now().Add(-2*time.Hour), "attention")
+	d.Set("attention_reason", "unapproved")
+	f.save(d)
+	p := f.approver(d, dana)
+	held := func(after string) {
+		t.Helper()
+		if r := f.reload(d); r.GetString("status") != "attention" || r.GetBool("override") {
+			t.Fatalf("after %s: %s override=%v", after, r.GetString("status"), r.GetBool("override"))
+		}
+	}
+	if code, _ := f.call("POST", "/api/downtimes/"+d.Id+"/resolve", f.admin, `{"action":"proceed"}`); code != 400 {
+		t.Fatalf("proceed: %d", code)
+	}
+	held("proceed")
+	if code, _ := f.call("POST", "/api/participants/"+p.Id+"/decide", danaTok, `{"decision":"approved"}`); code != 400 {
+		t.Fatalf("decide: %d", code)
+	}
+	if code, _ := f.call("POST", "/api/participants/"+p.Id+"/record", f.admin, `{"decision":"approved","how":"phone"}`); code != 400 {
+		t.Fatalf("record: %d", code)
+	}
+	held("answers")
+	if code, _ := f.call("DELETE", "/api/collections/downtime_participants/records/"+p.Id, f.admin, ""); code != 204 {
+		t.Fatalf("remove approver: %d", code)
+	}
+	held("removing the approver")
+
+	// While the window is open an admin can still start it late.
+	open := f.downtime(time.Now().Add(-10*time.Minute), "attention")
+	if code, _ := f.call("POST", "/api/downtimes/"+open.Id+"/resolve", f.admin, `{"action":"proceed"}`); code != 200 {
+		t.Fatalf("proceed in an open window: %d", code)
+	}
+}
