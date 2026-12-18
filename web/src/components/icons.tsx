@@ -29,6 +29,7 @@ const PATHS = {
   comment: <path d="M6 5h12a2 2 0 0 1 2 2v7.500a2 2 0 0 1-2 2h-6.500L7 20v-3.500H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" />,
   warn: <path d="M12 4.5 3.5 19h17zM12 10v4M12 16.500h.01" />,
   undo: <path d="M8.5 5 4.5 9l4 4M4.5 9h9a5.5 5.5 0 0 1 0 11H9" />,
+  flag: <path d="M6 20V5h11l-2 4 2 4H6" />,
   plus: <path d="M12 5v14M5 12h14" />,
   minus: <path d="M5 12h14" />,
 } satisfies Record<string, ReactNode>

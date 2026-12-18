@@ -99,7 +99,7 @@ test('a postponed downtime shows no date at all, on its page or in the list', as
   await page.goto('/downtimes/' + id)
   await expect(page.locator('.d-when')).toContainText('No date yet')
   await expect(page.locator('.win')).toHaveCount(0)
-  await expect(page.locator('.d-facts')).not.toContainText(/\d\d:\d\d/)
+  await expect(page.locator('.d-head')).not.toContainText(/\d\d:\d\d/)
   await page.goto('/')
   const row = page.getByRole('link', { name: /Waits for a date/ }).first()
   await expect(row).toContainText('Date to be decided')

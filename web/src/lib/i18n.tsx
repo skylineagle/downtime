@@ -169,7 +169,7 @@ const en = {
 
   // detail
   'detail.back': 'All downtimes',
-  'detail.plannedBy': 'planned by {name}',
+  'detail.ofCount': '{ok} of {of}',
   'detail.purpose': 'Purpose',
   'detail.meaning': 'What it means',
   'detail.rollbackBy': 'roll back by {time}',
@@ -753,7 +753,7 @@ const he: Record<MessageKey, string> = {
   'act.cancelReason': 'סיבה (תופיע במייל)',
 
   'detail.back': 'כל ההשבתות',
-  'detail.plannedBy': 'תכנן/ה {name}',
+  'detail.ofCount': '{ok} מתוך {of}',
   'detail.purpose': 'מטרת ההשבתה',
   'detail.meaning': 'משמעויות ההשבתה',
   'detail.rollbackBy': 'חזרה לאחורה עד {time}',

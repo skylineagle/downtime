@@ -3,7 +3,7 @@ import { ClientResponseError } from 'pocketbase'
 import { toast } from '@yusufceng1z/ding-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { Av, LoadError, Menu, Num, Scroller, Skel, StatusPill, type MenuItem } from '@/components/bits'
+import { Av, LoadError, Menu, Num, Scroller, Skel, useStatusText, type MenuItem } from '@/components/bits'
 import { Icon, type IconName } from '@/components/icons'
 import { GroupedPeople, InformedChips, Prose, SystemsList } from '@/components/downtime-view'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -12,7 +12,7 @@ import { useNow } from '@/hooks/use-now'
 import { isAdmin, useUser } from '@/lib/auth'
 import { celebrate } from '@/lib/celebrate'
 import { useFormat, useI18n, type MessageKey } from '@/lib/i18n'
-import { affected, approvers, participants, pb, windowEnded, type Activity, type Downtime, type Participant } from '@/lib/pb'
+import { affected, approvers, participants, pb, windowEnded, type Activity, type Downtime, type Participant, type Status } from '@/lib/pb'
 import { addReason, decide, fetchOverlaps, resend, undoDecision, useAction, useActivity, useDowntime } from '@/lib/queries'
 import './downtime.css'
 
@@ -65,21 +65,26 @@ function Detail({ d, failed }: { d: Downtime; failed: ReactNode }) {
     <div className="page detail-page">
       <article className="detail">
         <header className="d-head">
-          <div className="d-head-main">
-            <div className="d-top">
-              <Link to="/" className="back"><span className="flip">←</span> {t('detail.back')}</Link>
-              <StatusPill d={d} full />
-              {d.expand?.creator && <span className="d-by muted">{t('detail.plannedBy', { name: `\u2068${d.expand.creator.name}\u2069` })}</span>}
-            </div>
+          <Link to="/" className="back"><span className="flip">←</span> {t('detail.back')}</Link>
+          <div className="d-id">
+            <BigStatus d={d} />
             <h1 className="d-title" id="d-name"><bdi>{d.name}</bdi></h1>
+            <ContactAndTags d={d} />
           </div>
           <div className="d-head-acts">
             <MyDecision d={d} />
             {admin && <AdminBar d={d} onSheet={open} />}
           </div>
+          <div className="d-when" role="group" aria-label={t('x.when')}>
+            {/* A postponed downtime's old times no longer mean anything. */}
+            {d.start && d.status !== 'postponed' ? <Window start={d.start} end={d.end} rollback={d.rollback_minutes ?? 0} /> : (
+              <p className="no-date">
+                <span className="cal-page" aria-hidden="true"><i /><b>?</b></span>
+                {t(d.status === 'postponed' ? 'x.postponedNote' : 'common.tbd')}
+              </p>
+            )}
+          </div>
         </header>
-
-        <KeyFacts d={d} />
 
         {failed}
         {d.status === 'draft' && <p className="note">{t('detail.draftNote')}</p>}
@@ -127,28 +132,37 @@ function Detail({ d, failed }: { d: Downtime; failed: ReactNode }) {
   )
 }
 
-/* ------------------------------------------------------------------ key facts */
+/* ------------------------------------------------------------------ the top */
 
-/** When, as two calendar pages, then who to ask and the tags. The words for each are for screen readers only. */
-function KeyFacts({ d }: { d: Downtime }) {
+const STATUS_ICON: Record<Status, IconName> = {
+  draft: 'edit', pending: 'clock', approved: 'approve', attention: 'warn', started: 'go', finished: 'flag', postponed: 'calendar', cancelled: 'decline',
+}
+
+/** The first thing to read: the status, with the one fact that goes with it. */
+function BigStatus({ d }: { d: Downtime }) {
+  const { t } = useI18n()
+  const f = useFormat()
+  const why = useStatusText()
+  const aps = approvers(d)
+  const more = d.status === 'pending' && aps.length ? t('detail.ofCount', { ok: aps.filter((p) => p.state === 'approved').length, of: aps.length })
+    : d.status === 'attention' ? why(d)
+    : d.status === 'started' && d.end && new Date(d.end).getTime() > Date.now() ? t('dash.endsRel', { rel: f.relative(d.end) })
+    : ''
+  return (
+    <p className={`big-st is-${d.status}`} data-status={d.status}>
+      <Icon name={STATUS_ICON[d.status]} /><b>{f.status(d.status)}</b>{more && <>{' '}<span>{more}</span></>}
+    </p>
+  )
+}
+
+/** Who to ask, then the tags, on one line. The words for each are for screen readers only. */
+function ContactAndTags({ d }: { d: Downtime }) {
   const { t } = useI18n()
   const contact = d.expand?.contact ?? d.expand?.creator
   const tags = d.expand?.tags ?? []
-  const postponed = d.status === 'postponed'
+  if (!contact && !tags.length) return null
   return (
     <dl className="d-facts">
-      <div className="d-when">
-        <dt className="sr">{t('x.when')}</dt>
-        <dd>
-          {/* A postponed downtime's old times no longer mean anything. */}
-          {d.start && !postponed ? <Window start={d.start} end={d.end} rollback={d.rollback_minutes ?? 0} /> : (
-            <span className="no-date">
-              <span className="cal-page" aria-hidden="true"><i /><b>?</b></span>
-              {t(postponed ? 'x.postponedNote' : 'common.tbd')}
-            </span>
-          )}
-        </dd>
-      </div>
       {contact && (
         <div className="d-contact">
           <dt className="sr">{t('detail.contact')}</dt>
@@ -165,14 +179,14 @@ function KeyFacts({ d }: { d: Downtime }) {
       {tags.length > 0 && (
         <div className="d-tags">
           <dt className="sr">{t('form.tags')}</dt>
-          <dd>{tags.map((tg) => <span key={tg.id} className="tag"><bdi>{tg.name}</bdi></span>)}</dd>
+          {tags.map((tg) => <dd key={tg.id} className="tag"><bdi>{tg.name}</bdi></dd>)}
         </div>
       )}
     </dl>
   )
 }
 
-/** [Sat 19] 22:00 ── 8h ──> [Sun 20] 06:00, with how soon it is and the rollback time in between. */
+/** [Sat 19] ── 8h ──> [Sun 20], each with its time below; how soon it is and the rollback time sit in between. */
 function Window({ start, end, rollback }: { start: string; end: string; rollback: number }) {
   const { t } = useI18n()
   const f = useFormat()
@@ -344,11 +358,8 @@ function MyDecision({ d }: { d: Downtime }) {
 
   if (me.state === 'pending' || !me.state || changing) {
     return (
-      <section className="panel decide" aria-labelledby="decide-h">
-        <div>
-          <h2 id="decide-h">{t('detail.canGoAhead')}</h2>
-          {by && <p className="muted d-req">{t('dash.requestedBy', { name: by })}</p>}
-        </div>
+      <section className="decide" aria-labelledby="decide-h">
+        <h2 id="decide-h" className="sr">{t('detail.canGoAhead')}</h2>
         <div className="btns">
           <button type="button" className="btn primary" disabled={!!busy} onClick={() => go('approved')}><Icon name="approve" />{t('act.approve')}</button>
           <button type="button" className="btn" disabled={!!busy} onClick={() => go('rejected')}><Icon name="decline" />{t('act.decline')}</button>
@@ -359,7 +370,7 @@ function MyDecision({ d }: { d: Downtime }) {
   }
   const declined = me.state === 'rejected'
   return (
-    <section className="panel decide done">
+    <section className="decide done">
       <p>
         <span className={declined ? 'neg' : 'pos'}>
           <Icon name={declined ? 'decline' : 'approve'} />{t('detail.yourDecision', { answer: t(declined ? 'pstate.rejected' : 'pstate.approved') })}
