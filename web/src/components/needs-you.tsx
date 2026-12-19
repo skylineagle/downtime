@@ -1,7 +1,7 @@
 import { textButton, iconButton } from '@/components/ui/control-styles'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-import { useQueryClient } from '@tanstack/react-query'
+import { useIsMutating, useQueryClient } from '@tanstack/react-query'
 import { toast } from '@yusufceng1z/ding-react'
 import { AnimatePresence, motion, useIsPresent, usePresenceData, useReducedMotion, type Variants } from 'motion/react'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
@@ -16,6 +16,8 @@ import { errorText } from '@/lib/errors'
 import { useI18n } from '@/lib/i18n'
 import { approvers, participants, windowEnded, type Downtime, type MailReply, type Participant } from '@/lib/pb'
 import { addReason, decide, handleReply, undoDecision, useMailReplies } from '@/lib/queries'
+import { toastArrived, useToastArriving } from '@/lib/toast-arrival'
+import { undoToast } from '@/lib/undo-toast'
 
 // p: my own pending approval. mail: an approver's emailed answer for an admin to read. Neither: an admin decision.
 type Item = { key: string; d: Downtime; p?: Participant; mail?: { from: Participant; replies: MailReply[] } }
@@ -60,12 +62,19 @@ const cardVariants = (x: Item, depth: number): Variants => ({
  * Everything waiting for this person, one card at a time. Answering sends the card off
  * and the next one comes up; Undo brings it back to the front.
  */
-export function NeedsYou({ data, now }: { data: Downtime[]; now: number }) {
+export function NeedsYou({ data: latest, now }: { data: Downtime[]; now: number }) {
   const user = useUser()
   const { t, dir } = useI18n()
   const qc = useQueryClient()
-  const { data: replies = [] } = useMailReplies(isAdmin(user))
+  const { data: latestReplies } = useMailReplies(isAdmin(user))
   const [sheet, setSheet] = useState<{ kind: SheetKind | null; d: Downtime } | null>(null)
+  const [answering, setAnswering] = useState(false)
+  const mutating = useIsMutating() > 0
+  const toastArriving = useToastArriving()
+  const holdCards = answering || mutating || toastArriving || !!sheet?.kind
+  const [dealt, setDealt] = useState({ data: latest, replies: latestReplies })
+  if (!holdCards && (dealt.data !== latest || dealt.replies !== latestReplies)) setDealt({ data: latest, replies: latestReplies })
+  const { data, replies = [] } = dealt
   // Answered here, but the list hasn't caught up yet.
   const [sent, setSent] = useState<ReadonlyMap<string, Meaning>>(new Map())
   // Declined here: the card stays in front for an optional reason.
@@ -141,6 +150,12 @@ export function NeedsYou({ data, now }: { data: Downtime[]; now: number }) {
   const unsend = (key: string) => setSent((s) => new Map([...s].filter(([k]) => k !== key)))
   const failed = (e: unknown) => void toast.error(errorText(e, t('common.error')))
 
+  const leave = async (x: Item, meaning: Meaning) => {
+    await toastArrived()
+    handled()
+    setSent((m) => new Map(m).set(x.key, meaning))
+  }
+
   /** The decline itself is already saved. */
   const skipReason = () => {
     if (declined) setSent((m) => new Map(m).set(declined.key, 'rejected'))
@@ -159,35 +174,29 @@ export function NeedsYou({ data, now }: { data: Downtime[]; now: number }) {
     }
   }
   const answer = async (x: Item, decision: 'approved' | 'rejected') => {
-    if (!x.p || tooSoon()) return
+    if (!x.p || answering || tooSoon()) return
     const yes = decision === 'approved'
-    if (yes) {
-      handled()
-      setSent((m) => new Map(m).set(x.key, 'approved'))
-    } else setDeclined(x)
+    if (!yes) setDeclined(x)
+    setAnswering(true)
     try {
       await decide(x.p.id, decision)
     } catch (e) {
-      setLast({ by: 'undo' })
-      unsend(x.key)
+      setAnswering(false)
       setDeclined((c) => (c?.key === x.key ? null : c))
-      setWanted(x.key)
       return failed(e)
     }
     refresh()
-    toast.success(t(yes ? 'act.approved' : 'act.declined'), {
-      id: `decide-${x.d.id}`,
-      description: x.d.name,
-      action: { label: t('x.undo'), onClick: () => void undo(x) },
-    })
+    undoToast(t(yes ? 'act.approved' : 'act.declined'), { label: t('x.undo'), description: x.d.name, onUndo: () => void undo(x) })
+    if (yes) await leave(x, 'approved')
+    setAnswering(false)
   }
   const undo = async (x: Item) => {
-    toast.dismiss(`decide-${x.d.id}`)
     try {
       await undoDecision(x.p!.id)
     } catch (e) {
       return failed(e)
     }
+    await toastArrived()
     setLast({ by: 'undo' })
     unsend(x.key)
     setDeclined((c) => (c?.key === x.key ? null : c))
@@ -197,7 +206,7 @@ export function NeedsYou({ data, now }: { data: Downtime[]; now: number }) {
   }
   /** An admin says what an emailed reply means. */
   const file = async (x: Item, meaning: Meaning) => {
-    if (!x.mail || tooSoon()) return
+    if (!x.mail || answering || tooSoon()) return
     const id = x.mail.replies[x.mail.replies.length - 1].id
     const back = () => {
       setLast({ by: 'undo' })
@@ -205,26 +214,21 @@ export function NeedsYou({ data, now }: { data: Downtime[]; now: number }) {
       setWanted(x.key)
       refresh()
     }
-    handled()
-    setSent((m) => new Map(m).set(x.key, meaning))
+    setAnswering(true)
     try {
       await handleReply(id, meaning)
     } catch (e) {
-      back()
+      setAnswering(false)
       return failed(e)
     }
     refresh()
-    toast.success(t(meaning === 'dismissed' ? 'mail.putAway' : 'x.recorded'), {
-      id: `reply-${id}`,
+    undoToast(t(meaning === 'dismissed' ? 'mail.putAway' : 'x.recorded'), {
+      label: t('x.undo'),
       description: x.d.name,
-      action: {
-        label: t('x.undo'),
-        onClick: () => {
-          toast.dismiss(`reply-${id}`)
-          void handleReply(id, 'reopen').then(() => { back(); toast.success(t('mail.back')) }, failed)
-        },
-      },
+      onUndo: () => void handleReply(id, 'reopen').then(toastArrived).then(() => { back(); toast.success(t('mail.back')) }, failed),
     })
+    await leave(x, meaning)
+    setAnswering(false)
   }
   const closeDeclined = () => {
     handled()
@@ -290,7 +294,7 @@ export function NeedsYou({ data, now }: { data: Downtime[]; now: number }) {
           </AnimatePresence>
         </ul>
       </div>
-      {sheet && <ActionSheets d={data.find((d) => d.id === sheet.d.id) ?? sheet.d} open={sheet.kind} onClose={() => setSheet({ ...sheet, kind: null })} />}
+      {sheet && <ActionSheets d={latest.find((d) => d.id === sheet.d.id) ?? sheet.d} open={sheet.kind} onClose={() => setSheet({ ...sheet, kind: null })} />}
     </section>
   )
 }
@@ -458,6 +462,7 @@ function AskCard({ d, p, declined, titleId, onAnswer, onUndo, onClose }: {
       toast.success(t('ap.reasonSaved'))
       qc.invalidateQueries({ queryKey: ['downtimes'] })
       qc.invalidateQueries({ queryKey: ['activity'] })
+      await toastArrived()
       onClose()
     } catch (err) {
       toast.error(errorText(err, t('common.error')))
