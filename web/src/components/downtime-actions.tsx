@@ -13,6 +13,7 @@ import { useNow } from '@/hooks/use-now'
 import { useFormat, useI18n } from '@/lib/i18n'
 import { approvers, participants, pb, windowEnded, type Downtime, type Participant } from '@/lib/pb'
 import { cancelDowntime, recordAnswer, resend, reschedule, resolve, undoDecision, useAction } from '@/lib/queries'
+import { undoToast } from '@/lib/undo-toast'
 
 export type SheetKind = 'record' | 'reschedule' | 'postpone' | 'swap' | 'cancel' | 'delete' | 'late'
 
@@ -48,11 +49,9 @@ export function useAttentionChoices(d: Downtime, onSheet: (k: SheetKind) => void
     if (!(await run('go', () => resolve(d.id, 'proceed')))) return
     refresh()
     // Can be taken back until the start time; the server refuses after that.
-    toast.success(t('x.goingAhead'), {
-      action: {
-        label: t('x.undo'),
-        onClick: () => void run('undo-go', () => resolve(d.id, 'undo_proceed'), t('x.goAheadUndone')).then((ok) => ok && refresh()),
-      },
+    undoToast(t('x.goingAhead'), {
+      label: t('x.undo'),
+      onUndo: () => void run('undo-go', () => resolve(d.id, 'undo_proceed'), t('x.goAheadUndone')).then((ok) => ok && refresh()),
     })
   }
   const remind = () => void run('remind', async () => {
@@ -116,11 +115,9 @@ function RecordSheet({ d, open, person, onClose }: SheetProps & { person: Partic
     if (await run(decision, () => recordAnswer(p.id, decision, how, note.trim()))) {
       refresh()
       onClose()
-      toast.success(t('x.recorded'), {
-        action: {
-          label: t('x.undo'),
-          onClick: () => void undoDecision(p.id).then(() => { refresh(); toast.success(t('x.undone')) }, () => toast.error(t('common.error'))),
-        },
+      undoToast(t('x.recorded'), {
+        label: t('x.undo'),
+        onUndo: () => void undoDecision(p.id).then(() => { refresh(); toast.success(t('x.undone')) }, () => toast.error(t('common.error'))),
       })
     }
   }

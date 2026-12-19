@@ -18,6 +18,7 @@ import { celebrate } from '@/lib/celebrate'
 import { useFormat, useI18n, type MessageKey } from '@/lib/i18n'
 import { affected, approvers, participants, pb, windowEnded, type Activity, type Downtime, type Participant, type Status } from '@/lib/pb'
 import { addReason, decide, fetchOverlaps, resend, undoDecision, useAction, useActivity, useDowntime } from '@/lib/queries'
+import { undoToast } from '@/lib/undo-toast'
 
 const calendarDay = `cal-page block w-19 flex-none border border-(--line2) rounded-[0.75rem] overflow-hidden text-center
   whitespace-nowrap [&>i]:block [&>i]:py-1 [&>i]:px-0 [&>i]:[border-bottom:1px_solid_var(--line)]
@@ -478,9 +479,7 @@ function MyDecision({ d }: { d: Downtime }) {
     setChanging(false)
     refresh()
     if (decision === 'rejected') requestAnimationFrame(() => document.getElementById('my-reason')?.focus())
-    toast.success(t(decision === 'approved' ? 'act.approved' : 'act.declined'), {
-      action: { label: t('x.undo'), onClick: () => void undo() },
-    })
+    undoToast(t(decision === 'approved' ? 'act.approved' : 'act.declined'), { label: t('x.undo'), onUndo: () => void undo() })
   }
   const undo = async () => {
     if (await run('undo', () => undoDecision(me.id), t('x.undone'))) refresh()

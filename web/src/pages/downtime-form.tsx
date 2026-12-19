@@ -335,7 +335,6 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
       navigate(`/downtimes/${d.id}`)
     })
     window.clearTimeout(delay)
-    if (notification !== undefined) toast.dismiss(notification)
     if (!saved) return
     if (isDraft && !asDraft) celebrate('plan', t('stamp.plan'), name.trim())
     else toast.success(editing && !asDraft ? t('common.saved') : t('form.drafted'))
