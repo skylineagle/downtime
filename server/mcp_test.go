@@ -57,9 +57,9 @@ func TestMCP(t *testing.T) {
 	}
 	request("", "tools/list", "{}", 401)
 	request(token, "tools/list", "{}", 401)
-	token = mcpSignIn(t, f, user)
+	token = mcpSignIn(t, f, user, "/mcp")
 	admin, _ := f.app.FindAuthRecordByEmail("users", "admin@example.com")
-	adminToken := mcpSignIn(t, f, admin)
+	adminToken := mcpSignIn(t, f, admin, "/mcp")
 	if body := request(token, "initialize", `{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"test","version":"1"}}`, 200); !strings.Contains(body, "serverInfo") {
 		t.Fatal(body)
 	}
@@ -160,7 +160,7 @@ func TestMCP(t *testing.T) {
 const testIssuer = "https://downtime.test"
 const testCallback = "http://127.0.0.1:1234/callback"
 
-func mcpSignIn(t *testing.T, f *fixture, u *core.Record) string {
+func mcpSignIn(t *testing.T, f *fixture, u *core.Record, path string) string {
 	t.Helper()
 	u.SetPassword("test-password")
 	u.Set("password_set", true)
@@ -175,7 +175,7 @@ func mcpSignIn(t *testing.T, f *fixture, u *core.Record) string {
 	if u.GetString("role") == "admin" {
 		client, callback = "second", "https://second.test/oauth"
 	}
-	q := url.Values{"client_id": {client}, "redirect_uri": {callback}, "resource": {testIssuer + "/mcp"}, "state": {"test"}, "response_type": {"code"}, "code_challenge_method": {"S256"}, "code_challenge": {base64.RawURLEncoding.EncodeToString(sum[:])}}
+	q := url.Values{"client_id": {client}, "redirect_uri": {callback}, "resource": {testIssuer + path}, "state": {"test"}, "response_type": {"code"}, "code_challenge_method": {"S256"}, "code_challenge": {base64.RawURLEncoding.EncodeToString(sum[:])}}
 	post := func(path string, data url.Values, want int) *httptest.ResponseRecorder {
 		t.Helper()
 		req := httptest.NewRequest("POST", path, strings.NewReader(data.Encode()))
@@ -197,7 +197,7 @@ func mcpSignIn(t *testing.T, f *fixture, u *core.Record) string {
 	if err != nil || dest.Query().Get("state") != "test" || dest.Query().Get("code") == "" {
 		t.Fatal("invalid redirect")
 	}
-	form := url.Values{"client_id": {client}, "redirect_uri": {callback}, "resource": {testIssuer + "/mcp"}, "grant_type": {"authorization_code"}, "code": {dest.Query().Get("code")}, "code_verifier": {verifier}}
+	form := url.Values{"client_id": {client}, "redirect_uri": {callback}, "resource": {testIssuer + path}, "grant_type": {"authorization_code"}, "code": {dest.Query().Get("code")}, "code_verifier": {verifier}}
 	form.Set("code_verifier", strings.Repeat("b", 43))
 	post("/oauth/token", form, 400)
 	res = post("/oauth/authorize?"+q.Encode(), credentials, 303)
@@ -213,7 +213,7 @@ func mcpSignIn(t *testing.T, f *fixture, u *core.Record) string {
 	if json.Unmarshal(res.Body.Bytes(), &grant) != nil || grant.Token == "" {
 		t.Fatal("missing access token")
 	}
-	refresh := url.Values{"client_id": {client}, "resource": {testIssuer + "/mcp"}, "grant_type": {"refresh_token"}, "refresh_token": {grant.Refresh}}
+	refresh := url.Values{"client_id": {client}, "resource": {testIssuer + path}, "grant_type": {"refresh_token"}, "refresh_token": {grant.Refresh}}
 	if client != "second" {
 		refresh.Set("client_id", "second")
 		post("/oauth/token", refresh, 400)
@@ -225,4 +225,28 @@ func mcpSignIn(t *testing.T, f *fixture, u *core.Record) string {
 		t.Fatal("tokens did not rotate")
 	}
 	return grant.Token
+}
+
+func TestMCPTransport(t *testing.T) {
+	t.Setenv("MCP_ISSUER", testIssuer)
+	t.Setenv("MCP_CLIENTS", "")
+	t.Setenv("MCP_REDIRECT_URI", "")
+	f := newFixture(t)
+	for _, path := range []string{"/mcp", "/api/mcp"} {
+		t.Run(path, func(t *testing.T) {
+			user, _ := f.user(strings.ReplaceAll(path, "/", "-")+"@example.com", "user")
+			token := mcpSignIn(t, f, user, path)
+			for method, want := range map[string]int{"POST": 200, "GET": 405, "DELETE": 405} {
+				req := httptest.NewRequest(method, path, strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}`))
+				req.Header.Set("Authorization", "Bearer "+token)
+				req.Header.Set("Content-Type", "application/json")
+				req.Header.Set("Accept", "application/json, text/event-stream")
+				res := httptest.NewRecorder()
+				f.mux.ServeHTTP(res, req)
+				if res.Code != want || (method == "POST" && !strings.Contains(res.Body.String(), "list_downtimes")) {
+					t.Errorf("%s %s: got %d %s", method, path, res.Code, res.Body)
+				}
+			}
+		})
+	}
 }
