@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Downtime — v2 B · Calendar only</title>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#22231f;--mute:#91938b;--line:#ebebe6;--bg:#fdfdfb;--acc:#2f6b4f;--accbg:#e6efe9}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Rubik,system-ui,sans-serif;height:100vh;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+.top{display:flex;align-items:baseline;gap:20px;padding:28px 40px 22px}
+.top h1{font-size:28px;font-weight:500;letter-spacing:-.01em}
+.top .nav{color:var(--mute);display:flex;gap:14px}
+.top .nav button:hover,.lang:hover{color:var(--ink)}
+.lang{margin-inline-start:auto;color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);height:calc(100vh - 86px);border-top:1px solid var(--line)}
+.day{border-inline-end:1px solid var(--line);position:relative;padding:14px 12px}
+.day:last-child{border-inline-end:0}
+.day h2{font-size:13px;font-weight:400;color:var(--mute);display:flex;gap:8px;align-items:baseline}
+.day h2 b{font-size:22px;font-weight:400;color:var(--ink)}
+.day.today h2 b{color:var(--acc)}
+.day.today::before{content:"";position:absolute;inset-inline:0;top:0;height:2px;background:var(--acc)}
+.ev{position:absolute;inset-inline:8px;border-radius:6px;padding:8px 10px;text-align:start;background:#f1f1ec;font-size:13px;line-height:1.35;transition:background .15s}
+.ev:hover{background:#e9e9e3}
+.ev small{display:block;color:var(--mute)}
+.ev.wait{background:var(--accbg);box-shadow:inset 3px 0 0 var(--acc)}
+[dir=rtl] .ev.wait{box-shadow:inset -3px 0 0 var(--acc)}
+.now{position:absolute;inset-inline:0;height:0;border-top:1px solid var(--acc)}
+/* sheet */
+.scrim{position:fixed;inset:0;background:rgba(30,30,25,.18);opacity:0;pointer-events:none;transition:opacity .2s}
+.sheet{position:fixed;top:0;bottom:0;inset-inline-end:0;width:min(440px,100%);background:var(--bg);padding:40px;box-shadow:0 0 40px rgba(0,0,0,.08);transform:translateX(100%);transition:transform .28s cubic-bezier(.32,.72,0,1);display:flex;flex-direction:column}
+[dir=rtl] .sheet{transform:translateX(-100%)}
+.open .scrim{opacity:1;pointer-events:auto}.open .sheet{transform:none}
+.sheet .x{color:var(--mute);align-self:flex-end}
+.sheet h3{font-size:28px;font-weight:500;margin-top:28px;letter-spacing:-.01em}
+.sheet .when{color:var(--mute);margin-top:6px}
+.sheet p.why{margin-top:28px;max-width:40ch}
+.who{margin-top:28px;color:var(--mute);font-size:14px}
+.actions{margin-top:auto;display:flex;gap:10px}
+.actions button{flex:1;padding:13px;border-radius:8px;transition:transform .12s}
+.actions button:active{transform:scale(.97)}
+.ap{background:var(--acc);color:#fff}.de{border:1px solid var(--line)}
+.done{margin-top:auto;font-size:18px;color:var(--acc)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="top"><h1 id="month"></h1><div class="nav"><button>‹</button><button id="today"></button><button>›</button></div><button class="lang" id="lang"></button></div>
+<div class="grid" id="grid"></div>
+<div id="ov"><div class="scrim" id="scrim"></div>
+<aside class="sheet" role="dialog" aria-modal="true">
+  <button class="x" id="close">✕</button>
+  <h3 id="s-title"></h3><p class="when" id="s-when"></p><p class="why" id="s-why"></p><p class="who" id="s-who"></p>
+  <div class="actions" id="act"><button class="ap" id="ap"></button><button class="de" id="de"></button></div>
+</aside></div>
+<script>
+const T={en:{month:"December 2026",today:"Today",days:["Mon","Tue","Wed","Thu","Fri","Sat","Sun"],ap:"Approve",de:"Decline",wait:"Waiting for you",ok:"Approved, thank you.",no:"Declined. The admins were told."},
+ he:{month:"דצמבר 2026",today:"היום",days:["ב׳","ג׳","ד׳","ה׳","ו׳","ש׳","א׳"],ap:"אישור",de:"דחייה",wait:"ממתין לך",ok:"אושר, תודה.",no:"נדחה. המנהלים עודכנו."}};
+const E=[
+ {d:3,top:62,h:16,st:"wait",en:{t:"Database upgrade",w:"22:00–01:00",full:"Thursday, Dec 18 · 22:00–01:00",why:"Moving to Postgres 17. Writes pause for about 40 minutes; reads keep working.",who:"Noa approved · Amir and Dana haven't answered"},
+  he:{t:"שדרוג מסד נתונים",w:"22:00–01:00",full:"יום חמישי, 18 בדצמ׳ · 22:00–01:00",why:"מעבר ל־Postgres 17. הכתיבה תיעצר לכ־40 דקות; הקריאה ממשיכה.",who:"נועה אישרה · עמיר ודנה טרם ענו"}},
+ {d:0,top:22,h:9,en:{t:"Mail relay patch",w:"06:00–07:00"},he:{t:"עדכון שרת דואר",w:"06:00–07:00"}},
+ {d:5,top:30,h:20,en:{t:"Office switch swap",w:"08:00–12:00"},he:{t:"החלפת מתג משרד",w:"08:00–12:00"}}
+];
+let L="en";const $=i=>document.getElementById(i);
+function render(){const t=T[L];document.documentElement.dir=L=="he"?"rtl":"ltr";document.documentElement.lang=L;
+ $("month").textContent=t.month;$("today").textContent=t.today;$("lang").textContent=L=="en"?"עברית":"English";$("ap").textContent=t.ap;$("de").textContent=t.de;
+ $("grid").innerHTML=t.days.map((n,i)=>`<div class="day ${i==2?"today":""}"><h2><b>${15+i}</b>${n}</h2>${i==2?'<div class="now" style="top:58%"></div>':""}${E.filter(e=>e.d==i).map((e,k)=>`<button class="ev ${e.st||""}" data-i="${E.indexOf(e)}" style="top:${e.top}%;height:${e.h}%">${e[L].t}<small>${e.st?t.wait:e[L].w}</small></button>`).join("")}</div>`).join("");
+ const e=E[0][L];$("s-title").textContent=e.t;$("s-when").textContent=e.full;$("s-why").textContent=e.why;$("s-who").textContent=e.who;}
+const open=v=>document.body.classList.toggle("open",v);
+$("grid").onclick=e=>{const b=e.target.closest(".ev");if(b&&b.dataset.i=="0")open(true)};
+$("scrim").onclick=$("close").onclick=()=>open(false);
+onkeydown=e=>{if(e.key=="Escape")open(false)};
+$("lang").onclick=()=>{L=L=="en"?"he":"en";render()};
+$("ap").onclick=()=>$("act").outerHTML=`<p class="done">${T[L].ok}</p>`;
+$("de").onclick=()=>$("act").outerHTML=`<p class="done" style="color:var(--ink)">${T[L].no}</p>`;
+render();
+</script>
+</body>
+</html>

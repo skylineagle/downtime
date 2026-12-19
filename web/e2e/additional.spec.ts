@@ -301,3 +301,33 @@ test('a saved English preference overrides the Hebrew mail default for that reci
   expect(message.html).toContain('<html lang="en" dir="ltr">')
   expect(message.html).toContain('/approve/')
 })
+<<<<<<< Updated upstream
+=======
+
+test('changing Schedule refreshes overlap warnings while the systems are out of view', async ({ page }) => {
+  await login(page)
+  const system = 'Schedule check ' + randomUUID().slice(0, 8)
+  const { target } = await seedTarget(page, await authHeaders(page), system)
+  await page.route('**/api/overlaps**', route => {
+    const params = new URL(route.request().url()).searchParams
+    const start = params.get('start')!
+    const end = params.get('end')!
+    const conflict = Date.parse(end) - Date.parse(start) > 3600_000
+    return route.fulfill({ json: conflict ? [{ id: 'existing', target, start, end, name: 'Existing maintenance' }] : [] })
+  })
+  await page.goto('/downtimes/new')
+  await page.locator('#name').fill('Shorter window')
+  await page.getByRole('navigation', { name: 'Steps' }).getByRole('button', { name: /^What's affected/ }).click()
+  await page.locator('.sysrow button.field').first().click()
+  await page.getByPlaceholder('Search or type a new one…').fill(system)
+  await page.getByRole('option', { name: system, exact: true }).click()
+  await button(page, 'Next').click()
+  const warning = page.locator('.formfoot .ovl').filter({ hasText: 'Existing maintenance' })
+  await expect(warning).toHaveCount(1)
+  await page.getByRole('navigation', { name: 'Steps' }).getByRole('button', { name: /^Schedule/ }).click()
+  await page.locator('#duration').fill('30')
+  await expect(warning).toHaveCount(0)
+  await page.locator('#duration').fill('480')
+  await expect(warning).toHaveCount(1)
+})
+>>>>>>> Stashed changes

@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Downtime · One Line</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f8f9fa;color:#212326;--accent:#ce401e;--muted:#62666b;font:16px/1.5 Arial,"Noto Sans Hebrew",sans-serif}
+button{color:inherit;background:none;border:0;padding:0;cursor:pointer;font:inherit;transition:color .16s,transform .16s,background .16s}
+button:active{transform:scale(.98)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+header{display:flex;align-items:center;justify-content:space-between;padding:clamp(18px,4vw,48px) 6vw}
+header strong{letter-spacing:-.7px;font-size:19px}
+header button,.back{min-height:44px;color:var(--muted);font-size:15px}
+header button{min-width:44px;text-align:end}
+main{width:min(680px,88%);margin:clamp(48px,12vh,160px) auto 60px}
+h1{font:normal clamp(44px,6vw,66px)/1.1 Georgia,serif;letter-spacing:-.05em;margin:0 0 42px}
+:lang(he) h1{letter-spacing:-.025em;font-family:"Noto Serif Hebrew","Times New Roman",serif}
+small,time,p{color:var(--muted);font-size:15px}
+time{margin-inline-start:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+article{max-width:570px;margin:auto}
+article h1{font-size:clamp(36px,5vw,52px);margin:32px 0 16px}
+article p{font-size:18px;line-height:1.55;margin:26px 0 38px;max-width:46ch}
+.primary{color:white;background:var(--accent);padding:11px 26px;border-radius:24px;margin-inline-end:24px}
+@media(hover:hover){button:hover{color:var(--accent)}.primary:hover{color:white;filter:brightness(.9)}}
+
+main{width:min(1080px,84%);margin:0 auto;min-height:70svh;display:grid;align-items:center}
+article{width:100%}
+article h1,:lang(he) article h1{font-family:Arial,sans-serif;font-weight:500}
+.track{height:1px;background:#9ea2a5;position:relative;margin:130px 0}
+.tick,.mark,.label{position:absolute;inset-inline-start:var(--x);translate:-50% 0}
+:dir(rtl):is(.tick,.mark,.label){translate:50% 0}
+.tick{height:10px;width:1px;background:#9ea2a5;top:-5px}
+.label{top:26px;white-space:nowrap;color:var(--muted);font-size:15px}
+.start{color:var(--accent)}
+.mark{top:-42px;height:84px;width:44px;display:grid;place-items:center}
+.mark:before{content:"";height:var(--height);width:7px;border-radius:6px;background:var(--accent);transition:transform .16s}
+.mark.done:before{background:#56595c}
+.tip{position:absolute;bottom:calc(100% + 10px);white-space:nowrap;text-align:center;visibility:hidden;opacity:0;transition:opacity .15s;color:#212326}
+.tip small{display:block;margin-top:4px}
+.mark:focus-visible .tip{visibility:visible;opacity:1}
+@media(hover:hover){.mark:hover .tip{visibility:visible;opacity:1}.mark:hover:before{transform:scaleY(1.17)}}
+@media(max-width:700px){.tip{font-size:14px}.mark:first-of-type .tip{inset-inline-start:-6vw}.mark:last-of-type .tip{inset-inline-end:-6vw}.label{font-size:14px}}
+@media(prefers-reduced-motion:reduce){.mark:before,.tip{transition:none}}
+@media(prefers-reduced-motion:no-preference){section,article{animation:appear .18s ease-out}@keyframes appear{from{opacity:0;transform:translateY(4px)}}}
+@media(prefers-reduced-motion:reduce){button{transition:none}button:active{transform:none}}
+</style>
+<header><strong dir="ltr">Downtime</strong><button id="lang"></button></header>
+<main></main>
+<script>
+const main=document.querySelector('main'),toggle=document.querySelector('#lang')
+let he=false,selected=null
+const t=(a,b)=>he?b:a
+const items=[
+ {day:2,title:['Payments database upgrade','שדרוג מסד הנתונים לתשלומים'],time:'22:00–22:45',body:['Checkout will be unavailable while we upgrade PostgreSQL. Existing orders won’t be affected.','במהלך שדרוג PostgreSQL לא ניתן יהיה להשלים רכישות. הזמנות קיימות לא יושפעו.']},
+ {day:0,title:['Office VPN restart','הפעלה מחדש של ה־VPN המשרדי'],time:'17:00–17:15',soon:true,body:['Remote connections will drop at 17:00. Save your work before the restart and reconnect after 17:15.','החיבור מרחוק יתנתק בשעה 17:00. יש לשמור את העבודה לפני ההפעלה מחדש ולהתחבר שוב אחרי 17:15.']},
+ {day:10,title:['Search index rebuild','בנייה מחדש של אינדקס החיפוש'],time:'06:00–07:30',body:['New products won’t appear in search until the rebuild finishes. Existing listings will stay available.','מוצרים חדשים לא יופיעו בחיפוש עד לסיום הבנייה מחדש. מוצרים קיימים יישארו זמינים.']}
+]
+const date=i=>new Date(2026,11,17+i.day).toLocaleDateString(he?'he-IL':'en-GB',{month:'short',day:'numeric'})
+const when=i=>(i.soon?t('Today','היום'):date(i))+' · <bdi dir="ltr">'+i.time+'</bdi>'
+
+items[1].day=6
+items[1].soon=false
+items[1].body=['Remote connections will drop during the restart. Staff can reconnect after 17:15.','החיבור מרחוק יתנתק במהלך ההפעלה מחדש. אפשר להתחבר שוב אחרי 17:15.']
+function home(){
+ let html=''
+ for(let d=0;d<=14;d++){
+  const pos='style="--x:'+d*100/14+'%"'
+  html+='<i class="tick" '+pos+'></i>'
+  if(d%7===0)html+='<span class="label '+(d?'':'start')+'" '+pos+'>'+(d?date({day:d}):t('Now','עכשיו'))+'</span>'
+ }
+ items.forEach((i,n)=>{
+  html+='<button aria-label="'+t(...i.title)+' '+date(i)+'" class="mark '+(i.done?'done':'')+'" style="--x:'+((i.day+[.23,.02,-.42][n])*100/14)+'%;--height:'+ [46,28,66][n]+'px" onclick="openItem('+n+')"><span class="tip">'+t(...i.title)+'<small>'+when(i)+'</small></span></button>'
+ })
+ main.innerHTML='<section class="track">'+html+'</section>'
+}
+function backLabel(){return t('Timeline','ציר הזמן')}
+function openItem(n){selected=items[n];render();main.querySelector('.back').focus({preventScroll:true})}
+function back(){selected=null;render();main.querySelector('button')?.focus({preventScroll:true})}
+function decide(value){selected.done=value;back()}
+function render(){
+ document.documentElement.lang=he?'he':'en'
+ document.documentElement.dir=he?'rtl':'ltr'
+ toggle.textContent=t('עברית','EN')
+ const i=selected
+ if(!i)return home()
+ main.innerHTML='<article><button class="back" onclick="back()">'+t('← ','→ ')+backLabel()+'</button><h1>'+t(...i.title)+'</h1><time>'+when(i)+' · '+t('Jerusalem','ירושלים')+'</time><p>'+t(...i.body)+'</p>'+(i.done?(i.done===1?t('Approved','אושר'):t('Declined','נדחה')):i.soon?'<button class="primary" onclick="decide(1)">'+t('Got it','הבנתי')+'</button>':'<button class="primary" onclick="decide(1)">'+t('Approve','אישור')+'</button><button onclick="decide(2)">'+t('Decline','דחייה')+'</button>')+'</article>'
+}
+toggle.onclick=()=>{he=!he;render()}
+document.onkeydown=e=>{if(e.key==='Escape'&&selected)back()}
+render()
+</script>
+</html>

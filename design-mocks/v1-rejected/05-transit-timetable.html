@@ -1,0 +1,118 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Downtime · Transit Timetable</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&family=Heebo:wght@400;500;700;800&family=Archivo:wght@400;600;700;800&display=swap');
+*{box-sizing:border-box}
+body{--bg:#101920;--fg:#e4eae6;--mut:#a2b3bb;--rule:#31414b;--panel:#1a2933;--key:#d0ea86;--wait:#ffb779;--mono:'IBM Plex Mono',monospace;margin:0;background:var(--bg);color:var(--fg);font:16px 'IBM Plex Sans',Heebo,Arial,sans-serif;font-variant-numeric:tabular-nums}
+body.light{--bg:#fcfcf8;--fg:#111619;--mut:#535b60;--panel:#eceee9;--rule:#ccd0cd;--key:#142022;--wait:#b03810;--mono:inherit;font-family:Archivo,Heebo,Arial,sans-serif}
+main,header{width:min(92%,1440px);margin:auto}
+header,nav,.flex,.actions{display:flex;align-items:center;gap:20px}
+header{height:80px;border-bottom:1px solid var(--rule)}
+.logo{font-size:23px;letter-spacing:-1px;display:flex;align-items:center;gap:10px;margin-inline-end:4vw}
+.logo:before{content:'';width:25px;height:25px;border:3px solid var(--key);border-radius:50%;background:conic-gradient(var(--key) 25%,transparent 25%)}
+.light .logo:before{border:none;border-radius:0;background:repeating-linear-gradient(115deg,#f14314 0 6px,transparent 6px 9px);width:34px}
+button{color:inherit;background:none;border:0;font:inherit;padding:0;cursor:pointer;text-align:start;transition:background-color .16s,color .16s,transform .15s}
+button:active{transform:scale(.986)}button:hover{color:var(--key)}
+nav button{padding:10px 0;color:var(--mut);border-bottom:2px solid transparent}
+nav .on{color:var(--key);border-color:currentColor}
+.lang{margin-inline-start:auto;border:1px solid var(--rule);padding:8px 12px;font-size:13px}
+.avatar{border-radius:50%;background:var(--panel);padding:11px;font-size:13px}
+.flex{justify-content:space-between}
+.hero{padding:44px 0 34px}
+h1,h2,p{margin:0}h1{font-size:clamp(36px,4vw,64px);letter-spacing:-.045em;font-weight:500;line-height:1.15;margin:8px 0}
+.light h1{font-size:clamp(44px,6.6vw,104px);font-weight:800;letter-spacing:-.065em}
+:lang(he) h1,:lang(he) h2{letter-spacing:0}
+small,.meta{color:var(--mut);font-size:14px}
+.meta{text-transform:uppercase;font:500 12px var(--mono);letter-spacing:.08em}
+.light .meta{font:700 14px inherit;letter-spacing:0}
+.clock{display:flex;align-items:center;gap:4px;color:var(--key);font:500 clamp(32px,4vw,60px) var(--mono)}
+.clock b{position:relative;background:#263743;padding:2px 9px;border-radius:6px;box-shadow:inset 0 1px #ffffff20,0 3px #080f14;animation:flip .32s ease-out}
+.clock b:after{content:'';position:absolute;inset:50% 0 auto;height:2px;background:var(--bg)}
+@keyframes flip{from{transform:perspective(300px) rotateX(-45deg)}}
+.layout{display:grid;grid-template-columns:1fr 32%;gap:3vw}
+section{min-width:0}
+.row,.head{display:grid;grid-template-columns:23% 1fr 25%;align-items:center;width:100%;padding:0 16px;gap:6px;border-bottom:1px solid var(--rule)}
+.row{min-height:84px}.head{height:44px;border-top:1px solid var(--rule)}
+.row:hover,.selected{background:var(--panel)}
+.selected{box-shadow:inset 3px 0 var(--key)}[dir=rtl] .selected{box-shadow:inset -3px 0 var(--key)}
+.row strong{display:block;font-size:17px;font-weight:600;margin-bottom:4px}
+time{font:500 15px var(--mono);direction:ltr;display:inline-block}
+.state{color:var(--key);font-size:14px;font-weight:500}.pending{color:var(--wait)}
+aside,dialog{background:var(--panel);padding:26px;border-radius:9px;color:var(--fg);border:1px solid var(--rule)}
+h2{font-size:29px;letter-spacing:-.035em;margin:18px 0 8px;line-height:1.12}
+p{line-height:1.5;margin:10px 0 18px}
+hr{border:0;border-top:1px solid var(--rule);margin:20px 0}
+.person{padding-top:13px;font-size:15px}
+.actions{gap:10px;margin-top:22px}
+.actions button,.close{border:1px solid var(--mut);padding:12px 18px;text-align:center;border-radius:4px;font-weight:600}
+.actions button{flex:1}.actions button:first-child{background:var(--key);color:var(--bg);border-color:transparent}
+.actions button:hover,.close:hover{opacity:.82}
+.light header,.light .head{border-bottom:2px solid}
+.light .hero{align-items:flex-end}
+.date{font-size:24px;font-weight:700;letter-spacing:-.04em}
+.light .row,.light .head{grid-template-columns:18% 1fr 19%}
+.light .row{min-height:91px}
+.light .chart{grid-template-columns:28% 1fr 16%;padding-inline:0;gap:0}
+.track{height:100%;position:relative;margin-inline:16px 36px;background:repeating-linear-gradient(to right,var(--rule) 0 1px,transparent 1px 16.66667%);border-right:1px solid var(--rule);direction:ltr}
+.axis{display:flex;justify-content:space-between;align-items:center;background:none;border:none}
+.axis span{width:0;display:flex;justify-content:center}
+.line{position:absolute;height:12px;top:calc(50% - 6px);background:var(--c);border-radius:12px;animation:draw .35s ease-out;transform-origin:left}
+.line:before,.line:after{content:'';position:absolute;top:-4px;width:10px;height:10px;border:5px solid var(--c);background:white;border-radius:50%;left:-6px}
+.line:after{left:auto;right:-6px}
+@keyframes draw{from{transform:scaleX(.2)}}
+.route{display:flex;align-items:center;gap:16px}
+.route i{background:var(--c);color:white;font-style:normal;font-weight:700;width:38px;height:38px;display:grid;place-items:center;flex:none}
+.light .row strong{font-weight:700;font-size:19px}
+dialog{background:var(--bg);width:min(460px,94%);border-radius:0;padding:30px}
+dialog::backdrop{background:#10182070}
+.close{padding:5px 12px;font-size:20px}
+footer{padding:24px 0 40px}
+@media(max-width:980px){.layout{display:block}aside{display:none}.light .chart{grid-template-columns:34% 1fr 20%}.route{gap:8px}}
+@media(max-width:700px){header{flex-wrap:wrap;height:auto;padding:16px 0 0;gap:8px}nav{order:4;width:100%}.hero{align-items:start!important;flex-direction:column;padding:24px 0;gap:12px}.date{font-size:18px}.row,.light .row{grid-template-columns:1fr auto;padding:12px 8px}.row>span:first-child:not(.route){grid-column:1/-1}.head{display:none}.light .chart.row{grid-template-columns:1fr auto;gap:14px;padding-block:18px}.track{grid-row:2;grid-column:1/-1;height:24px;margin-inline:8px}.light .row strong,.row strong{font-size:16px}.state{font-size:13px}.clock b{padding:0 6px}.meta{font-size:11px}aside{padding:18px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<body><header></header><main></main><dialog></dialog>
+<script>
+const night=false
+if(!night)document.body.className='light'
+let pendingOnly=false,he=false,list=false,sel=0
+const t=(a,b)=>he?b:a
+const data=[
+['VPN gateway upgrade','שדרוג שער ה־VPN','Remote access','גישה מרחוק',2,6,'#0055cb','Remote sessions will disconnect. Reconnect after the upgrade.','החיבורים מרחוק ינותקו. יש להתחבר מחדש לאחר השדרוג.',0],
+['Core switch failover','החלפת מתג ליבה','Haifa campus','קמפוס חיפה',5,9,'#db390b','Wired connections may drop twice during failover.','ייתכנו שני ניתוקים ברשת הקווית במהלך המעבר.',1],
+['Storage expansion','הרחבת אחסון','File shares','תיקיות משותפות',8,16,'#008367','Shared folders will be read-only.','התיקיות המשותפות יהיו זמינות לקריאה בלבד.',1],
+['Payroll database patch','עדכון מסד נתוני שכר','Payroll portal','פורטל שכר',12,18,'#8a399f','Payslips will be unavailable during the update.','תלושי השכר לא יהיו זמינים במהלך העדכון.',0],
+['DNS migration','העברת שרתי DNS','Internal DNS','DNS פנימי',17,21,'#b56300','Internal sites may take longer to load.','זמן הטעינה של אתרים פנימיים עשוי להתארך.',1],
+['Mail relay restart','הפעלה מחדש של שרת הדואר','Outbound mail','דואר יוצא',21,24,'#006989','Outgoing messages will queue until service resumes.','הודעות יוצאות ימתינו עד לחידוש השירות.',1]]
+const fmt=n=>String((20+Math.floor(n/4))%24).padStart(2,'0')+':'+String(n%4*15).padStart(2,'0')
+const range=d=>'<time>'+fmt(d[4])+' – '+fmt(d[5])+'</time>'
+const state=s=>'<span class="state '+(s===1?'':'pending')+'">'+(s===1?t('Approved','אושר'):s===0?t('Waiting','ממתין לאישור'):t('Declined','נדחה'))+'</span>'
+const dialog=document.querySelector('dialog')
+function detail(){
+let d=data[sel],s=d[9]
+return `<div class="flex">${state(s)}${night&&innerWidth>980?'': '<button class="close" onclick="dialog.close()" aria-label="'+t('Close','סגירה')+'">×</button>'}</div>
+<h2>${d[+he]}</h2>${range(d)} · ${(d[5]-d[4])*15} ${t('min','דק׳')}
+<hr><div class="meta">${t("What's affected","מה מושפע")}</div><p><strong>${d[2+Number(he)]}</strong><br>${d[7+Number(he)]}</p>
+<div class="flex meta">${t('Approvals','אישורים')}<bdi>${s===1?3:2} / 3</bdi></div>
+${[t('Noa Levi','נועה לוי'),t('Amir Katz','אמיר כץ'),t('You','את/ה')].map((n,i)=>'<div class="flex person">'+n+state(i===2?s:1)+'</div>').join('')}
+${s===0?`<div class="actions"><button onclick="decide(1)">${t('Approve','אישור')}</button><button onclick="decide(-1)">${t('Decline','דחייה')}</button></div>`:''}
+<hr><small>${t('Kept informed · IT service desk','לידיעה · מוקד תמיכה')}</small>`
+}
+function decide(s){data[sel][9]=s;render()}
+function pick(i){sel=i;if(night&&innerWidth>980)render();else{dialog.innerHTML=detail();dialog.showModal()}}
+function render(){
+document.documentElement.dir=he?'rtl':'ltr';document.documentElement.lang=he?'he':'en'
+let cal=t('Calendar','לוח שנה'),dash=t('Downtimes','השבתות'),date=t('Thursday, 17 December','יום חמישי, 17 בדצמבר'),chart=!night&&!list
+document.querySelector('header').innerHTML=`<b class="logo">Downtime</b><nav><button class="${list?'':'on'}" onclick="list=false;render()">${cal}</button><button class="${list?'on':''}" onclick="list=true;pendingOnly=false;render()">${dash}</button></nav><button class="lang" dir="ltr" onclick="he=!he;render()">${he?'EN / עברית':'EN / HE'}</button><b class="avatar">YS</b>`
+document.querySelector('main').innerHTML=`<div class="flex hero"><div><div class="meta">${night?date:t('17 — 18 December 2026','17 — 18 בדצמבר 2026')}</div><h1>${list?dash:night?t('Tonight’s schedule','לוח הלילה'):t('Timetable','לוח זמנים')}</h1><small>${t('6 windows','6 השבתות')} · ${data.filter(d=>!d[9]).length} ${t('waiting for approval','ממתינות לאישור')}</small></div>
+${night?`<div><div class="clock" dir="ltr"><b>2</b><b>0</b>:<b>1</b><b>5</b></div><div class="meta" style="text-align:center;margin-top:10px">${t('Jerusalem','ירושלים')} · UTC+2</div></div>`:`<div class="date">${t('Jerusalem','ירושלים')}<br><time>20:00 — 02:00</time></div>`}</div>
+<div class="${night?'layout':''}"><section>
+${list?`<nav style="margin-bottom:20px"><button class="${pendingOnly?'':'on'}" onclick="pendingOnly=false;render()">${t('Upcoming','קרובות')}</button><button class="${pendingOnly?'on':''}" onclick="pendingOnly=true;sel=Math.max(0,data.findIndex(d=>!d[9]));render()">${t('Awaiting my approval','ממתינות לאישור שלי')}</button></nav>`:''}
+<div class="head meta ${chart?'chart':''}">${chart?t('System / Window','מערכת / מועד'):t('Window','מועד')}${chart?'<div class="track axis">'+[0,4,8,12,16,20,24].map(n=>'<span>'+fmt(n)+'</span>').join('')+'</div>':'<span>'+t('Downtime','השבתה')+'</span>'}<span>${t('Approvals','אישורים')}</span></div>
+${data.map((d,i)=>list&&pendingOnly&&d[9]?'':`<button onclick="pick(${i})" style="--c:${d[6]}" class="row ${chart?'chart':''} ${night&&sel===i?'selected':''}">
+${chart?`<span class="route"><i>0${i+1}</i><span><strong>${d[+he]}</strong>${range(d)}</span></span><span class="track"><span class="line" style="left:${d[4]/24*100}%;width:${(d[5]-d[4])/24*100}%"></span></span>`:`<span>${range(d)}</span><span><strong>${d[+he]}</strong><small>${d[2+Number(he)]}</small></span>`}
+<span>${state(d[9])}<br><small><bdi>${d[9]===1?3:2} / 3</bdi> ${t('approved','אישרו')}</small></span></button>`).join('')}
+${list&&pendingOnly&&data.every(d=>d[9])?'<p>'+t('No approvals pending','אין אישורים ממתינים')+'</p>':''}<footer class="meta">${t('All times local to Jerusalem','כל השעות לפי שעון ירושלים')} · UTC+2</footer></section>${night?'<aside>'+detail()+'</aside>':''}</div>`
+if(dialog.open)dialog.innerHTML=detail()
+}
+render()
+</script></body></html>

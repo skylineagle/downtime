@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Downtime — v2 C · Focus</title>
+<link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#191a1c;--mute:#8d9096;--line:#e6e7ea;--bg:#f4f4f2;--card:#fff;--acc:#1f4fd1}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.5 Assistant,system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+.top{display:flex;justify-content:space-between;padding:28px 36px;color:var(--mute);font-size:15px}
+.top b{color:var(--ink);font-weight:600}
+.top button:hover{color:var(--ink)}
+main{flex:1;display:grid;place-items:center;padding:0 24px}
+.stage{width:min(560px,100%);position:relative}
+.card{background:var(--card);border-radius:20px;padding:48px 48px 40px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 12px 40px -12px rgba(0,0,0,.08);transition:transform .3s cubic-bezier(.32,.72,0,1),opacity .3s}
+.card.out{opacity:0;transform:translateX(calc(var(--dx,1) * -40px))}
+.card.in{opacity:0;transform:translateX(calc(var(--dx,1) * 40px));transition:none}
+.when{font-size:15px;color:var(--mute)}
+.big{font-size:64px;font-weight:600;line-height:1;letter-spacing:-.03em;margin:14px 0 6px;font-variant-numeric:tabular-nums}
+h1{font-size:30px;font-weight:600;line-height:1.2;letter-spacing:-.01em}
+.why{color:#4a4d52;margin-top:18px;max-width:42ch}
+.more{margin-top:20px;font-size:15px;color:var(--mute);text-decoration:underline;text-underline-offset:3px}
+.who{margin-top:10px;font-size:15px;color:var(--mute);display:none}
+.who.show{display:block}
+.act{display:flex;gap:12px;margin-top:36px}
+.act button{padding:14px 26px;border-radius:12px;transition:transform .12s ease,background .15s}
+.act button:active{transform:scale(.97)}
+.ap{background:var(--acc);color:#fff;flex:1}.de{background:#f0f1f3}
+.done{margin-top:36px;font-weight:600;color:var(--acc)}
+.foot{display:flex;justify-content:center;align-items:center;gap:24px;padding:32px;color:var(--mute);font-size:15px;font-variant-numeric:tabular-nums}
+.foot button{width:40px;height:40px;border-radius:50%;font-size:20px}
+.foot button:hover{background:#e9e9e6;color:var(--ink)}
+[dir=rtl] .foot .arr{transform:scaleX(-1)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="top"><b id="app"></b><button id="lang"></button></div>
+<main><div class="stage"><article class="card" id="card"></article></div></main>
+<div class="foot"><button id="prev" aria-label="Previous"><span class="arr">←</span></button><span id="pos"></span><button id="next" aria-label="Next"><span class="arr">→</span></button></div>
+<script>
+const T={en:{app:"Downtime",ap:"Approve",de:"Decline",more:"Who else is involved",of:"of",ok:"Approved, thank you.",no:"Declined. The admins were told.",already:"Already approved by everyone."},
+ he:{app:"השבתות",ap:"אישור",de:"דחייה",more:"מי עוד מעורב",of:"מתוך",ok:"אושר, תודה.",no:"נדחה. המנהלים עודכנו.",already:"כבר אושר על ידי כולם."}};
+const C=[
+ {ask:1,en:{when:"Tomorrow · Thursday, Dec 18",big:"22:00 – 01:00",t:"Database upgrade",why:"Moving to Postgres 17. Writes pause for about 40 minutes; reads keep working from replicas.",who:"Noa Levi approved. Amir Cohen and Dana Katz haven't answered. 14 people are kept informed."},
+  he:{when:"מחר · יום חמישי, 18 בדצמ׳",big:"22:00 – 01:00",t:"שדרוג מסד נתונים",why:"מעבר ל־Postgres 17. הכתיבה תיעצר לכ־40 דקות; הקריאה ממשיכה מהרפליקות.",who:"נועה לוי אישרה. עמיר כהן ודנה כץ טרם ענו. 14 אנשים מעודכנים."}},
+ {ask:1,en:{when:"Monday, Dec 29",big:"02:00 – 03:00",t:"VPN certificate rotation",why:"Remote users will be disconnected once and need to reconnect.",who:"Waiting on you and Yossi Mizrahi."},
+  he:{when:"יום שני, 29 בדצמ׳",big:"02:00 – 03:00",t:"החלפת תעודות VPN",why:"משתמשים מרוחקים ינותקו פעם אחת ויצטרכו להתחבר מחדש.",who:"ממתין לך וליוסי מזרחי."}},
+ {ask:0,en:{when:"Tuesday, Jan 6",big:"20:00 – 23:00",t:"Backup storage migration",why:"Nightly backups skip one run. No user impact expected.",who:"Approved by 3 of 3."},
+  he:{when:"יום שלישי, 6 בינו׳",big:"20:00 – 23:00",t:"העברת אחסון גיבויים",why:"גיבוי לילי אחד ידולג. לא צפויה השפעה על משתמשים.",who:"אושר על ידי 3 מתוך 3."}}
+];
+let L="en",i=0;const $=x=>document.getElementById(x);
+function card(){const t=T[L],c=C[i],d=c[L];
+ return `<p class="when">${d.when}</p><p class="big">${d.big}</p><h1>${d.t}</h1><p class="why">${d.why}</p>
+ <button class="more" onclick="this.nextElementSibling.classList.toggle('show')">${t.more}</button><p class="who">${d.who}</p>
+ ${c.done?`<p class="done">${c.done=="ok"?t.ok:t.no}</p>`:c.ask?`<div class="act"><button class="ap" onclick="decide('ok')">${t.ap}</button><button class="de" onclick="decide('no')">${t.de}</button></div>`:`<p class="done" style="color:var(--mute)">${t.already}</p>`}`}
+function render(){const t=T[L];document.documentElement.dir=L=="he"?"rtl":"ltr";document.documentElement.lang=L;
+ $("app").textContent=t.app;$("lang").textContent=L=="en"?"עברית":"English";$("card").innerHTML=card();$("pos").textContent=`${i+1} ${t.of} ${C.length}`}
+const reduce=matchMedia("(prefers-reduced-motion:reduce)").matches;
+function go(n){if(n<0||n>=C.length)return;const el=$("card"),dx=n>i?1:-1;el.style.setProperty("--dx",dx);
+ if(reduce){i=n;return render()}el.classList.add("out");
+ setTimeout(()=>{i=n;render();el.classList.remove("out");el.classList.add("in");void el.offsetWidth;el.classList.remove("in")},220)}
+function decide(v){C[i].done=v;render();if(v=="ok")setTimeout(()=>go(i+1),900)}
+const rtl=()=>L=="he";
+$("next").onclick=()=>go(i+1);$("prev").onclick=()=>go(i-1);
+onkeydown=e=>{if(e.key=="ArrowRight")go(rtl()?i-1:i+1);if(e.key=="ArrowLeft")go(rtl()?i+1:i-1)};
+let sx=null;addEventListener("pointerdown",e=>sx=e.clientX);addEventListener("pointerup",e=>{if(sx==null)return;const d=e.clientX-sx;sx=null;if(Math.abs(d)>60)go((d<0)!==rtl()?i+1:i-1)});
+$("lang").onclick=()=>{L=L=="en"?"he":"en";render()};
+render();
+</script>
+</body>
+</html>

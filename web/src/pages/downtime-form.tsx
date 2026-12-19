@@ -1,3 +1,16 @@
+<<<<<<< Updated upstream
+=======
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { toast } from '@yusufceng1z/ding-react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Av, LoadError, Num, SevDot, Skel } from '@/components/bits'
+import { Facts, GroupedPeople, InformedChips, Prose, SystemsList, WhenLine } from '@/components/downtime-view'
+import {
+  ensureUsers, PeopleChips, PeopleSheet, personFromUser, SystemCombo, TagInput, type CatalogItem, type PickedPerson,
+} from '@/components/pickers'
+import { useUser } from '@/lib/auth'
+>>>>>>> Stashed changes
 import { celebrate } from '@/lib/celebrate'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, ArrowLeft, ArrowRight, Check, Loader2, Mail, Plus, Sparkles, Trash2, Undo2, UserRoundPen } from 'lucide-react'
@@ -104,12 +117,46 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   const me = useUser()
   const [purpose, setPurpose] = useState(existing?.purpose ?? '')
   const [meaning, setMeaning] = useState(existing?.meaning ?? '')
+<<<<<<< Updated upstream
   const [rollback, setRollback] = useState(existing?.rollback_minutes ?? 0)
   const [contact, setContact] = useState<PickedPerson | null>(() => initialContact(existing, me))
   const [start, setStart] = useState<Date | null>(() => (existing ? (existing.start ? new Date(existing.start) : null) : nextEvening()))
   const [end, setEnd] = useState<Date | null>(() =>
     existing ? (existing.end ? new Date(existing.end) : null) : new Date(nextEvening().getTime() + 2 * 3600_000),
   )
+=======
+  const [reserve, setReserve] = useState(String(existing?.rollback_minutes ?? 0))
+  const [contact, setContact] = useState<PickedPerson | null>(() => {
+    const u = existing ? existing.expand?.contact ?? existing.expand?.creator : me
+    return u ? personFromUser(u) : null
+  })
+  const [initialStart] = useState<Date>(() => {
+    if (existing?.start && !copyId) return new Date(existing.start)
+    const s = nextEvening()
+    if (existing?.start) s.setHours(new Date(existing.start).getHours(), new Date(existing.start).getMinutes())
+    return s
+  })
+  const [day, setDay] = useState(() => f.date(initialStart, 'yyyy-MM-dd'))
+  const [time, setTime] = useState(() => f.hm(initialStart))
+  const [duration, setDuration] = useState(() => {
+    if (!existing?.start || !existing.end) return '120'
+    return String(Math.round((Date.parse(existing.end) - Date.parse(existing.start)) / 60000))
+  })
+  const minutes = Number(duration)
+  const rollback = Number(reserve)
+  const localStart = new Date(`${day}T${time}`)
+  // A local time in a daylight-saving gap is silently shifted forward by Date.
+  const timesTyped = Number.isFinite(localStart.getTime()) && f.hm(localStart) === time && f.date(localStart, 'yyyy-MM-dd') === day
+  // Keep the original instant on unrelated edits, including repeated times when DST ends.
+  const sameStart = day === f.date(initialStart, 'yyyy-MM-dd') && time === f.hm(initialStart)
+  const start = timesTyped && !sameStart ? localStart : initialStart
+  const finish = new Date(start.getTime() + minutes * 60000)
+  const validLength = Number.isInteger(minutes) && minutes > 0 && Number.isFinite(finish.getTime()) && finish.getFullYear() <= 9999
+  const originalEnd = existing?.end && !copyId && sameStart ? new Date(existing.end) : null
+  const keepEnd = originalEnd && Math.round((originalEnd.getTime() - start.getTime()) / 60000) === minutes
+  const end = keepEnd ? originalEnd : validLength ? finish : start
+  const validReserve = reserve !== '' && Number.isInteger(rollback) && rollback >= 0
+>>>>>>> Stashed changes
   const [rows, setRows] = useState<AffectedRow[]>(() => initialRows(existing, copyId, defaultSeverity))
   const [tagNames, setTagNames] = useState<string[]>(() => existing?.expand?.tags?.map((tg) => tg.name) ?? [])
   const [approvers, setApprovers] = useState<PickedPerson[]>(() => pickPeople(existing, 'approve'))
@@ -167,6 +214,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
     })
   }
 
+<<<<<<< Updated upstream
   const visibleSuggestions = suggestions.filter((s) => {
     const g = groups.find((x) => x.id === s.groupId)
     if (!g) return false
@@ -189,15 +237,26 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
     } else setEnd(new Date(start.getTime() + m * 60000))
   }
 
+=======
+>>>>>>> Stashed changes
   const filled = rows.filter((r) => r.target.trim())
   const nameError = !name.trim() ? 'form.needName' : undefined
   const scheduleError = !start || !end || missing.start || missing.end
     ? 'form.missingTimes' : end <= start ? 'form.needTimes' : undefined
   const needsTarget = (row: AffectedRow) => !!row.note.trim() && !row.target.trim()
+<<<<<<< Updated upstream
   const impactError = rows.some(needsTarget) ? 'form.needTarget'
     : filled.some((r) => !r.severity) ? 'form.needSeverity' : undefined
   const errors = [nameError, scheduleError, impactError]
   const invalid = (index: number) => checked.includes(index) && !!errors[index]
+=======
+  const errors = {
+    name: !name.trim() ? t('form.needName') : '',
+    times: !timesTyped ? t('form.enterStart') : !validLength ? t('form.enterLength') : !validReserve ? t('form.enterReserve') : '',
+    systems: rows.some(needsTarget) ? t('form.needTarget') : filled.some((r) => !r.severity) ? t('form.needSeverity') : '',
+  }
+  const isDraft = !editing || existing?.status === 'draft'
+>>>>>>> Stashed changes
 
   function showError(index: number) {
     setChecked((previous) => previous.includes(index) ? previous : [...previous, index])
@@ -289,8 +348,31 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
 
   const fresh = [...approvers, ...informedOnly].filter((p) => !p.userId).length
   const total = approvers.length + informedOnly.length
+<<<<<<< Updated upstream
   const isDraft = !editing || existing?.status === 'draft'
   const targetName = (tid: string) => targets.find((x) => x.id === tid)?.name ?? ''
+=======
+  const triedOn = (s: Step) => tried.has(s)
+  const err = (k: keyof typeof errors, s: Step, idAttr: string) => triedOn(s) && errors[k] ? <p className="ferr" id={idAttr} role="alert">{errors[k]}</p> : null
+  const title = t(editing ? 'form.editTitle' : copyId ? 'form.copyTitle' : 'form.newTitle')
+  const back = editing ? `/downtimes/${id}` : copyId ? `/downtimes/${copyId}` : '/'
+  const scheduleTime = (date: Date) => f.date(date, 'd MMM, HH:mm')
+  const rbBy = scheduleTime(new Date(end.getTime() - (rollback <= minutes && validReserve ? rollback : 0) * 60000))
+  const scheduleField = (label: string, invalid: boolean) => ({
+    'aria-label': label,
+    'aria-invalid': invalid,
+    'aria-describedby': invalid ? 'time-error' : undefined,
+    dir: 'ltr',
+  })
+  const nameBad = triedOn(0) && !!errors.name
+  const timesBad = !!errors.times
+  const peopleLine = editing && existing?.status !== 'draft' ? t('form.summaryEdit')
+    : total === 0 ? t('form.summaryNone')
+      : t('form.summary', { total: tn('common.people', total), approve: approvers.length, fresh, inform: informedOnly.length })
+  // Editing: saving is always one click away. Planning: the actions come with the last step.
+  const showFoot = editing || current === null || current === 3
+  const sevOf = (sid: string) => severities.find((s) => s.id === sid)
+>>>>>>> Stashed changes
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -336,6 +418,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
     </section>
   )
 
+<<<<<<< Updated upstream
   const schedule = (
     <section className="space-y-4 rounded-3xl border bg-card p-4 sm:p-6">
       <div className="flex items-center justify-between gap-2">
@@ -396,6 +479,80 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
               <button key={m} type="button" aria-label={m ? t('detail.rollback', { len: f.duration(m) }) : undefined} aria-pressed={rollback === m} onClick={() => setRollback(m)} className={cn('rounded-full px-3 py-2 text-xs font-semibold transition', rollback === m ? 'bg-accent text-accent-foreground' : 'bg-muted hover:bg-secondary')}>
                 {m ? f.duration(m) : t('form.rollbackNone')}
               </button>
+=======
+  const editSchedule = (
+    <div className="schedule-sentence">
+      <p>
+        <span>{t('form.onDay')} <input id="starts" type="date" value={day} max="9999-12-31"
+          {...scheduleField(t('form.startDate'), !day)} onChange={(e) => setDay(e.target.value)} /></span>{' '}
+        <span>{t('form.atTime')} <input id="start-time" type="time" value={time}
+          {...scheduleField(t('form.startTime'), !time || (!!day && !timesTyped))} onChange={(e) => setTime(e.target.value)} /></span>
+        {t('form.scheduleFor')}{' '}
+        <span><input id="duration" type="number" min={1} inputMode="numeric" value={duration}
+          {...scheduleField(t('form.durationMinutes'), !validLength)} onChange={(e) => setDuration(e.target.value)} /> {t('form.durationUnit')}.</span>
+      </p>
+      <p>
+        {t('form.rollbackTimeWillBe')}{' '}
+        <span><input id="rollback" type="number" min={0} inputMode="numeric" value={reserve}
+          {...scheduleField(t('form.rollbackCustom'), !validReserve)} onChange={(e) => setReserve(e.target.value)} /> {t('form.durationUnit')}.</span>
+      </p>
+      {timesBad ? <p className="ferr" id="time-error" role="alert">{errors.times}</p> : (
+        <div className="schedule-result" aria-live="polite">
+          <span>{t('form.ends')} <bdi className="num">{scheduleTime(end)}</bdi></span>
+          {rollback > minutes ? <span className="warn">{t('form.rollbackTooLong')}</span>
+            : rollback > 0 && <span>{t('form.rollbackBy', { time: rbBy })}</span>}
+        </div>
+      )}
+    </div>
+  )
+
+  // Finished steps are drawn with the downtime page's own pieces, so the summary is what the page will show.
+  const viewDetails = (
+    <div className="wsum">
+      <p className="d-title"><bdi>{name.trim() || t('form.untitled')}</bdi></p>
+      <Prose purpose={purpose} meaning={meaning} as="h3" />
+      <Facts contact={contact} tags={tagNames.map((n) => ({ key: n, name: n }))} />
+    </div>
+  )
+
+  const viewSchedule = (
+    <div className="wsum">
+      <WhenLine start={start} end={end} rollback={rollback} />
+    </div>
+  )
+
+  const editSystems = (
+    <>
+      <p className="hint lead-h">{t('form.affectedHint')}</p>
+      <LoadError q={overlapCheck} text={t('load.overlaps')} />
+      {rows.map((r) => {
+        const tid = targetOf(r)
+        const ov = tid ? overlaps.filter((o) => o.target === tid) : []
+        const rowBad = triedOn(2) && needsTarget(r)
+        const sevBad = triedOn(2) && !!r.target.trim() && !r.severity
+        return (
+          <div key={r.key} className={`sysrow ${rowBad ? 'bad' : ''}`}>
+            <div className="sys-top">
+              <div className="combo">
+                <SystemCombo items={targets} value={r.target} onChange={(v) => updateRow(r.key, { target: v })}
+                  placeholder={t('form.systemPh')} invalid={rowBad} autoOpen={openRow === r.key} />
+              </div>
+              <input className="sys-note" value={r.note} onChange={(e) => updateRow(r.key, { note: e.target.value })} placeholder={t('form.notePh')} aria-label={t('form.notePh')} />
+              <button type="button" className="icon" aria-label={t('common.remove')} disabled={rows.length === 1 && !r.target && !r.note}
+                onClick={() => setRows((rs) => (rs.length === 1 ? [newRow(defaultSeverity)] : rs.filter((x) => x.key !== r.key)))}>×</button>
+            </div>
+            <div className="seg sev-seg" role="radiogroup" aria-label={t('form.severity')} aria-invalid={sevBad || undefined}>
+              {severities.map((s) => (
+                <button key={s.id} type="button" role="radio" aria-checked={r.severity === s.id} onClick={() => updateRow(r.key, { severity: s.id })}>
+                  <SevDot color={s.color} /> {f.severity(s)}
+                </button>
+              ))}
+            </div>
+            {rowBad && <p className="ferr" role="alert">{t('form.needTarget')}</p>}
+            {sevBad && <p className="ferr" role="alert">{t('form.needSeverity')}</p>}
+            {ov.map((o) => (
+              <p key={o.id} className="ovl">{t('form.overlap', { target: r.target, name: o.name, when: f.day(o.start) })}</p>
+>>>>>>> Stashed changes
             ))}
           </div>
           <span className="inline-flex items-center gap-1.5 text-xs max-sm:ms-auto">

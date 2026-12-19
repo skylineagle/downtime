@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Downtime · Inbox</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#faf9f5;color:#212721;--accent:#116b51;--muted:#666b64;font:16px/1.5 Arial,"Noto Sans Hebrew",sans-serif}
+button{color:inherit;background:none;border:0;padding:0;cursor:pointer;font:inherit;transition:color .16s,transform .16s,background .16s}
+button:active{transform:scale(.98)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+header{display:flex;align-items:center;justify-content:space-between;padding:clamp(18px,4vw,48px) 6vw}
+header strong{letter-spacing:-.7px;font-size:19px}
+header button,.back{min-height:44px;color:var(--muted);font-size:15px}
+header button{min-width:44px;text-align:end}
+main{width:min(680px,88%);margin:clamp(48px,12vh,160px) auto 60px}
+h1{font:normal clamp(44px,6vw,66px)/1.1 Georgia,serif;letter-spacing:-.05em;margin:0 0 42px}
+:lang(he) h1{letter-spacing:-.025em;font-family:"Noto Serif Hebrew","Times New Roman",serif}
+sup{font:italic 24px Georgia;color:var(--accent);margin-inline-start:12px;vertical-align:top;display:inline-block;padding-top:6px}
+.row{width:100%;display:flex;align-items:center;text-align:start;gap:20px;min-height:106px;border-top:1px solid #dadcd4}
+.row:last-child{border-bottom:1px solid #dadcd4}
+.row:before{content:"";width:9px;height:9px;border-radius:50%;background:var(--accent);flex:none}
+.row.soon:before{background:none;box-shadow:inset 0 0 0 1.5px var(--accent)}
+.row b{font-size:20px;letter-spacing:-.025em;font-weight:500;display:block}
+small,time,p{color:var(--muted);font-size:15px}
+time{margin-inline-start:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+article{max-width:570px;margin:auto}
+article h1{font-size:clamp(36px,5vw,52px);margin:32px 0 16px}
+article p{font-size:18px;line-height:1.55;margin:26px 0 38px;max-width:46ch}
+.primary{color:white;background:var(--accent);padding:11px 26px;border-radius:24px;margin-inline-end:24px}
+@media(hover:hover){button:hover{color:var(--accent)}.primary:hover{color:white;filter:brightness(.9)}}
+@media(max-width:580px){.row{gap:12px;display:grid;grid-template-columns:9px 1fr;row-gap:0;padding:19px 0}.row:before{align-self:start;margin-top:10px}time{grid-column:2;margin:0}.row b{font-size:19px}h1{margin-bottom:28px}}
+@media(prefers-reduced-motion:no-preference){section,article{animation:appear .18s ease-out}@keyframes appear{from{opacity:0;transform:translateY(4px)}}}
+@media(prefers-reduced-motion:reduce){button{transition:none}button:active{transform:none}}
+</style>
+<header><strong dir="ltr">Downtime</strong><button id="lang"></button></header>
+<main></main>
+<script>
+const main=document.querySelector('main'),toggle=document.querySelector('#lang')
+let he=false,selected=null
+const t=(a,b)=>he?b:a
+const items=[
+ {day:2,title:['Payments database upgrade','שדרוג מסד הנתונים לתשלומים'],time:'22:00–22:45',body:['Checkout will be unavailable while we upgrade PostgreSQL. Existing orders won’t be affected.','במהלך שדרוג PostgreSQL לא ניתן יהיה להשלים רכישות. הזמנות קיימות לא יושפעו.']},
+ {day:0,title:['Office VPN restart','הפעלה מחדש של ה־VPN המשרדי'],time:'17:00–17:15',soon:true,body:['Remote connections will drop at 17:00. Save your work before the restart and reconnect after 17:15.','החיבור מרחוק יתנתק בשעה 17:00. יש לשמור את העבודה לפני ההפעלה מחדש ולהתחבר שוב אחרי 17:15.']},
+ {day:10,title:['Search index rebuild','בנייה מחדש של אינדקס החיפוש'],time:'06:00–07:30',body:['New products won’t appear in search until the rebuild finishes. Existing listings will stay available.','מוצרים חדשים לא יופיעו בחיפוש עד לסיום הבנייה מחדש. מוצרים קיימים יישארו זמינים.']}
+]
+const date=i=>new Date(2026,11,17+i.day).toLocaleDateString(he?'he-IL':'en-GB',{month:'short',day:'numeric'})
+const when=i=>(i.soon?t('Today','היום'):date(i))+' · <bdi dir="ltr">'+i.time+'</bdi>'
+function home(){
+ const list=items.filter(i=>!i.done)
+ main.innerHTML='<section><h1>'+t('Inbox','דואר נכנס')+'<sup>'+list.length+'</sup></h1>'+list.map(i=>'<button class="row '+(i.soon?'soon':'')+'" onclick="openItem('+items.indexOf(i)+')"><span><b>'+t(...i.title)+'</b><small>'+(i.soon?t('Starts in 30 minutes','מתחיל בעוד 30 דקות'):t('Needs your approval','ממתין לאישור שלך'))+'</small></span><time>'+when(i)+'</time></button>').join('')+(list.length?'':'<p>'+t('You’re all caught up.','אין משימות נוספות.')+'</p>')+'</section>'
+}
+function backLabel(){return t('Inbox','דואר נכנס')}
+function openItem(n){selected=items[n];render();main.querySelector('.back').focus({preventScroll:true})}
+function back(){selected=null;render();main.querySelector('button')?.focus({preventScroll:true})}
+function decide(value){selected.done=value;back()}
+function render(){
+ document.documentElement.lang=he?'he':'en'
+ document.documentElement.dir=he?'rtl':'ltr'
+ toggle.textContent=t('עברית','EN')
+ const i=selected
+ if(!i)return home()
+ main.innerHTML='<article><button class="back" onclick="back()">'+t('← ','→ ')+backLabel()+'</button><h1>'+t(...i.title)+'</h1><time>'+when(i)+' · '+t('Jerusalem','ירושלים')+'</time><p>'+t(...i.body)+'</p>'+(i.done?i.done:i.soon?'<button class="primary" onclick="decide(1)">'+t('Got it','הבנתי')+'</button>':'<button class="primary" onclick="decide(1)">'+t('Approve','אישור')+'</button><button onclick="decide(2)">'+t('Decline','דחייה')+'</button>')+'</article>'
+}
+toggle.onclick=()=>{he=!he;render()}
+document.onkeydown=e=>{if(e.key==='Escape'&&selected)back()}
+render()
+</script>
+</html>

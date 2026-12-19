@@ -1,0 +1,1300 @@
+[
+  {
+    "action": "next",
+    "intervals": [
+      0.04,
+      16.6,
+      16.7,
+      16.7,
+      16.6,
+      16.7,
+      16.6,
+      16.7,
+      16.6,
+      16.7,
+      16.7,
+      16.7,
+      16.7,
+      16.6,
+      16.6,
+      16.8,
+      16.6,
+      16.7,
+      16.7,
+      16.6
+    ],
+    "positions": [
+      309,
+      316,
+      316,
+      379,
+      436,
+      477,
+      503,
+      519,
+      531,
+      538,
+      544,
+      548,
+      551,
+      553,
+      554,
+      555,
+      555,
+      556,
+      556,
+      556,
+      556
+    ],
+    "focus": "step-h-1",
+    "top": 156.765625,
+    "events": [
+      {
+        "time": 1272.7000000476837,
+        "type": "layout-shift",
+        "score": 0.00024041464928823564,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 1288.7999999523163,
+        "type": "layout-shift",
+        "score": 0.01894049323957752,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 1305.1000001430511,
+        "type": "layout-shift",
+        "score": 0.030299333811572068,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 1327.4000000953674,
+        "type": "layout-shift",
+        "score": 0.028582723440364353,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 1339.7999999523163,
+        "type": "layout-shift",
+        "score": 0.02093847336844497,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 1357.2999999523163,
+        "type": "layout-shift",
+        "score": 0.014742644406788154,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 1373.4000000953674,
+        "type": "layout-shift",
+        "score": 0.010324689242911297,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 1390.5,
+        "type": "layout-shift",
+        "score": 0.007441007608984869,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 1405.6000001430511,
+        "type": "layout-shift",
+        "score": 0.005357812184137822,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 1424.2999999523163,
+        "type": "layout-shift",
+        "score": 0.003925179795770535,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 1439.9000000953674,
+        "type": "layout-shift",
+        "score": 0.0028475845938303965,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      }
+    ]
+  },
+  {
+    "action": "next",
+    "intervals": [
+      16.6,
+      16.6,
+      16.7,
+      16.7,
+      16.7,
+      16.6,
+      16.7,
+      16.6,
+      16.7,
+      16.6,
+      16.7,
+      16.7,
+      16.6,
+      16.8,
+      16.6,
+      16.7,
+      16.7,
+      16.6,
+      16.7,
+      16.7,
+      16.7
+    ],
+    "positions": [
+      578,
+      578,
+      578,
+      578,
+      578,
+      578,
+      578,
+      578,
+      578,
+      578,
+      578,
+      578,
+      578,
+      578,
+      578,
+      578,
+      578,
+      578,
+      578,
+      578,
+      578,
+      578
+    ],
+    "focus": "step-h-2",
+    "top": 248.859375,
+    "events": [
+      {
+        "time": 2095.2999999523163,
+        "type": "layout-shift",
+        "score": 0.0008022183891612083,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 2107.9000000953674,
+        "type": "layout-shift",
+        "score": 0.024446476506117254,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 2124.100000143051,
+        "type": "layout-shift",
+        "score": 0.03704934093871863,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 2140.600000143051,
+        "type": "layout-shift",
+        "score": 0.0339440398048976,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 2158.100000143051,
+        "type": "layout-shift",
+        "score": 0.024820269021706264,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 2180.2000000476837,
+        "type": "layout-shift",
+        "score": 0.017234833432105506,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 2189.2999999523163,
+        "type": "layout-shift",
+        "score": 0.012237872188232692,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 2206.4000000953674,
+        "type": "layout-shift",
+        "score": 0.008711372552905024,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 2222.5,
+        "type": "layout-shift",
+        "score": 0.006370241576792628,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 2239.100000143051,
+        "type": "layout-shift",
+        "score": 0.004596847555086363,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 2256,
+        "type": "layout-shift",
+        "score": 0.003357681762755001,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 2272.2000000476837,
+        "type": "layout-shift",
+        "score": 0.0023902094117641977,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      }
+    ]
+  },
+  {
+    "action": "next",
+    "intervals": [
+      16.7,
+      16.7,
+      16.6,
+      16.7,
+      16.7,
+      16.6,
+      16.7,
+      16.7,
+      16.6,
+      16.8,
+      16.5,
+      16.7,
+      16.8,
+      16.6,
+      16.7,
+      16.6,
+      16.7,
+      16.7,
+      16.6,
+      16.7,
+      16.6
+    ],
+    "positions": [
+      585,
+      585,
+      615,
+      662,
+      700,
+      725,
+      740,
+      751,
+      758,
+      763,
+      766,
+      769,
+      771,
+      772,
+      773,
+      773,
+      774,
+      774,
+      774,
+      774,
+      774,
+      774
+    ],
+    "focus": "step-h-3",
+    "top": 166.953125,
+    "events": [
+      {
+        "time": 2904.5,
+        "type": "layout-shift",
+        "score": 0.005342083192590187,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 2922.7999999523163,
+        "type": "layout-shift",
+        "score": 0.0211007408128921,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 2938.600000143051,
+        "type": "layout-shift",
+        "score": 0.024458780957733,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 2955.2000000476837,
+        "type": "layout-shift",
+        "score": 0.019834776004582107,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 2971.7000000476837,
+        "type": "layout-shift",
+        "score": 0.013991356094055872,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 2988.7999999523163,
+        "type": "layout-shift",
+        "score": 0.009741900240897553,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 3004.600000143051,
+        "type": "layout-shift",
+        "score": 0.006967843705023385,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 3022.7999999523163,
+        "type": "layout-shift",
+        "score": 0.005022366551739628,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 3038.100000143051,
+        "type": "layout-shift",
+        "score": 0.0036187232920981112,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 3055.100000143051,
+        "type": "layout-shift",
+        "score": 0.002670981865947444,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 3072.100000143051,
+        "type": "layout-shift",
+        "score": 0.0018830390298744067,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      }
+    ]
+  },
+  {
+    "action": "back",
+    "intervals": [
+      16.6,
+      16.7,
+      16.7,
+      16.7,
+      16.7,
+      16.5,
+      16.7,
+      16.7,
+      16.7,
+      16.6,
+      16.7,
+      16.7,
+      16.7,
+      16.6,
+      16.7,
+      16.6,
+      16.7,
+      16.7,
+      16.7,
+      16.6,
+      16.7
+    ],
+    "positions": [
+      774,
+      774,
+      769,
+      720,
+      677,
+      646,
+      626,
+      613,
+      604,
+      598,
+      594,
+      591,
+      589,
+      587,
+      586,
+      586,
+      585,
+      585,
+      585,
+      585,
+      585,
+      585
+    ],
+    "focus": "step-h-2",
+    "top": 241.859375,
+    "events": [
+      {
+        "time": 3721.600000143051,
+        "type": "layout-shift",
+        "score": 0.0049720337787871926,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold",
+          "wfold-ghost"
+        ]
+      },
+      {
+        "time": 3738.5,
+        "type": "layout-shift",
+        "score": 0.050574879961573886,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold",
+          "wfold-ghost"
+        ]
+      },
+      {
+        "time": 3756.5,
+        "type": "layout-shift",
+        "score": 0.032948932213061076,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold",
+          "wfold-ghost"
+        ]
+      },
+      {
+        "time": 3772.7000000476837,
+        "type": "layout-shift",
+        "score": 0.016043133356039414,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold",
+          "wfold-ghost"
+        ]
+      },
+      {
+        "time": 3789,
+        "type": "layout-shift",
+        "score": 0.006880936049193725,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold",
+          "wfold-ghost"
+        ]
+      },
+      {
+        "time": 3805.600000143051,
+        "type": "layout-shift",
+        "score": 0.003047999820309517,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold",
+          "wfold-ghost"
+        ]
+      },
+      {
+        "time": 3824.7999999523163,
+        "type": "layout-shift",
+        "score": 0.0013396123269615201,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 3839.600000143051,
+        "type": "layout-shift",
+        "score": 0.0006380395735893002,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 3855.7999999523163,
+        "type": "layout-shift",
+        "score": 0.00031121502136848125,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 3872.9000000953674,
+        "type": "layout-shift",
+        "score": 0.00015330789229974447,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 3889.2000000476837,
+        "type": "layout-shift",
+        "score": 7.721142939459856e-05,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 3904.9000000953674,
+        "type": "layout-shift",
+        "score": 3.121906170467523e-05,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      }
+    ]
+  },
+  {
+    "action": "back",
+    "intervals": [
+      16.53,
+      16.7,
+      16.8,
+      16.6,
+      16.7,
+      16.6,
+      16.7,
+      16.6,
+      16.7,
+      16.7,
+      16.6,
+      16.7,
+      16.6,
+      16.7,
+      16.8,
+      16.6,
+      16.7,
+      16.6,
+      16.6,
+      16.7,
+      16.7
+    ],
+    "positions": [
+      585,
+      585,
+      584,
+      583,
+      581,
+      580,
+      579,
+      579,
+      579,
+      578,
+      578,
+      578,
+      578,
+      578,
+      578,
+      578,
+      578,
+      578,
+      578,
+      578,
+      578,
+      578
+    ],
+    "focus": "step-h-1",
+    "top": 134.765625,
+    "events": [
+      {
+        "time": 4537.100000143051,
+        "type": "layout-shift",
+        "score": 0.022772712704289932,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold",
+          "wfold-ghost"
+        ]
+      },
+      {
+        "time": 4555,
+        "type": "layout-shift",
+        "score": 0.07295066459561866,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold",
+          "wfold-ghost",
+          "btn"
+        ]
+      },
+      {
+        "time": 4571.200000047684,
+        "type": "layout-shift",
+        "score": 0.04529280585825531,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold",
+          "wfold-ghost"
+        ]
+      },
+      {
+        "time": 4587.799999952316,
+        "type": "layout-shift",
+        "score": 0.020890012146385542,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold",
+          "wfold-ghost"
+        ]
+      },
+      {
+        "time": 4604.100000143051,
+        "type": "layout-shift",
+        "score": 0.008983444286447364,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold",
+          "wfold-ghost",
+          "icon"
+        ]
+      },
+      {
+        "time": 4621.100000143051,
+        "type": "layout-shift",
+        "score": 0.003781408848978788,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 4637.600000143051,
+        "type": "layout-shift",
+        "score": 0.0017790086743852945,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 4654.900000095367,
+        "type": "layout-shift",
+        "score": 0.0008316057202046398,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 4671.600000143051,
+        "type": "layout-shift",
+        "score": 0.00041349328665988216,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 4688,
+        "type": "layout-shift",
+        "score": 0.00020368048548394623,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 4704.799999952316,
+        "type": "layout-shift",
+        "score": 9.91523770977568e-05,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 4721.100000143051,
+        "type": "layout-shift",
+        "score": 4.678877232524669e-05,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      }
+    ]
+  },
+  {
+    "action": "back",
+    "intervals": [
+      16.7,
+      16.6,
+      16.7,
+      16.6,
+      16.7,
+      16.6,
+      16.7,
+      16.7,
+      16.6,
+      16.7,
+      16.7,
+      16.6,
+      16.7,
+      16.6,
+      16.7,
+      16.7,
+      16.7,
+      16.6,
+      16.7,
+      16.7,
+      16.6
+    ],
+    "positions": [
+      578,
+      578,
+      534,
+      467,
+      414,
+      379,
+      356,
+      342,
+      332,
+      325,
+      319,
+      316,
+      313,
+      312,
+      310,
+      310,
+      309,
+      309,
+      309,
+      309,
+      309,
+      309
+    ],
+    "focus": "step-h-0",
+    "top": 33.609375,
+    "events": [
+      {
+        "time": 5355.900000095367,
+        "type": "layout-shift",
+        "score": 0.041216806934670405,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold",
+          "wfold-ghost"
+        ]
+      },
+      {
+        "time": 5371.299999952316,
+        "type": "layout-shift",
+        "score": 0.052378557269538314,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold",
+          "wfold-ghost"
+        ]
+      },
+      {
+        "time": 5389,
+        "type": "layout-shift",
+        "score": 0.029287939744943182,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold",
+          "wfold-ghost"
+        ]
+      },
+      {
+        "time": 5405.799999952316,
+        "type": "layout-shift",
+        "score": 0.012775962980088913,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold",
+          "wfold-ghost"
+        ]
+      },
+      {
+        "time": 5423,
+        "type": "layout-shift",
+        "score": 0.005530233787685328,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold",
+          "wfold-ghost"
+        ]
+      },
+      {
+        "time": 5438.600000143051,
+        "type": "layout-shift",
+        "score": 0.0024104181793855274,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 5455.5,
+        "type": "layout-shift",
+        "score": 0.0011339209197733827,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 5471.200000047684,
+        "type": "layout-shift",
+        "score": 0.0005515102099614183,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 5489.100000143051,
+        "type": "layout-shift",
+        "score": 0.00026603896842976435,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 5505.799999952316,
+        "type": "layout-shift",
+        "score": 0.00012959494428299177,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 5523.600000143051,
+        "type": "layout-shift",
+        "score": 6.0626302863989854e-05,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      }
+    ]
+  },
+  {
+    "action": "next",
+    "intervals": [
+      16.7,
+      16.6,
+      16.6,
+      16.8,
+      16.7,
+      16.6,
+      16.7,
+      16.6,
+      16.7,
+      16.7,
+      16.6,
+      16.7,
+      16.7,
+      16.6,
+      16.7,
+      16.6,
+      16.7,
+      16.7,
+      16.6,
+      16.7,
+      16.7
+    ],
+    "positions": [
+      309,
+      309,
+      336,
+      399,
+      451,
+      486,
+      509,
+      523,
+      533,
+      540,
+      545,
+      549,
+      551,
+      553,
+      554,
+      555,
+      555,
+      556,
+      556,
+      556,
+      556,
+      556
+    ],
+    "focus": "step-h-1",
+    "top": 156.765625,
+    "events": [
+      {
+        "time": 6170.700000047684,
+        "type": "layout-shift",
+        "score": 0.0032894896158554387,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 6189.400000095367,
+        "type": "layout-shift",
+        "score": 0.023673764908694772,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 6206.900000095367,
+        "type": "layout-shift",
+        "score": 0.03087276505912076,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 6223.5,
+        "type": "layout-shift",
+        "score": 0.02650251453289977,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 6240.400000095367,
+        "type": "layout-shift",
+        "score": 0.018847871380489413,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 6257.600000143051,
+        "type": "layout-shift",
+        "score": 0.013055560737435055,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 6274.299999952316,
+        "type": "layout-shift",
+        "score": 0.00930198623046082,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 6289.100000143051,
+        "type": "layout-shift",
+        "score": 0.006660531066367988,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 6306,
+        "type": "layout-shift",
+        "score": 0.004867903872718665,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 6322.700000047684,
+        "type": "layout-shift",
+        "score": 0.0035295458830577786,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 6339.900000095367,
+        "type": "layout-shift",
+        "score": 0.002550246923232424,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      }
+    ]
+  },
+  {
+    "action": "edit",
+    "intervals": [
+      16.63,
+      16.7,
+      16.6,
+      16.7,
+      16.6,
+      16.7,
+      16.6,
+      16.8,
+      16.6,
+      16.7,
+      16.6,
+      16.7,
+      16.7,
+      16.6,
+      16.7,
+      16.7,
+      16.7,
+      16.6,
+      16.7,
+      16.6,
+      16.7
+    ],
+    "positions": [
+      0,
+      0,
+      38,
+      111,
+      169,
+      209,
+      234,
+      250,
+      262,
+      269,
+      275,
+      279,
+      282,
+      284,
+      285,
+      286,
+      286,
+      287,
+      287,
+      287,
+      287,
+      287
+    ],
+    "focus": "step-h-0",
+    "top": 55.609375,
+    "events": [
+      {
+        "time": 6987.299999952316,
+        "type": "layout-shift",
+        "score": 0.009492127837144268,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 7005.700000047684,
+        "type": "layout-shift",
+        "score": 0.021071074740226306,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 7022.100000143051,
+        "type": "layout-shift",
+        "score": 0.014990246607910181,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 7039.900000095367,
+        "type": "layout-shift",
+        "score": 0.00840684733047326,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      },
+      {
+        "time": 7055.299999952316,
+        "type": "layout-shift",
+        "score": 0.004619146884875417,
+        "input": true,
+        "ms": 0,
+        "n": [
+          "wfold"
+        ]
+      }
+    ]
+  }
+]

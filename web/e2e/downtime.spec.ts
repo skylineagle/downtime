@@ -55,10 +55,19 @@ async function more(page: Page, name: string) {
   await button(page, 'More').click()
   await page.getByRole('menuitem', { name }).click()
 }
+<<<<<<< Updated upstream
 
 test('draft, edit, publish, find by tag, calendar, duplicate and delete', async ({ page }) => {
   const name = 'Gateway refresh'
   await plan(page, name)
+=======
+test('draft, edit, publish, find by tag, calendar, duplicate and delete', async ({ page }) => {
+  const name = 'Gateway refresh'
+  await plan(page, name)
+  await page.locator('#name').press('Enter')
+  await page.getByLabel('Rollback minutes').fill('45')
+  await expect(page.getByText(/start rolling back by .*\d{2}:\d{2}/)).toBeVisible()
+>>>>>>> Stashed changes
   await categorize(page, 'Gateway API', 'nightly')
   await page.getByPlaceholder(/Note \(optional/).fill('Failover active')
   await button(page, 'Schedule').click()
@@ -69,12 +78,33 @@ test('draft, edit, publish, find by tag, calendar, duplicate and delete', async 
   await expect(page.getByRole('heading', { name: 'What it means' })).toBeVisible()
   await expect(page.locator('article header').getByText('Contact')).toBeVisible()
   await expect(page.getByText(/This is a draft/)).toBeVisible()
+<<<<<<< Updated upstream
   await page.getByRole('link', { name: 'Edit', exact: true }).click()
   await expect(page.getByRole('progressbar')).toHaveCount(0)
   await expect(page.getByLabel('Name', { exact: true })).toBeVisible()
   await expect(page.locator('input[type=time]')).toHaveCount(2)
   await expect(page.getByPlaceholder(/Note \(optional/)).toBeVisible()
   await expect(button(page, 'Add person or group').first()).toBeVisible()
+=======
+  await button(page, 'Edit').click()
+  // Editing opens on an overview that reads like the downtime page; each step opens on its own.
+  const details = page.locator('section[data-step="0"]')
+  await expect(details.getByText(name, { exact: true })).toBeVisible()
+  await expect(details.getByText('nightly', { exact: true })).toBeVisible()
+  await expect(page.locator('section[data-step="1"]').getByText(/· 2h · roll back by\s*\d{2}:\d{2}/)).toBeVisible()
+  await expect(page.getByLabel('Name', { exact: true })).toHaveCount(0)
+  await expect(page.locator('section[data-step="2"]').getByText('Failover active')).toBeVisible()
+  await page.getByRole('button', { name: "Edit What's affected" }).click()
+  await expect(page.getByPlaceholder(/Note \(optional/)).toHaveValue('Failover active')
+  await button(page, 'Done').click()
+  await expect(page.getByPlaceholder(/Note \(optional/)).toHaveCount(0)
+  await step(page, 'Who needs to know')
+  await expect(button(page, '+ Add person or group').first()).toBeVisible()
+  await step(page, 'Schedule')
+  await expect(page.getByLabel('Start time')).toBeVisible()
+  await expect(page.getByLabel('Duration in minutes')).toBeVisible()
+  await step(page, 'Details')
+>>>>>>> Stashed changes
   await page.locator('#name').fill(name + ' revised')
   await save(page, true)
   await button(page, 'Publish & send emails').click()
@@ -379,8 +409,9 @@ test('dashboard filters a published plan by system and tag and remembers dark mo
   await expect(page.locator('html')).toHaveClass(/dark/)
 })
 
-test('invalid end time blocks sending and overnight preset moves the end to tomorrow', async ({ page }) => {
+test('invalid duration blocks sending and an overnight window ends tomorrow', async ({ page }) => {
   await plan(page, 'Overnight maintenance')
+<<<<<<< Updated upstream
   await button(page, 'Continue').click()
   const times = page.locator('input[type=time]')
   await times.first().fill('20:00')
@@ -396,6 +427,18 @@ test('invalid end time blocks sending and overnight preset moves the end to tomo
   await expect(times.first()).toHaveValue('22:00')
   await expect(times.last()).toHaveValue('06:00')
   await expect(page.getByText('Length: 8h')).toBeVisible()
+=======
+  await button(page, 'Next').click()
+  const duration = page.locator('#duration')
+  await duration.fill('0')
+  await expect(duration).toHaveAttribute('aria-invalid', 'true')
+  await button(page, 'Next').click()
+  await expect(duration).toBeFocused()
+  await expect(page).toHaveURL('/downtimes/new')
+  await page.locator('#start-time').fill('22:00')
+  await duration.fill('480')
+  await expect(page.locator('.schedule-result')).toContainText('06:00')
+>>>>>>> Stashed changes
   await save(page, true)
   await expect(page.getByText(/This is a draft/)).toBeVisible()
 })
@@ -550,6 +593,7 @@ test('Focus preserves steps on mobile and Pulse distinguishes responses from app
 
 test('time adjustments keep the chosen duration and validate cleared values', async ({ page }) => {
   await plan(page, 'Schedule adjustments')
+<<<<<<< Updated upstream
   await button(page, 'Schedule').click()
   const start = page.getByLabel('Starts', { exact: true })
   const end = page.getByLabel('Ends', { exact: true })
@@ -573,6 +617,23 @@ test('time adjustments keep the chosen duration and validate cleared values', as
   await expect(end).toHaveAttribute('aria-invalid', 'false')
   await button(page, 'Continue').click()
   await expect(button(page, 'Impact')).toHaveAttribute('aria-current', 'step')
+=======
+  await button(page, 'Next').click()
+  const start = page.locator('#start-time')
+  const result = page.locator('.schedule-result')
+  await page.locator('#starts').fill('2030-12-31')
+  await start.fill('23:45')
+  await page.locator('#duration').fill('30')
+  await expect(result).toContainText('1 Jan, 00:15')
+  await page.locator('#rollback').fill('20')
+  await expect(result).toContainText('31 Dec, 23:55')
+  await start.fill('20:00')
+  await expect(result).toContainText('31 Dec, 20:30')
+  await start.clear()
+  await expect(start).toHaveAttribute('aria-invalid', 'true')
+  await start.fill('20:00')
+  await expect(result).toContainText('20:30')
+>>>>>>> Stashed changes
 })
 
 test('slow saves show progress at top center and recover from an error without losing input', async ({ page }) => {
