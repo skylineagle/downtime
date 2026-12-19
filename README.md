@@ -90,23 +90,29 @@ Example edit using an existing user and a configured severity. New tag and targe
 
 ## Development
 
-Requires Go 1.27+, Bun and Docker (for the mail catcher). One command starts everything on your Tailscale IP:
+Requires Go 1.27+, Bun, Docker (for the mailboxes) and [portless](https://github.com/vercel-labs/portless) (`bun add -g portless`). One command starts everything for the current checkout:
 
 ```sh
 make dev
 ```
 
-| What | Where | Login |
-|---|---|---|
-| App | `http://<tailscale-ip>:5173` | any mock user, password `password` |
-| Mailbox (every email sent) | `http://<tailscale-ip>:8025` | – |
-| PocketBase dashboard | `http://<tailscale-ip>:5173/_/` | `admin@dev.local` / `devpassword123` |
+Every environment is named after its branch, so worktrees can run side by side. `main` has no prefix; a branch such as `feat/groups` becomes `feat-groups.`:
 
+| What | `main` | `feat/groups` | Login |
+|---|---|---|---|
+| App | `https://downtime.localhost` | `https://feat-groups.downtime.localhost` | any mock user, password `password` |
+| Mailbox (every email sent) | `https://downtime-mail.localhost` | `https://feat-groups.downtime-mail.localhost` | – |
+| PocketBase dashboard | `https://downtime-pocketbase.localhost/_/` | `https://feat-groups.downtime-pocketbase.localhost/_/` | `admin@dev.local` / `devpassword123` |
+
+- `make dev` prints the exact URLs. They include a port, such as `:1355`, unless the portless proxy runs on 443 (`portless proxy start`, asks for sudo).
+- With Tailscale up, the app and mailbox are also served on `http://<tailscale-ip>:<port>`, and email links use that address so they open on any of your devices. The ports come from the checkout's path and stay the same between runs unless something else takes them. Override the links with `APP_URL=... make dev`.
+- Each checkout has its own database in `server/pb_data`. A new worktree starts empty; fill it with `make seed`. Switching branches inside one checkout keeps the same database.
+- Running `make dev` again in a checkout that is already running prints its URLs. The running environment is described in `.dev/environment.json`. Restart it after switching branches to get the new name.
 - The mock directory stands in for AD/Outlook. Users: `nperetz`, `dlevi`, `okatz`, `ymizrahi`, `mcohen`, `afriedman` (all `@corp.local`). Groups: "IT Infra Managers", "Network Team".
 - Mailpit can't reply. `make reply TEXT="Yes, go ahead"` answers the newest approval email as its recipient; add `FROM=dana.levi@corp.local` to pick whose. The card shows up within a minute, or at once if you run `mail_replies` under **Settings → Crons** in the dashboard.
 - Noa Peretz is made an app admin. To pick someone else: `DEV_ADMIN_EMAIL=dana.levi@corp.local make dev`.
 - SMTP, the superuser and the app URL are set up by `server/dev.go` from `DEV_*` variables. These are dev only; production never sets them.
-- Localhost only, without Tailscale: `make dev-server` and `make dev-web`.
+- Localhost only, without Tailscale: `make dev-server` and `make dev-web` (fixed ports, one checkout at a time).
 - Demo data for looking at the app with real volume: `make seed` (60 downtimes across every status, 24 people, 8 groups, 30 systems). It only writes to this checkout's `server/pb_data`, needs `--dev` (the script passes it), and is compiled in only with `-tags devtools`, so production images don't include it. Run it again to get the same data back. `make seed ARGS=--reset` removes only the seeded rows (ids start with `seedx`). Seeded people use `@example.test`; the password for the app accounts is `password`.
 
 ### End-to-end tests

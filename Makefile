@@ -1,8 +1,8 @@
 .PHONY: dev reply dev-server dev-web build up seed
 
-# Server + web on your Tailscale IP (Ctrl+C stops both)
+# App, PocketBase and mailboxes for this branch, on their own URLs and ports (Ctrl+C stops all)
 dev:
-	./scripts/dev.sh
+	@bun scripts/dev.ts
 
 # Answer the newest approval email as its recipient (while `make dev` runs).
 #   make reply TEXT="No, month end" FROM=dana.levi@corp.local

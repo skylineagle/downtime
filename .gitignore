@@ -4,6 +4,7 @@ server/pb_public/
 server/pb_data/
 server/downtime
 *.local
+.dev/
 .env
 
 web/test-results/

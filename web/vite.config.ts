@@ -3,12 +3,13 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
+const pocketbaseUrl = process.env.POCKETBASE_URL ?? 'http://127.0.0.1:8090'
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': path.resolve(import.meta.dirname, './src') } },
   server: {
-    // PocketBase runs on :8090 in dev; the SPA calls it same-origin through this proxy.
-    proxy: { '/api': 'http://127.0.0.1:8090', '/_': 'http://127.0.0.1:8090' },
+    proxy: { '/api': pocketbaseUrl, '/_': pocketbaseUrl },
   },
   build: { outDir: '../server/pb_public', emptyOutDir: true },
 })
