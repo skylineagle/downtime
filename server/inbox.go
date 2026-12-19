@@ -2,7 +2,6 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
@@ -14,6 +13,7 @@ import (
 	"os"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/emersion/go-imap"
@@ -32,7 +32,6 @@ import (
 // read-only, so people can keep using it.
 
 const (
-	inboxEvery    = 30 * time.Second
 	inboxLookback = 14 * 24 * time.Hour // what a fresh start looks through; stored replies are skipped
 	inboxMaxBytes = 25 << 20
 	replyMaxRunes = 4000
@@ -64,40 +63,32 @@ type inbox struct {
 	cfg      inboxConfig
 	validity uint32
 	lastUID  uint32
+	busy     sync.Mutex
+	failing  bool
 }
 
 func registerInbox(app core.App, cfg inboxConfig) {
 	if cfg.Host == "" {
 		return
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	app.OnServe().BindFunc(func(e *core.ServeEvent) error {
-		go (&inbox{app: e.App, cfg: cfg}).run(ctx)
-		return e.Next()
-	})
-	app.OnTerminate().BindFunc(func(e *core.TerminateEvent) error { cancel(); return e.Next() })
+	// Listed in the dashboard under Settings -> Crons, where it can also be run by hand.
+	app.Cron().MustAdd("mail_replies", "* * * * *", (&inbox{app: app, cfg: cfg}).run)
 }
 
-func (b *inbox) run(ctx context.Context) {
-	tick := time.NewTicker(inboxEvery)
-	defer tick.Stop()
-	failing := false
-	for {
-		// Say it once when it breaks and once when it works again, not every half minute.
-		if err := b.poll(); err != nil {
-			if !failing {
-				b.app.Logger().Error("reading email replies failed", "host", b.cfg.Host, "error", err.Error())
-			}
-			failing = true
-		} else if failing {
-			b.app.Logger().Info("reading email replies works again", "host", b.cfg.Host)
-			failing = false
+func (b *inbox) run() {
+	if !b.busy.TryLock() { // a slow mail server: the last check is still going
+		return
+	}
+	defer b.busy.Unlock()
+	// Say it once when it breaks and once when it works again, not every minute.
+	if err := b.poll(); err != nil {
+		if !b.failing {
+			b.app.Logger().Error("reading email replies failed", "host", b.cfg.Host, "error", err.Error())
 		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-tick.C:
-		}
+		b.failing = true
+	} else if b.failing {
+		b.app.Logger().Info("reading email replies works again", "host", b.cfg.Host)
+		b.failing = false
 	}
 }
 

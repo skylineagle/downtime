@@ -86,6 +86,10 @@ const STR = {
     "declineReason.subject": "Decline reason: {dt}",
     "declineReason.heading": "Reason for the decline",
     "declineReason.intro": "{who} wrote:",
+    "replied.subject": "{who} replied by email: {dt}",
+    "replied.heading": "{who} replied by email",
+    "replied.intro": "read the reply and record what it means. It is waiting under \"Needs you\" in Downtime.",
+    replyBtn: "Open Downtime",
     "declineWithdrawn.subject": "Decline withdrawn: {dt}",
     "declineWithdrawn.heading": "The decline was withdrawn",
     "declineWithdrawn.intro": "{who}'s decline was taken back. Their answer is pending again, so there is nothing to decide for now.",
@@ -156,6 +160,10 @@ const STR = {
     "declineReason.subject": "סיבת הדחייה: {dt}",
     "declineReason.heading": "סיבת הדחייה",
     "declineReason.intro": "{who} כתב/ה:",
+    "replied.subject": "תשובה במייל מאת {who}: {dt}",
+    "replied.heading": "תשובה במייל מאת {who}",
+    "replied.intro": "יש לקרוא את התשובה ולרשום מה המשמעות שלה. היא ממתינה תחת \"מחכה לך\" במערכת ההשבתות.",
+    replyBtn: "פתיחת המערכת",
     "declineWithdrawn.subject": "הדחייה בוטלה: {dt}",
     "declineWithdrawn.heading": "הדחייה בוטלה",
     "declineWithdrawn.intro": "הדחייה של {who} בוטלה. התשובה ממתינה שוב, כך שכרגע אין מה להחליט.",
@@ -260,7 +268,7 @@ function emailHtml(o, lang) {
   const affectedMore = more > 0 ? `
 <p style="margin:10px 0 0;color:${mute};font-size:14px">${esc(t(lang, more === 1 ? "affectedMoreOne" : "affectedMore", { count: more }))}
 <a href="${esc(o.approveUrl || link)}" style="color:${ink}">${esc(t(lang, "affectedAll"))}</a></p>` : ""
-  const action = `<a class="action" href="${esc(o.approveUrl || link)}" style="display:inline-block;min-width:200px;text-align:center;padding:12px 28px;background:${btn};border-radius:8px;color:#fff;text-decoration:none;font-size:16px;font-weight:600">${esc(t(lang, o.approveUrl ? "approveBtn" : "viewBtn"))}</a>`
+  const action = `<a class="action" href="${esc(o.approveUrl || link)}" style="display:inline-block;min-width:200px;text-align:center;padding:12px 28px;background:${btn};border-radius:8px;color:#fff;text-decoration:none;font-size:16px;font-weight:600">${esc(t(lang, o.approveUrl ? "approveBtn" : o.button || "viewBtn"))}</a>`
   const note = (key) => `<p style="margin:10px 0 0;font-size:13px;color:${mute}">${esc(t(lang, key))}</p>`
   const clip = (v) => (v.length > 400 ? v.slice(0, 400).trimEnd() + "…" : v)
   const label = (key) => `<span style="color:${mute};font-size:13px;font-weight:600">${esc(t(lang, key))}</span>`
@@ -475,18 +483,18 @@ function notifyAll(d, kind, extra) {
   return n
 }
 
-// Email all admins (declines, unapproved at start time).
-function notifyAdmins(d, kind, vars) {
-  const admins = $app.findRecordsByFilter("users", "role = 'admin' && disabled != true", "", 0, 0)
+// Email all admins (declines, unapproved at start time), or only the ones given.
+function notifyAdmins(d, kind, vars, only, extra) {
+  const admins = only || $app.findRecordsByFilter("users", "role = 'admin' && disabled != true", "", 0, 0)
   for (const u of admins) {
     try {
       const lang = emailLang(u)
       const v = Object.assign({ dt: d.getString("name") }, vars || {})
-      send(u, t(lang, kind + ".subject", v), emailHtml({
+      send(u, t(lang, kind + ".subject", v), emailHtml(Object.assign({
         person: u.getString("name"), downtime: d.getString("name"), when: formatWhen(d, lang), span: spanOf(d, lang),
         affected: affectedList(d.id, lang), heading: t(lang, kind + ".heading", v), intro: t(lang, kind + ".intro", v),
         link: settings().appUrl + "/downtimes/" + d.id, quote: v.reason ? { text: v.reason } : null,
-      }, lang))
+      }, extra || {}), lang))
     } catch (err) {
       $app.logger().error("admin email failed", "kind", kind, "error", String(err))
     }
@@ -573,6 +581,18 @@ function setDecision(p, decision, via, recordedBy, reason) {
 }
 
 // ---------------------------------------------------------------- emailed replies
+
+// Tell whoever planned the downtime that a reply waits for them. Only admins can open the card,
+// so when the creator no longer is one, all admins are told instead.
+function notifyReply(r) {
+  const d = $app.findRecordById("downtimes", r.getString("downtime"))
+  const who = userById(findParticipant(r.getString("participant")).getString("user"))
+  const c = userById(d.getString("creator"))
+  const creator = c && c.getString("role") === "admin" && !c.getBool("disabled") ? [c] : null
+  notifyAdmins(d, "replied", {
+    who: (who && who.getString("name")) || r.getString("from_email"), reason: r.getString("text").slice(0, 1000),
+  }, creator, { link: settings().appUrl + "/", button: "replyBtn" })
+}
 
 // Close this person's waiting replies, up to and including one when given. A newer one that the
 // admin has not seen stays.
@@ -700,5 +720,5 @@ const isAdmin = (e) => !!e.auth && e.auth.getString("role") === "admin"
 
 module.exports = {
   settings, prefs, toDate, notify, notifyAll, notifyAdmins, log, recomputeStatus, setDecision,
-  undoDecision, resetApprovals, participantByToken, findParticipant, findDowntime, adminOnly, addReason, approvalView, handleReply, reopenReply, isAdmin, userById, OPEN, windowEnded,
+  undoDecision, resetApprovals, participantByToken, findParticipant, findDowntime, adminOnly, addReason, approvalView, handleReply, reopenReply, notifyReply, isAdmin, userById, OPEN, windowEnded,
 }

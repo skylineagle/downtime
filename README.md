@@ -47,7 +47,7 @@ make dev
 | PocketBase dashboard | `http://<tailscale-ip>:5173/_/` | `admin@dev.local` / `devpassword123` |
 
 - The mock directory stands in for AD/Outlook. Users: `nperetz`, `dlevi`, `okatz`, `ymizrahi`, `mcohen`, `afriedman` (all `@corp.local`). Groups: "IT Infra Managers", "Network Team".
-- Mailpit can't reply. `make reply TEXT="Yes, go ahead"` answers the newest approval email as its recipient; add `FROM=dana.levi@corp.local` to pick whose. The card shows up within 30 seconds.
+- Mailpit can't reply. `make reply TEXT="Yes, go ahead"` answers the newest approval email as its recipient; add `FROM=dana.levi@corp.local` to pick whose. The card shows up within a minute, or at once if you run `mail_replies` under **Settings → Crons** in the dashboard.
 - Noa Peretz is made an app admin. To pick someone else: `DEV_ADMIN_EMAIL=dana.levi@corp.local make dev`.
 - SMTP, the superuser and the app URL are set up by `server/dev.go` from `DEV_*` variables. These are dev only; production never sets them.
 - Localhost only, without Tailscale: `make dev-server` and `make dev-web`.
@@ -193,7 +193,7 @@ Checks after setup:
 
 ### Answers by email (IMAP)
 
-Approvers outside your network can't open the approval page, so they can answer by replying to the email. Downtime reads the mailbox those replies land in and shows each one to admins as a **Needs you** card, with the text and three choices: they approve, they decline, or it isn't an answer. An email never decides anything by itself. Recorded answers can be undone.
+Approvers outside your network can't open the approval page, so they can answer by replying to the email. Downtime reads the mailbox those replies land in and shows each one to admins as a **Needs you** card, with the text and three choices: they approve, they decline, or it isn't an answer. An email never decides anything by itself. Recorded answers can be undone. Whoever created the downtime is emailed when a reply arrives; if they are no longer an admin, all admins are.
 
 Set these in `.env` and restart. Without `IMAP_HOST`, nothing is read and the emails don't mention replying.
 
@@ -207,7 +207,7 @@ Set these in `.env` and restart. Without `IMAP_HOST`, nothing is read and the em
 | `REPLY_TO` | Address replies should go to, when it isn't the sender address. |
 
 - The address must accept mail **from outside** the organization, and the mailbox must allow IMAP with a username and password. On-prem Exchange has the IMAP4 service turned off by default. Exchange Online only accepts OAuth for IMAP, which isn't supported.
-- The mailbox is checked every 30 seconds and opened read-only: nothing is marked as read, moved or deleted.
+- The mailbox is checked every minute by the `mail_replies` job (dashboard → **Settings → Crons**, where you can also run it at once) and opened read-only: nothing is marked as read, moved or deleted.
 - A reply is matched by the email it answers, the approval link it quotes, or its sender. Out-of-office messages and bounces are skipped. Mail that fits no open request stays in the mailbox and is noted in the dashboard's **Logs**, so someone should still look there now and then.
 - Sender addresses can be faked. The card shows the address when it isn't the approver's own; check with the person when an answer looks odd.
 

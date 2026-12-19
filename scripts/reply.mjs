@@ -1,6 +1,6 @@
 // Answer the newest approval email in the dev mailbox, the way an outside approver's mail
 // program would: make reply TEXT="Yes, go ahead"   [FROM=someone@example.com]
-// FROM picks whose request to answer. The app shows the reply to admins within half a minute.
+// FROM picks whose request to answer. The app shows the reply to admins within a minute.
 import { spawnSync } from 'node:child_process'
 
 const text = process.env.TEXT || 'Yes, that works for us.'

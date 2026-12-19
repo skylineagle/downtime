@@ -188,6 +188,76 @@ func TestEmailReplyReachesAdmins(t *testing.T) {
 	}
 }
 
+func TestEmailReplyTellsTheCreator(t *testing.T) {
+	f := newReplyFixture(t)
+	var told []string
+	f.app.OnMailerSend().Bind(&hook.Handler[*core.MailerEvent]{Func: func(e *core.MailerEvent) error {
+		if strings.Contains(e.Message.Subject, "vendor@outside.example") {
+			told = append(told, e.Message.To[0].Address)
+			if !strings.Contains(e.Message.HTML, "not that night") {
+				t.Error("the notice doesn't quote the reply")
+			}
+		}
+		return e.Next()
+	}, Priority: -2})
+	creator, _ := f.user("planner@corp.local", "admin")
+	contact, _ := f.user("contact@corp.local", "admin")
+	d := f.downtime(time.Now().Add(48*time.Hour), "pending")
+	d.Set("creator", creator.Id)
+	d.Set("contact", contact.Id)
+	f.save(d)
+	u, _ := f.user("vendor@outside.example", "user")
+	f.approver(d, u)
+
+	f.receive("<t1@v>", "vendor@outside.example", "Re:", "<none>", "not that night")
+	if len(told) != 1 || told[0] != "planner@corp.local" {
+		t.Fatalf("told %v, want only the creator", told)
+	}
+	// A creator who can't open the card any more: every admin hears about it.
+	creator.Set("role", "viewer")
+	f.save(creator)
+	told = nil
+	f.receive("<t2@v>", "vendor@outside.example", "Re:", "<none>", "not that night either")
+	if len(told) != 2 || has(told, "planner@corp.local") {
+		t.Fatalf("told %v, want the two admins", told)
+	}
+}
+
+func TestInboxCronJob(t *testing.T) {
+	f := newReplyFixture(t)
+	find := func() bool {
+		for _, j := range f.app.Cron().Jobs() {
+			if j.Id() == "mail_replies" {
+				return true
+			}
+		}
+		return false
+	}
+	registerInbox(f.app, inboxConfig{})
+	if find() {
+		t.Fatal("the job runs without a mailbox")
+	}
+	registerInbox(f.app, f.b.cfg)
+	if !find() {
+		t.Fatal("no mail_replies job")
+	}
+	d := f.downtime(time.Now().Add(48*time.Hour), "pending")
+	u, _ := f.user("vendor@outside.example", "user")
+	f.approver(d, u)
+	raw := "From: vendor@outside.example\r\nMessage-ID: <c@v>\r\n\r\nyes"
+	if err := f.mb.CreateMessage(nil, time.Now(), strings.NewReader(raw)); err != nil {
+		t.Fatal(err)
+	}
+	for _, j := range f.app.Cron().Jobs() {
+		if j.Id() == "mail_replies" {
+			j.Run()
+		}
+	}
+	if n := len(f.replies()); n != 1 {
+		t.Fatalf("%d replies after the job ran", n)
+	}
+}
+
 func TestEmailReplyMatching(t *testing.T) {
 	f := newReplyFixture(t)
 	d := f.downtime(time.Now().Add(48*time.Hour), "pending")
