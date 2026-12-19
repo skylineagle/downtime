@@ -87,7 +87,7 @@ test('draft, edit, publish, find by tag, calendar, duplicate and delete', async 
   await save(page, true)
   await expect(page.locator('.win-back')).toContainText('45m rollback')
   await expect(page.getByRole('heading', { name: 'What it means' })).toBeVisible()
-  await expect(page.locator('dt').getByText('Contact')).toBeVisible()
+  await expect(page.locator('.d-contact').getByText('Contact')).toBeVisible()
   await expect(page.getByText(/This is a draft/)).toBeVisible()
   await button(page, 'Edit').click()
   // Editing opens on an overview that reads like the downtime page; each step opens on its own.

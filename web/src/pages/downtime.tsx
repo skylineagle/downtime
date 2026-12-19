@@ -5,6 +5,7 @@ import { Fragment, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Av, LoadError, Menu, Num, Quote, Scroller, SevDot, Skel, useStatusText, type MenuItem } from '@/components/bits'
 import { Icon, type IconName } from '@/components/icons'
+import { DowntimeContact } from '@/components/downtime-contact'
 import { GroupedPeople, InformedChips, Prose, SystemsList } from '@/components/downtime-view'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ActionSheets, useAttentionChoices, type SheetKind } from '@/components/downtime-actions'
@@ -45,6 +46,7 @@ function Detail({ d, failed }: { d: Downtime; failed: ReactNode }) {
   const [sheet, setSheet] = useState<SheetKind | null>(null)
   const [person, setPerson] = useState<Participant | null>(null)
   const { data: activity = [] } = useActivity(d.id)
+  const contact = d.expand?.contact ?? d.expand?.creator
   const aps = approvers(d)
   const systems = affected(d)
   const cancelled = d.status === 'cancelled' ? activity.find((a) => a.type === 'cancelled') : undefined
@@ -73,10 +75,11 @@ function Detail({ d, failed }: { d: Downtime; failed: ReactNode }) {
         </div>
         {failed}
 
-        {/* In reading order. On a wide screen the approvals move beside the rest, level with the name. */}
+        {/* In reading order. On a wide screen the approvals move beside the rest, level with the contact. */}
         <div className="d-grid">
           <div className="d-story">
             <header className="d-head">
+              {contact && <DowntimeContact contact={contact} subject={d.name} />}
               <h1 className="d-title"><bdi>{d.name}</bdi></h1>
               <div className="d-key">
                 <div className="d-when" role="group" aria-label={t('x.when')}>
@@ -86,7 +89,7 @@ function Detail({ d, failed }: { d: Downtime; failed: ReactNode }) {
                 </div>
                 <div className="d-side">
                   <BigStatus d={d} />
-                  <ContactAndTags d={d} />
+                  <Tags d={d} />
                 </div>
               </div>
             </header>
@@ -185,33 +188,14 @@ function BigStatus({ d }: { d: Downtime }) {
   )
 }
 
-/** Who to ask, then the tags, on one line. The words for each are for screen readers only. */
-function ContactAndTags({ d }: { d: Downtime }) {
+function Tags({ d }: { d: Downtime }) {
   const { t } = useI18n()
-  const contact = d.expand?.contact ?? d.expand?.creator
   const tags = d.expand?.tags ?? []
-  if (!contact && !tags.length) return null
+  if (!tags.length) return null
   return (
-    <dl className="d-facts">
-      {contact && (
-        <div className="d-contact">
-          <dt className="sr">{t('detail.contact')}</dt>
-          <dd>
-            <Av name={contact.name} />
-            {contact.email ? (
-              <a href={`mailto:${contact.email}?subject=${encodeURIComponent(d.name)}`} title={contact.email}>
-                <bdi>{contact.name}</bdi><Icon name="mail" /><span className="sr" dir="ltr">{contact.email}</span>
-              </a>
-            ) : <bdi>{contact.name}</bdi>}
-          </dd>
-        </div>
-      )}
-      {tags.length > 0 && (
-        <div className="d-tags">
-          <dt className="sr">{t('form.tags')}</dt>
-          {tags.map((tg) => <dd key={tg.id} ><bdi>{tg.name}</bdi></dd>)}
-        </div>
-      )}
+    <dl className="d-tags">
+      <dt className="sr">{t('form.tags')}</dt>
+      {tags.map((tg) => <dd key={tg.id}><bdi>{tg.name}</bdi></dd>)}
     </dl>
   )
 }
