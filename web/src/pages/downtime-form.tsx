@@ -3,7 +3,6 @@ import { toast } from '@yusufceng1z/ding-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Av, LoadError, Num, SevDot, Skel } from '@/components/bits'
-import { DateTimeField, type TimeDraft } from '@/components/date-time'
 import { Facts, GroupedPeople, InformedChips, Prose, SystemsList, WhenLine } from '@/components/downtime-view'
 import {
   ensureUsers, PeopleChips, PeopleSheet, personFromUser, SystemCombo, TagInput, type CatalogItem, type PickedPerson,
@@ -74,9 +73,6 @@ function pickPeople(existing: Downtime | undefined, kind: 'approve' | 'inform'):
     .map((p) => personFromUser(p.expand!.user!, p.group_name || undefined))
 }
 
-const QUICK = [30, 60, 120, 240]
-const ROLLBACK = [0, 15, 30, 60]
-
 function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; copyId?: string; existing?: Downtime; defaultSeverity: string }) {
   const editing = !!id
   const navigate = useNavigate()
@@ -93,26 +89,37 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   const [name, setName] = useState(existing ? existing.name + (copyId ? (t('app') === 'השבתות' ? ' (עותק)' : ' (copy)') : '') : '')
   const [purpose, setPurpose] = useState(existing?.purpose ?? '')
   const [meaning, setMeaning] = useState(existing?.meaning ?? '')
-  const [rollback, setRollback] = useState(existing?.rollback_minutes ?? 0)
+  const [reserve, setReserve] = useState(String(existing?.rollback_minutes ?? 0))
   const [contact, setContact] = useState<PickedPerson | null>(() => {
     const u = existing ? existing.expand?.contact ?? existing.expand?.creator : me
     return u ? personFromUser(u) : null
   })
-  const [start, setStart] = useState<Date>(() => {
+  const [initialStart] = useState<Date>(() => {
     if (existing?.start && !copyId) return new Date(existing.start)
     const s = nextEvening()
     if (existing?.start) s.setHours(new Date(existing.start).getHours(), new Date(existing.start).getMinutes())
     return s
   })
-  const [end, setEnd] = useState<Date>(() => {
-    const len = existing?.start && existing.end ? new Date(existing.end).getTime() - new Date(existing.start).getTime() : 2 * 3600_000
-    if (existing?.end && !copyId) return new Date(existing.end)
-    return new Date(start.getTime() + len)
+  const [day, setDay] = useState(() => f.date(initialStart, 'yyyy-MM-dd'))
+  const [time, setTime] = useState(() => f.hm(initialStart))
+  const [duration, setDuration] = useState(() => {
+    if (!existing?.start || !existing.end) return '120'
+    return String(Math.round((Date.parse(existing.end) - Date.parse(existing.start)) / 60000))
   })
-  // What was typed when it isn't a date and time. start/end are stale until it is corrected.
-  const [startDraft, setStartDraft] = useState<TimeDraft | null>(null)
-  const [endDraft, setEndDraft] = useState<TimeDraft | null>(null)
-  const timesTyped = !startDraft && !endDraft
+  const minutes = Number(duration)
+  const rollback = Number(reserve)
+  const localStart = new Date(`${day}T${time}`)
+  // A local time in a daylight-saving gap is silently shifted forward by Date.
+  const timesTyped = Number.isFinite(localStart.getTime()) && f.hm(localStart) === time && f.date(localStart, 'yyyy-MM-dd') === day
+  // Keep the original instant on unrelated edits, including repeated times when DST ends.
+  const sameStart = day === f.date(initialStart, 'yyyy-MM-dd') && time === f.hm(initialStart)
+  const start = timesTyped && !sameStart ? localStart : initialStart
+  const finish = new Date(start.getTime() + minutes * 60000)
+  const validLength = Number.isInteger(minutes) && minutes > 0 && Number.isFinite(finish.getTime()) && finish.getFullYear() <= 9999
+  const originalEnd = existing?.end && !copyId && sameStart ? new Date(existing.end) : null
+  const keepEnd = originalEnd && Math.round((originalEnd.getTime() - start.getTime()) / 60000) === minutes
+  const end = keepEnd ? originalEnd : validLength ? finish : start
+  const validReserve = reserve !== '' && Number.isInteger(rollback) && rollback >= 0
   const [rows, setRows] = useState<AffectedRow[]>(() => initialRows(existing, copyId, defaultSeverity))
   const [tagNames, setTagNames] = useState<string[]>(() => existing?.expand?.tags?.map((tg) => tg.name) ?? [])
   const [approvers, setApprovers] = useState<PickedPerson[]>(() => pickPeople(existing, 'approve'))
@@ -125,11 +132,6 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   }, [openRow])
   const formRef = useRef<HTMLFormElement>(null)
 
-  const setStartKeep = (s: Date) => {
-    const len = end.getTime() - start.getTime()
-    setStart(s)
-    if (len > 0 && !endDraft) setEnd(new Date(s.getTime() + len))
-  }
   const updateRow = (key: string, patch: Partial<AffectedRow>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)))
 
   // Known target ids for suggestions and overlap checks.
@@ -166,27 +168,11 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   const inList = (list: PickedPerson[], gName: string, members: { email: string }[]) =>
     members.length > 0 && members.every((m) => list.some((p) => normalizeEmail(p.email) === normalizeEmail(m.email))) || list.some((p) => p.group === gName)
 
-  const minutes = timesTyped ? Math.round((end.getTime() - start.getTime()) / 60000) : 0
-  const quick = (m: number | 'night') => {
-    setEndDraft(null)
-    if (m === 'night') {
-      setStartDraft(null)
-      const s = new Date(start)
-      s.setHours(22, 0, 0, 0)
-      const e = new Date(s)
-      e.setDate(e.getDate() + 1)
-      e.setHours(6, 0, 0, 0)
-      setStart(s)
-      setEnd(e)
-    } else setEnd(new Date(start.getTime() + m * 60000))
-  }
-  const night = start.getHours() === 22 && start.getMinutes() === 0 && end.getHours() === 6 && end.getMinutes() === 0 && minutes > 0 && minutes < 1440
-
   const filled = rows.filter((r) => r.target.trim())
   const needsTarget = (row: AffectedRow) => !!row.note.trim() && !row.target.trim()
   const errors = {
     name: !name.trim() ? t('form.needName') : '',
-    times: !timesTyped ? t('form.badTime') : !(end > start) ? t('form.needTimes') : '',
+    times: !timesTyped ? t('form.enterStart') : !validLength ? t('form.enterLength') : !validReserve ? t('form.enterReserve') : '',
     systems: rows.some(needsTarget) ? t('form.needTarget') : filled.some((r) => !r.severity) ? t('form.needSeverity') : '',
   }
   const isDraft = !editing || existing?.status === 'draft'
@@ -359,7 +345,14 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   const err = (k: keyof typeof errors, s: Step, idAttr: string) => triedOn(s) && errors[k] ? <p className="ferr" id={idAttr} role="alert">{errors[k]}</p> : null
   const title = t(editing ? 'form.editTitle' : copyId ? 'form.copyTitle' : 'form.newTitle')
   const back = editing ? `/downtimes/${id}` : copyId ? `/downtimes/${copyId}` : '/'
-  const rbBy = rollback > 0 && minutes > 0 ? f.hm(new Date(end.getTime() - rollback * 60000)) : null
+  const scheduleTime = (date: Date) => f.date(date, 'd MMM, HH:mm')
+  const rbBy = scheduleTime(new Date(end.getTime() - (rollback <= minutes && validReserve ? rollback : 0) * 60000))
+  const scheduleField = (label: string, invalid: boolean) => ({
+    'aria-label': label,
+    'aria-invalid': invalid,
+    'aria-describedby': invalid ? 'time-error' : undefined,
+    dir: 'ltr',
+  })
   const nameBad = triedOn(0) && !!errors.name
   const timesBad = !!errors.times
   const peopleLine = editing && existing?.status !== 'draft' ? t('form.summaryEdit')
@@ -407,47 +400,29 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   )
 
   const editSchedule = (
-    <>
-      <div className="f2">
-        <div className={`f ${timesBad && timesTyped ? 'bad' : ''}`}>
-          <label htmlFor="starts">{t('form.starts')}</label>
-          <DateTimeField id="starts" label={t('form.starts')} value={start} onChange={setStartKeep} draft={startDraft} onDraft={setStartDraft} describedBy={startDraft ? 'time-error' : undefined} />
+    <div className="schedule-sentence">
+      <p>
+        <span>{t('form.onDay')} <input id="starts" type="date" value={day} max="9999-12-31"
+          {...scheduleField(t('form.startDate'), !day)} onChange={(e) => setDay(e.target.value)} /></span>{' '}
+        <span>{t('form.atTime')} <input id="start-time" type="time" value={time}
+          {...scheduleField(t('form.startTime'), !time || (!!day && !timesTyped))} onChange={(e) => setTime(e.target.value)} /></span>
+        {t('form.scheduleFor')}{' '}
+        <span><input id="duration" type="number" min={1} inputMode="numeric" value={duration}
+          {...scheduleField(t('form.durationMinutes'), !validLength)} onChange={(e) => setDuration(e.target.value)} /> {t('form.durationUnit')}.</span>
+      </p>
+      <p>
+        {t('form.rollbackTimeWillBe')}{' '}
+        <span><input id="rollback" type="number" min={0} inputMode="numeric" value={reserve}
+          {...scheduleField(t('form.rollbackCustom'), !validReserve)} onChange={(e) => setReserve(e.target.value)} /> {t('form.durationUnit')}.</span>
+      </p>
+      {timesBad ? <p className="ferr" id="time-error" role="alert">{errors.times}</p> : (
+        <div className="schedule-result" aria-live="polite">
+          <span>{t('form.ends')} <bdi className="num">{scheduleTime(end)}</bdi></span>
+          {rollback > minutes ? <span className="warn">{t('form.rollbackTooLong')}</span>
+            : rollback > 0 && <span>{t('form.rollbackBy', { time: rbBy })}</span>}
         </div>
-        <div className={`f ${timesBad && timesTyped ? 'bad' : ''}`}>
-          <label htmlFor="ends">{t('form.ends')}</label>
-          <DateTimeField id="ends" label={t('form.ends')} value={end} onChange={setEnd} draft={endDraft} onDraft={setEndDraft}
-            invalid={timesBad && timesTyped} describedBy={endDraft || (timesBad && timesTyped) ? 'time-error' : undefined} />
-        </div>
-      </div>
-      {timesBad && <p className="ferr" id="time-error" role="alert">{errors.times}</p>}
-      <div className="lenrow">
-        <span className="lenv" aria-live="polite">{t('form.length', { len: minutes > 0 ? f.duration(minutes) : '—' })}</span>
-        <span className="muted">{t('form.quick')}</span>
-        {QUICK.map((m) => (
-          <button key={m} type="button" className={`pill ${minutes === m ? 'on' : ''}`} aria-pressed={minutes === m} onClick={() => quick(m)}>
-            <Num>{f.duration(m)}</Num>
-          </button>
-        ))}
-        <button type="button" className={`pill ${night ? 'on' : ''}`} aria-pressed={night} onClick={() => quick('night')}>{t('form.allNight')}</button>
-      </div>
-      <div className="f">
-        <span id="rb-label">{t('form.rollback')}</span>
-        <div className="inline-row" role="group" aria-labelledby="rb-label">
-          {ROLLBACK.map((m) => (
-            <button key={m} type="button" className={`pill ${rollback === m ? 'on' : ''}`} aria-pressed={rollback === m} onClick={() => setRollback(m)}>
-              {m ? <><Num>{m}</Num> {t('x.min')}</> : t('form.rollbackNone')}
-            </button>
-          ))}
-          <input id="rollback" className="mini" type="number" min={0} step={5} inputMode="numeric" aria-label={t('form.rollbackCustom')}
-            placeholder={t('x.other')} value={ROLLBACK.includes(rollback) ? '' : rollback}
-            onChange={(e) => setRollback(Math.max(0, Math.round(Number(e.target.value) || 0)))} />
-        </div>
-        <p className={`hint ${rollback > minutes && minutes > 0 ? 'warn' : ''}`} aria-live="polite">
-          {rollback > minutes && minutes > 0 ? t('form.rollbackTooLong')
-            : rbBy ? <>{t('form.rollbackBy', { time: '' }).replace(/\.$/, '')}<Num>{rbBy}</Num>.</> : t('form.rollbackHint')}
-        </p>
-      </div>
-    </>
+      )}
+    </div>
   )
 
   // Finished steps are drawn with the downtime page's own pieces, so the summary is what the page will show.
