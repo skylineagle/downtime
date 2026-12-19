@@ -1,3 +1,6 @@
+import { textButton, searchField, listRow, filterSelect } from '@/components/ui/control-styles'
+import { Input, Select } from '@/components/ui/input'
+import { Button } from '@/components/ui/button'
 import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { LoadError, SearchIcon, Skel, StatusPill } from '@/components/bits'
@@ -6,7 +9,6 @@ import { NeedsYou } from '@/components/needs-you'
 import { useNow } from '@/hooks/use-now'
 import { isAdmin, useUser } from '@/lib/auth'
 import { useFormat, useI18n } from '@/lib/i18n'
-import './dashboard.css'
 import { affected, approvers, type Downtime } from '@/lib/pb'
 import { useDowntimes } from '@/lib/queries'
 
@@ -29,6 +31,11 @@ function inTab(d: Downtime, tab: TabKey, now: number) {
 }
 
 const startTime = (d: Downtime) => (d.start ? new Date(d.start).getTime() : Infinity)
+
+const twoColumns = `home-two [@media(min-width:61.25em)]:max-w-none [@media(min-width:61.25em)]:grid
+  [@media(min-width:61.25em)]:items-center
+  [@media(min-width:61.25em)]:grid-cols-[minmax(0,_1fr)_auto_clamp(3rem,_5vw,_4.5rem)_clamp(21.25rem,_34%,_30rem)]
+  [@media(min-width:61.25em)]:grid-rows-[auto_auto_auto_auto_1fr] [@media(min-width:61.25em)]:[&_.fsel]:max-w-37.5`
 
 export default function DashboardPage() {
   const user = useUser()
@@ -84,19 +91,23 @@ export default function DashboardPage() {
   }
 
   let empty
-  if (searching) empty = <><p>{t('x.noMatch', { q: q.trim() })}</p><button className="link" onClick={() => setQ('')}>{t('x.clearSearch')}</button></>
-  else if (system || tag) empty = <><p>{t('dash.empty')}</p><button className="link" onClick={() => { setSystem(''); setTag('') }}>{t('x.clearFilters')}</button></>
-  else empty = <><p>{t(`x.empty.${tab}`)}</p>{admin && tab !== 'past' && <Link className="btn" to="/downtimes/new">+ {t('nav.plan')}</Link>}</>
+  if (searching) empty = <><p>{t('x.noMatch', { q: q.trim() })}</p><button className={textButton} onClick={() => setQ('')}>{t('x.clearSearch')}</button></>
+  else if (system || tag) empty = <><p>{t('dash.empty')}</p><button className={textButton} onClick={() => { setSystem(''); setTag('') }}>{t('x.clearFilters')}</button></>
+  else empty = <><p>{t(`x.empty.${tab}`)}</p>{admin && tab !== 'past' && <Button asChild><Link to="/downtimes/new">+ {t('nav.plan')}</Link></Button>}</>
 
   return (
-    <div className={`page home ${side ? 'home-two' : ''}`}>
-      <header className="greet">
+    <div className={`page home ${side ? twoColumns : ''}`}>
+      <header className="greet [&_h1]:[font:var(--h1)] [&_h1]:tracking-[var(--h1ls)] [&_h1]:text-balance [&_h1]:wrap-anywhere
+        [@media(max-width:47.5em)]:[&_h1]:text-[1.5625rem]
+        [@media(min-width:61.25em)]:[.home-two>&]:[grid-column:1_/_-1] [@media(min-width:61.25em)]:[.home-two>&]:mb-9">
         <h1>{greeting}</h1>
-        <p className="summary">
+        <p className="summary mt-2.5 text-(--mute) flex flex-wrap items-center gap-y-1">
           {stats.map(([k, n], i) => (
             <span key={k} className="contents">
-              {i > 0 && <span className="sep" aria-hidden="true">·</span>}
-              <button type="button" className={`stat ${n ? '' : 'zero'}`} disabled={!known} onClick={() => showStat(k)}>
+              {i > 0 && <span className="sep text-(--line2) mx-[0.375rem]" aria-hidden="true">·</span>}
+              <button type="button" className={`stat text-(--ink2) rounded-[0.25rem] [transition:color_0.15s] [&_b]:font-[600] [&_b]:text-(--ink)
+                hover:text-(--ink) hover:underline hover:underline-offset-[0.1875rem] hover:decoration-(--line2)
+                [&.zero]:text-(--mute) [&.zero]:font-[400] [&.zero_b]:text-(--mute) [&.zero_b]:font-[400] ${n ? '' : 'zero'}`} disabled={!known} onClick={() => showStat(k)}>
                 <b className="num">{known ? n : '–'}</b> {t(`x.stat.${k}`)}
               </button>
             </span>
@@ -106,47 +117,66 @@ export default function DashboardPage() {
 
       <LoadError q={downtimes} text={t('load.schedule')} />
 
-      <label className="search home-search">
-        <span className="sr">{t('common.search')}</span>
+      <label className={`${searchField} home-search mt-6 [@media(min-width:61.25em)]:[.home-two>&]:[grid-area:4_/_1] [@media(min-width:61.25em)]:[.home-two>&]:m-0`}>
+        <span className="sr absolute w-[1px] h-[1px] overflow-hidden [clip:rect(0_0_0_0)] whitespace-nowrap">{t('common.search')}</span>
         <SearchIcon />
-        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('dash.searchPh')} aria-label={t('dash.searchPh')} autoComplete="off" />
+        <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('dash.searchPh')} aria-label={t('dash.searchPh')} autoComplete="off" />
       </label>
 
       {/* Where it sits above the list, it makes way for search results. Hidden, not unmounted: the deck keeps its place. */}
       {side && (
-        <div className={`needs-slot ${searching ? 'off' : ''}`}>
-          {known ? <NeedsYou data={data} now={now} /> : downtimes.isPending && <div className="needs"><Skel h={232} /></div>}
+        <div className={`needs-slot [@media(max-width:61.1875em)]:[&.off]:hidden [@media(min-width:61.25em)]:[grid-area:3_/_4_/_6_/_5]
+          [@media(min-width:61.25em)]:[align-self:start] [@media(min-width:61.25em)]:sticky
+          [@media(min-width:61.25em)]:[top:calc(var(--shell-h)_+_0.5rem)] [@media(min-width:61.25em)]:min-w-0
+          [@media(min-width:61.25em)]:[&_.needs]:m-0 ${searching ? 'off' : ''}`}>
+          {known ? <NeedsYou data={data} now={now} /> : downtimes.isPending && <div className="needs mt-8 [container:needs_/_inline-size]"><Skel h={232} /></div>}
         </div>
       )}
 
-      <section className="list" aria-labelledby="list-h">
-        <h2 className="sec-h" id="list-h">{t('nav.downtimes')}</h2>
-        <div className="tools">
+      <section className="list mt-12 [@media(min-width:61.25em)]:[.home-two>&]:contents
+        [@media(min-width:61.25em)]:[.home-two>&>.sec-h]:[grid-area:3_/_1_/_4_/_3]
+        [@media(min-width:61.25em)]:[.home-two>&>.sec-h]:min-h-8.5
+        [@media(min-width:61.25em)]:[.home-two>&>.sec-h]:[margin:0_0_0.5rem]
+        [@media(min-width:61.25em)]:[.home-two>&>.sec-h]:flex
+        [@media(min-width:61.25em)]:[.home-two>&>.sec-h]:items-center
+        [@media(min-width:61.25em)]:[.home-two>&>.tools]:[grid-area:4_/_2]
+        [@media(min-width:61.25em)]:[.home-two>&>.tools]:flex-nowrap
+        [@media(min-width:61.25em)]:[.home-two>&>.tools]:m-0
+        [@media(min-width:61.25em)]:[.home-two>&>.tools:not(:empty)]:ms-2 [&_.r-when]:whitespace-nowrap
+        [&_.r-when]:overflow-hidden [&_.r-when]:text-ellipsis" aria-labelledby="list-h">
+        <h2 className="sec-h [font:600_0.9375rem/1.4_var(--sans)] text-(--ink) [margin:0_0_0.75rem]" id="list-h">{t('nav.downtimes')}</h2>
+        <div className="tools flex gap-2 items-center mb-2 flex-wrap">
           {systems.length > 0 && (
-            <select className={`fsel ${system ? 'set' : ''}`} aria-label={t('dash.allSystems')} value={system} onChange={(e) => setSystem(e.target.value)}>
+            <Select className={`${filterSelect} ${system ? 'set' : ''}`} aria-label={t('dash.allSystems')} value={system} onChange={(e) => setSystem(e.target.value)}>
               <option value="">{t('dash.allSystems')}</option>
               {systems.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-            </select>
+            </Select>
           )}
           {tags.length > 0 && (
-            <select className={`fsel ${tag ? 'set' : ''}`} aria-label={t('dash.allTags')} value={tag} onChange={(e) => setTag(e.target.value)}>
+            <Select className={`${filterSelect} ${tag ? 'set' : ''}`} aria-label={t('dash.allTags')} value={tag} onChange={(e) => setTag(e.target.value)}>
               <option value="">{t('dash.allTags')}</option>
               {tags.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-            </select>
+            </Select>
           )}
         </div>
-        <div className="list-body" ref={listRef}>
-        <div className="tabs" role="tablist" aria-label={t('nav.downtimes')}>
+        <div className="list-body [@media(min-width:61.25em)]:[.home-two>.list>&]:[grid-area:5_/_1_/_6_/_3]
+          [@media(min-width:61.25em)]:[.home-two>.list>&]:[align-self:start]
+          [@media(min-width:61.25em)]:[.home-two>.list>&]:min-w-0
+          [@media(min-width:61.25em)]:[.home-two>.list>&]:[scroll-margin-top:7.5rem]" ref={listRef}>
+        <div className="tabs flex gap-5.5 [border-bottom:1px_solid_var(--line)] overflow-x-auto [scrollbar-width:none] mt-2" role="tablist" aria-label={t('nav.downtimes')}>
           {tabs.map((k) => (
-            <button key={k} type="button" role="tab" className="tab" aria-selected={!searching && tab === k}
+            <button key={k} type="button" role="tab" className="tab py-2.5 px-0 text-(--mute) text-[0.9375rem] [border-bottom:2px_solid_transparent] mb-[-1px] whitespace-nowrap
+              [transition:color_0.15s,_border-color_0.2s] hover:text-(--ink) [&.on]:text-(--ink) [&.on]:border-(--ink)
+              [&.on]:font-[500] [&[aria-selected=true]]:text-(--ink) [&[aria-selected=true]]:border-(--ink)
+              [&[aria-selected=true]]:font-[500]" aria-selected={!searching && tab === k}
               onClick={() => { setTab(k); setQ('') }}>
               {t(`dash.tab.${k}`)}
             </button>
           ))}
         </div>
         {searching && (
-          <p className="searching" role="status">
-            {t('x.searchAll', { n: list.length })} <button className="link sm" onClick={() => setQ('')}>{t('x.clearSearch')}</button>
+          <p className="searching text-[0.875rem] text-(--mute) [padding:0.75rem_0_0]" role="status">
+            {t('x.searchAll', { n: list.length })} <button className={`${textButton} sm`} onClick={() => setQ('')}>{t('x.clearSearch')}</button>
           </p>
         )}
         {downtimes.isPending ? (
@@ -154,7 +184,7 @@ export default function DashboardPage() {
         ) : list.length ? (
           <ol className="rows">{list.map((d) => <Row key={d.id} d={d} />)}</ol>
         ) : known && (
-          <div className="empty">{empty}</div>
+          <div className="empty py-12 px-0 text-(--mute) text-center grid gap-3 [justify-items:center]">{empty}</div>
         )}
         </div>
       </section>
@@ -171,7 +201,7 @@ export function Row({ d }: { d: Downtime }) {
   const now = Date.now()
   const meta: React.ReactNode[] = []
   if (aps.length && !['draft', 'cancelled', 'finished'].includes(d.status)) meta.push(t('dash.approvedCount', { ok, of: aps.length }))
-  if (no && !['cancelled', 'finished'].includes(d.status)) meta.push(<span className="neg">{t('dash.declinedCount', { n: no })}</span>)
+  if (no && !['cancelled', 'finished'].includes(d.status)) meta.push(<span className="neg text-(--danger)">{t('dash.declinedCount', { n: no })}</span>)
   if (d.status === 'started') meta.push(t('dash.endsRel', { rel: f.relative(d.end) }))
   else if (d.start && startTime(d) > now && !['cancelled', 'draft', 'postponed'].includes(d.status)) meta.push(t('dash.startsRel', { rel: f.relative(d.start) }))
   const systems = affected(d)
@@ -180,15 +210,18 @@ export function Row({ d }: { d: Downtime }) {
     : systems[0]?.expand?.target?.name
   return (
     <li>
-      <Link to={`/downtimes/${d.id}`} className={`row st-${d.status}`}>
-        <span className="r-main">
-          <b className="r-name"><bdi>{d.name}</bdi></b>
-          <span className="r-when"><When d={d} />{sys && <><span className="sep">·</span><bdi>{sys}</bdi></>}</span>
+      <Link to={`/downtimes/${d.id}`} className={`${listRow} st-${d.status}`}>
+        <span className="flex flex-col min-w-0 gap-[1px]">
+          <b className="r-name font-[500] wrap-anywhere [.st-cancelled_&]:line-through [.st-cancelled_&]:decoration-(--mute) [.st-cancelled_&]:text-(--mute)"><bdi>{d.name}</bdi></b>
+          <span className="r-when text-(--mute) text-[0.875rem] [&_.sep]:mx-[0.25rem] [.groups_.rows_&]:whitespace-nowrap
+            [.groups_.rows_&]:overflow-hidden [.groups_.rows_&]:text-ellipsis"><When d={d} />{sys && <><span className="sep text-(--line2) mx-[0.375rem]">·</span><bdi>{sys}</bdi></>}</span>
         </span>
-        <span className="r-side">
+        <span className="r-side text-end flex flex-col items-end gap-[2px] text-[0.875rem] [@media(max-width:43.75em)]:flex-row
+          [@media(max-width:43.75em)]:flex-wrap [@media(max-width:43.75em)]:items-center
+          [@media(max-width:43.75em)]:[gap:2px_0.625rem] [@media(max-width:43.75em)]:text-start">
           <StatusPill d={d} />
           {meta.length > 0 && (
-            <span className="r-meta">
+            <span className="text-mute text-[0.84375rem]">
               {meta.map((m, i) => <span key={i}>{i > 0 && ' · '}{m}</span>)}
             </span>
           )}

@@ -1,3 +1,6 @@
+import { textButton, iconButton, segmentedControl, fieldGroup, pageHeading, chipStyles, buttonRow } from '@/components/ui/control-styles'
+import { Input, Select } from '@/components/ui/input'
+import { Button } from '@/components/ui/button'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from '@yusufceng1z/ding-react'
 import { ClientResponseError } from 'pocketbase'
@@ -28,17 +31,27 @@ export default function SettingsPage() {
 
   return (
     <div className="page settings">
-      <header className="pagehead">
+      <header className={pageHeading}>
         <h1>{welcome ? t('set.welcome', { name: user?.name?.split(' ')[0] ?? '' }) : t('set.title')}</h1>
-        {welcome && <p className="muted">{t('set.welcomeText')}</p>}
+        {welcome && <p className="muted text-(--mute)">{t('set.welcomeText')}</p>}
       </header>
-      <div className="setgrid">
-        <nav className="subnav" aria-label={t('set.title')}>
+      <div className="setgrid grid grid-cols-[11.25rem_1fr] gap-12 [@media(max-width:43.75em)]:grid-cols-[1fr] [@media(max-width:43.75em)]:gap-5">
+        <nav className="subnav flex flex-col gap-[2px] [&_button]:text-start [&_button]:py-[0.4375rem] [&_button]:px-3
+          [&_button]:rounded-(--r) [&_button]:text-(--mute) [&_button]:text-[0.9375rem] [&_button:hover]:text-(--ink)
+          [&_button.on]:text-(--ink) [&_button.on]:bg-(--soft) [&_button.on]:font-[500]
+          [@media(max-width:43.75em)]:flex-row [@media(max-width:43.75em)]:overflow-x-auto
+          [@media(max-width:43.75em)]:[scrollbar-width:none] [@media(max-width:43.75em)]:[margin-inline:-1.125rem]
+          [@media(max-width:43.75em)]:px-[0.875rem] [@media(max-width:43.75em)]:[border-bottom:1px_solid_var(--line)]
+          [@media(max-width:43.75em)]:[&_button]:whitespace-nowrap [@media(max-width:43.75em)]:[&_button]:rounded-[0]
+          [@media(max-width:43.75em)]:[&_button]:[background:none]!
+          [@media(max-width:43.75em)]:[&_button]:[border-bottom:2px_solid_transparent]
+          [@media(max-width:43.75em)]:[&_button]:py-2 [@media(max-width:43.75em)]:[&_button]:px-2.5
+          [@media(max-width:43.75em)]:[&_button.on]:border-(--ink)" aria-label={t('set.title')}>
           {tabs.map(([k, l]) => (
             <button key={k} type="button" className={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => go(k)}>{t(l)}</button>
           ))}
         </nav>
-        <section className="setbody">
+        <section className="setbody max-w-[32.5rem] min-w-0 [&_h2]:[font:var(--h2)] [&_h2]:mb-1 [&>.muted]:mb-5.5">
           {tab === 'reminders' && <Reminders />}
           {tab === 'language' && <Language />}
           {tab === 'password' && <Password />}
@@ -72,17 +85,17 @@ function Password() {
   return (
     <form onSubmit={save} noValidate>
       <h2>{t(user?.password_set ? 'set.passwordChange' : 'set.password')}</h2>
-      <p className="muted">{t('set.passwordText')}</p>
-      <div className={`f ${err ? 'bad' : ''}`}>
+      <p className="muted text-(--mute)">{t('set.passwordText')}</p>
+      <div className={`${fieldGroup} ${err ? 'bad' : ''}`}>
         <label htmlFor="pw1">{t('set.newPassword')}</label>
-        <input id="pw1" type="password" autoComplete="new-password" dir="ltr" value={pw} onChange={(e) => setPw(e.target.value)} aria-invalid={!!err || undefined} />
+        <Input id="pw1" type="password" autoComplete="new-password" dir="ltr" value={pw} onChange={(e) => setPw(e.target.value)} aria-invalid={!!err || undefined} />
       </div>
-      <div className={`f ${err ? 'bad' : ''}`}>
+      <div className={`${fieldGroup} ${err ? 'bad' : ''}`}>
         <label htmlFor="pw2">{t('set.repeat')}</label>
-        <input id="pw2" type="password" autoComplete="new-password" dir="ltr" value={pw2} onChange={(e) => setPw2(e.target.value)} aria-invalid={!!err || undefined} aria-describedby={err ? 'pwerr' : undefined} />
+        <Input id="pw2" type="password" autoComplete="new-password" dir="ltr" value={pw2} onChange={(e) => setPw2(e.target.value)} aria-invalid={!!err || undefined} aria-describedby={err ? 'pwerr' : undefined} />
       </div>
-      {err && <p className="ferr" id="pwerr" role="alert">{err}</p>}
-      <button className="btn primary" disabled={!!busy || !pw}>{t('common.save')}</button>
+      {err && <p className="ferr text-(--danger) text-[0.875rem] [margin:-2px_0_0.5rem] empty:hidden" id="pwerr" role="alert">{err}</p>}
+      <Button variant="default" disabled={!!busy || !pw}>{t('common.save')}</Button>
     </form>
   )
 }
@@ -96,8 +109,8 @@ function Language() {
   return (
     <>
       <h2>{t('set.language')}</h2>
-      <p className="muted">{t('set.languageText')}</p>
-      <div className="seg big" role="group" aria-label={t('set.language')}>
+      <p className="muted text-(--mute)">{t('set.languageText')}</p>
+      <div className={`${segmentedControl} big [.seg&_button]:py-2 [.seg&_button]:px-5 [.seg&_button]:text-[0.96875rem]`} role="group" aria-label={t('set.language')}>
         {(['en', 'he'] as const).map((l) => (
           <button key={l} type="button" lang={l} aria-pressed={lang === l} className={lang === l ? 'on' : ''} onClick={() => choose(l)}>
             {l === 'en' ? 'English' : 'עברית'}
@@ -129,32 +142,36 @@ function OffsetChips({ value, onChange }: { value: number[]; onChange: (v: numbe
   const unused = PRESETS.filter((m) => !value.includes(m))
   return (
     <>
-      <ul className="chips rems">
+      <ul className="chips flex flex-wrap gap-1.5 items-center rems">
         {value.length ? value.map((m) => (
-          <li key={m} className="chip">
+          <li key={m} className={chipStyles}>
             {f.lead(m)}
-            <button type="button" className="x" aria-label={`${t('common.remove')} ${f.lead(m)}`} onClick={() => onChange(value.filter((x) => x !== m))}>×</button>
+            <button type="button" className="x [.chip_&]:w-6 [.chip_&]:h-6 [.chip_&]:rounded-[50%] [.chip_&]:text-(--mute) [.chip_&]:grid
+              [.chip_&]:place-items-center [.chip_&]:text-[1.0625rem] [.chip_&]:flex-none [.chip_&:hover]:bg-(--soft)
+              [.chip_&:hover]:text-(--ink)" aria-label={`${t('common.remove')} ${f.lead(m)}`} onClick={() => onChange(value.filter((x) => x !== m))}>×</button>
           </li>
-        )) : <li className="muted">{t('set.noReminders')}</li>}
+        )) : <li className="muted text-(--mute)">{t('set.noReminders')}</li>}
       </ul>
       {adding ? (
-        <div className="remadd">
-          <input type="number" min={1} value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="#" autoFocus
+        <div className="remadd flex gap-2 items-center mt-3 flex-wrap [&_input]:w-[6em] [&_select]:w-auto">
+          <Input type="number" min={1} value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="#" autoFocus
             onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), add())} />
-          <select value={unit} onChange={(e) => setUnit(e.target.value as typeof unit)} aria-label={t('set.unit.minutes')}>
+          <Select value={unit} onChange={(e) => setUnit(e.target.value as typeof unit)} aria-label={t('set.unit.minutes')}>
             <option value="1">{t('set.unit.minutes')}</option>
             <option value="60">{t('set.unit.hours')}</option>
             <option value="1440">{t('set.unit.days')}</option>
-          </select>
-          <span className="muted">{t('x.before')}</span>
-          <button type="button" className="btn" onClick={add}>{t('common.add')}</button>
-          <button type="button" className="btn ghost" onClick={() => setAdding(false)}>{t('common.cancel')}</button>
+          </Select>
+          <span className="muted text-(--mute)">{t('x.before')}</span>
+          <Button type="button" onClick={add}>{t('common.add')}</Button>
+          <Button type="button" variant="ghost" onClick={() => setAdding(false)}>{t('common.cancel')}</Button>
         </div>
       ) : (
-        <p className="btns tight">
-          <button type="button" className="btn sm" onClick={() => setAdding(true)}>+ {t('x.addReminder')}</button>
+        <p className={`${buttonRow} tight [.btns&]:mt-3`}>
+          <Button type="button" size="sm" onClick={() => setAdding(true)}>+ {t('x.addReminder')}</Button>
           {unused.slice(0, 3).map((m) => (
-            <button key={m} type="button" className="pill" onClick={() => onChange([...value, m].sort((a, b) => b - a))}>+ {f.lead(m)}</button>
+            <button key={m} type="button" className="pill inline-flex items-center gap-1.5 border border-(--line2) rounded-(--pill) py-1 px-3 text-[0.875rem]
+              bg-(--panel) min-h-8 [transition:background_0.15s,_border-color_0.15s,_color_0.15s] hover:border-(--mute)
+              [&.on]:bg-(--ink) [&.on]:text-(--bg) [&.on]:border-(--ink)" onClick={() => onChange([...value, m].sort((a, b) => b - a))}>+ {f.lead(m)}</button>
           ))}
         </p>
       )}
@@ -174,23 +191,23 @@ function RemindersForm({ defaults }: { defaults: number[] }) {
   return (
     <>
       <h2>{t('set.reminders')}</h2>
-      <p className="muted">{t('set.remindersText')}</p>
+      <p className="muted text-(--mute)">{t('set.remindersText')}</p>
       <OffsetChips value={list} onChange={(v) => { setList(v); setUsingDefaults(false) }} />
-      <p className="hint">
+      <p className="hint text-(--mute) text-[0.875rem] mt-1.5 [.f_&]:mt-0">
         {usingDefaults ? t('set.usingDefaults') : (
-          <button type="button" className="link sm" onClick={() => { setList(defaults); setUsingDefaults(true) }}>{t('set.resetDefaults')}</button>
+          <button type="button" className={`${textButton} sm`} onClick={() => { setList(defaults); setUsingDefaults(true) }}>{t('set.resetDefaults')}</button>
         )}
       </p>
-      <h3 className="sub-h">{t('x.emailsAbout')}</h3>
-      <div className="checks">
+      <h3 className="sub-h [font:600_0.9375rem/1.4_var(--sans)] [margin:1.75rem_0_0.25rem]">{t('x.emailsAbout')}</h3>
+      <div className="checks grid gap-3 [margin:0.75rem_0_1.5rem]">
         {([['start_finish', 'set.prefStartFinish'], ['changes', 'set.prefChanges'], ['approve_only', 'set.prefApproveOnly']] as const).map(([k, label]) => (
-          <label key={k} className="check">
-            <input type="checkbox" checked={!!prefs[k]} onChange={(e) => setPrefs((p) => ({ ...p, [k]: e.target.checked }))} />
+          <label key={k} className="check flex gap-2.5 items-start cursor-pointer [&_input]:mt-[0.3125rem] [&_input]:flex-none">
+            <Input type="checkbox" checked={!!prefs[k]} onChange={(e) => setPrefs((p) => ({ ...p, [k]: e.target.checked }))} />
             <span>{t(label)}</span>
           </label>
         ))}
       </div>
-      <button type="button" className="btn primary" disabled={!!busy} onClick={save}>{t('set.saveReminders')}</button>
+      <Button type="button" variant="default" disabled={!!busy} onClick={save}>{t('set.saveReminders')}</Button>
     </>
   )
 }
@@ -218,30 +235,30 @@ function DefaultsForm({ data }: { data: AppSettings }) {
   }
   return (
     <form onSubmit={save}>
-      <h2>{t('set.appDefaults')} <small className="muted">{t('set.admins')}</small></h2>
-      <div className="f">
+      <h2>{t('set.appDefaults')} <small className="muted text-(--mute)">{t('set.admins')}</small></h2>
+      <div className={fieldGroup}>
         <span>{t('set.defaultReminders')}</span>
         <OffsetChips value={form.reminders} onChange={(v) => setForm((s) => ({ ...s, reminders: v }))} />
       </div>
       {(['emailLang', 'lang'] as const).map((field) => (
-        <div className="f" key={field}>
+        <div className={fieldGroup} key={field}>
           <label htmlFor={field}>{t(field === 'lang' ? 'set.defaultLanguage' : 'set.emailLanguage')}</label>
-          <select id={field} value={form[field]} onChange={(e) => setForm((s) => ({ ...s, [field]: e.target.value as Lang }))}>
+          <Select id={field} value={form[field]} onChange={(e) => setForm((s) => ({ ...s, [field]: e.target.value as Lang }))}>
             <option value="en">English</option>
             <option value="he">עברית</option>
-          </select>
+          </Select>
         </div>
       ))}
-      <div className="f">
+      <div className={fieldGroup}>
         <label htmlFor="appurl">{t('set.appUrl')}</label>
-        <input id="appurl" dir="ltr" value={form.url} onChange={(e) => setForm((s) => ({ ...s, url: e.target.value }))} />
+        <Input id="appurl" dir="ltr" value={form.url} onChange={(e) => setForm((s) => ({ ...s, url: e.target.value }))} />
       </div>
-      <div className="f">
+      <div className={fieldGroup}>
         <label htmlFor="sender">{t('set.senderName')}</label>
-        <input id="sender" value={form.sender} onChange={(e) => setForm((s) => ({ ...s, sender: e.target.value }))} />
+        <Input id="sender" value={form.sender} onChange={(e) => setForm((s) => ({ ...s, sender: e.target.value }))} />
       </div>
-      <p className="hint">{t('set.tzNote')} {t('set.serverNote')}</p>
-      <p className="btns"><button className="btn primary" disabled={!!busy}>{t('common.save')}</button></p>
+      <p className="hint text-(--mute) text-[0.875rem] mt-1.5 [.f_&]:mt-0">{t('set.tzNote')} {t('set.serverNote')}</p>
+      <p className={buttonRow}><Button variant="default" disabled={!!busy}>{t('common.save')}</Button></p>
     </form>
   )
 }
@@ -261,9 +278,9 @@ function Smtp({ email }: { email: string }) {
   return (
     <>
       <h2>{t('set.smtpTitle')}</h2>
-      <p className="muted">{t('set.smtpText')} <b dir="ltr">{email}</b></p>
-      <button type="button" className="btn" onClick={send} disabled={status === 'pending'}>{t('set.smtpButton')}</button>
-      <p className="hint" role="status">{status && t(`set.smtp.${status}`)}</p>
+      <p className="muted text-(--mute)">{t('set.smtpText')} <b dir="ltr">{email}</b></p>
+      <Button type="button" onClick={send} disabled={status === 'pending'}>{t('set.smtpButton')}</Button>
+      <p className="hint text-(--mute) text-[0.875rem] mt-1.5 [.f_&]:mt-0" role="status">{status && t(`set.smtp.${status}`)}</p>
     </>
   )
 }
@@ -306,44 +323,51 @@ function Severities() {
 
   return (
     <>
-      <h2>{t('set.severities')} <small className="muted">{t('set.admins')}</small></h2>
-      <p className="muted">{t('set.sevOrder')}</p>
-      <ol className="sevs">
+      <h2>{t('set.severities')} <small className="muted text-(--mute)">{t('set.admins')}</small></h2>
+      <p className="muted text-(--mute)">{t('set.sevOrder')}</p>
+      <ol className="sevs [border-top:1px_solid_var(--line)] [&>li]:grid [&>li]:grid-cols-[auto_auto_1fr_1fr_auto] [&>li]:gap-2
+        [&>li]:items-center [&>li]:py-2 [&>li]:px-0 [&>li]:[border-bottom:1px_solid_var(--line)]
+        [@media(max-width:43.75em)]:[&>li]:grid-cols-[auto_auto_1fr_auto]
+        [@media(max-width:43.75em)]:[&>li_input[dir=rtl]]:[grid-column:3]">
         {data.map((s, i) => (
           <li key={s.id}>
-            <span className="ord">
-              <button type="button" className="icon" disabled={i === 0} onClick={() => move(i, -1)} aria-label={`↑ ${s.name_en}`}>↑</button>
-              <button type="button" className="icon" disabled={i === data.length - 1} onClick={() => move(i, 1)} aria-label={`↓ ${s.name_en}`}>↓</button>
+            <span className="flex">
+              <button type="button" className={iconButton} disabled={i === 0} onClick={() => move(i, -1)} aria-label={`↑ ${s.name_en}`}>↑</button>
+              <button type="button" className={iconButton} disabled={i === data.length - 1} onClick={() => move(i, 1)} aria-label={`↓ ${s.name_en}`}>↓</button>
             </span>
-            <label className="swatch" style={{ '--c': s.color } as React.CSSProperties}>
-              <span className="sr">{t('set.sevColor')}</span>
-              <input type="color" defaultValue={s.color} onBlur={(e) => e.target.value !== s.color && patch(s, { color: e.target.value })} />
+            <label className="swatch w-8.5 h-8.5 rounded-(--r) bg-(--c) relative overflow-hidden cursor-pointer border border-(--line)
+              flex-none [&_input]:opacity-[0] [&_input]:absolute [&_input]:inset-0 [&_input]:cursor-pointer [&_input]:w-full
+              [&_input]:h-full" style={{ '--c': s.color } as React.CSSProperties}>
+              <span className="sr absolute w-[1px] h-[1px] overflow-hidden [clip:rect(0_0_0_0)] whitespace-nowrap">{t('set.sevColor')}</span>
+              <Input type="color" defaultValue={s.color} onBlur={(e) => e.target.value !== s.color && patch(s, { color: e.target.value })} />
             </label>
-            <input aria-label={t('set.sevNameEn')} placeholder={t('set.sevNameEn')} maxLength={60} defaultValue={s.name_en} dir="ltr"
+            <Input aria-label={t('set.sevNameEn')} placeholder={t('set.sevNameEn')} maxLength={60} defaultValue={s.name_en} dir="ltr"
               onBlur={(e) => e.target.value.trim() && e.target.value !== s.name_en && patch(s, { name_en: e.target.value.trim() })} />
-            <input aria-label={t('set.sevNameHe')} placeholder={t('set.sevNameHe')} maxLength={60} defaultValue={s.name_he} dir="rtl"
+            <Input aria-label={t('set.sevNameHe')} placeholder={t('set.sevNameHe')} maxLength={60} defaultValue={s.name_he} dir="rtl"
               onBlur={(e) => e.target.value !== s.name_he && patch(s, { name_he: e.target.value.trim() })} />
-            <button type="button" className="icon sev-del" onClick={() => remove(s)} aria-label={`${t('common.delete')} ${s.name_en}`}>×</button>
+            <button type="button" className={`${iconButton} sev-del [@media(max-width:43.75em)]:[.sevs>li_&]:[grid-row:1] [@media(max-width:43.75em)]:[.sevs>li_&]:[grid-column:4]`} onClick={() => remove(s)} aria-label={`${t('common.delete')} ${s.name_en}`}>×</button>
           </li>
         ))}
       </ol>
-      <p className="hint" role="status">{msg}</p>
+      <p className="hint text-(--mute) text-[0.875rem] mt-1.5 [.f_&]:mt-0" role="status">{msg}</p>
       {adding ? (
-        <form className="sevs-add" onSubmit={add}>
-          <label className="swatch" style={{ '--c': '#78716c' } as React.CSSProperties}>
-            <span className="sr">{t('set.sevColor')}</span>
-            <input type="color" name="color" defaultValue="#78716c"
+        <form className="sevs-add grid grid-cols-[auto_1fr_1fr] gap-2 items-center py-3 px-0 [&_.btns]:[grid-column:1_/_-1] [&_.btns]:m-0" onSubmit={add}>
+          <label className="swatch w-8.5 h-8.5 rounded-(--r) bg-(--c) relative overflow-hidden cursor-pointer border border-(--line)
+            flex-none [&_input]:opacity-[0] [&_input]:absolute [&_input]:inset-0 [&_input]:cursor-pointer [&_input]:w-full
+            [&_input]:h-full" style={{ '--c': '#78716c' } as React.CSSProperties}>
+            <span className="sr absolute w-[1px] h-[1px] overflow-hidden [clip:rect(0_0_0_0)] whitespace-nowrap">{t('set.sevColor')}</span>
+            <Input type="color" name="color" defaultValue="#78716c"
               onChange={(e) => e.currentTarget.parentElement!.style.setProperty('--c', e.target.value)} />
           </label>
-          <input name="name_en" aria-label={t('set.sevNameEn')} placeholder={t('set.sevNameEn')} dir="ltr" maxLength={60} required pattern=".*\S.*" autoFocus />
-          <input name="name_he" aria-label={t('set.sevNameHe')} placeholder={t('set.sevNameHe')} dir="rtl" maxLength={60} />
-          <span className="btns tight">
-            <button className="btn primary sm">{t('common.save')}</button>
-            <button type="button" className="btn ghost sm" onClick={() => setAdding(false)}>{t('common.cancel')}</button>
+          <Input name="name_en" aria-label={t('set.sevNameEn')} placeholder={t('set.sevNameEn')} dir="ltr" maxLength={60} required pattern=".*\S.*" autoFocus />
+          <Input name="name_he" aria-label={t('set.sevNameHe')} placeholder={t('set.sevNameHe')} dir="rtl" maxLength={60} />
+          <span className={`${buttonRow} tight [.btns&]:mt-3`}>
+            <Button variant="default" size="sm">{t('common.save')}</Button>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setAdding(false)}>{t('common.cancel')}</Button>
           </span>
         </form>
       ) : (
-        <p className="btns"><button type="button" className="btn sm" onClick={() => setAdding(true)}>+ {t('set.addLevel')}</button></p>
+        <p className={buttonRow}><Button type="button" size="sm" onClick={() => setAdding(true)}>+ {t('set.addLevel')}</Button></p>
       )}
     </>
   )

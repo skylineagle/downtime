@@ -1,11 +1,18 @@
+import { chipStyles, buttonRow, avatarStyles, pickerBox, pickerList } from '@/components/ui/control-styles'
+import { Input } from '@/components/ui/input'
+import { Button } from '@/components/ui/button'
 import { useQuery } from '@tanstack/react-query'
-import { Popover as P } from 'radix-ui'
+import { Popover, PopoverTrigger, PopoverContent } from './ui/popover'
 import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { initials, Sheet } from '@/components/bits'
 import { useI18n } from '@/lib/i18n'
 import { pb, type DirectoryPerson, type Group, type User } from '@/lib/pb'
 import { useGroups } from '@/lib/queries'
 import { normalizeEmail } from '@/lib/utils'
+
+const newPerson = `new text-(--acc) text-[0.6875rem] tracking-[0.04em] font-[600] uppercase [:lang(he)_&]:[text-transform:none]
+  [:lang(he)_&]:tracking-[0] [:lang(he)_&]:text-[0.75rem]`
+
 
 export function useDebounced<T>(value: T, ms = 200) {
   const [v, setV] = useState(value)
@@ -51,30 +58,33 @@ export function SystemCombo({ items, value, onChange, placeholder, invalid, auto
     if (e.key === 'Enter') { e.preventDefault(); if (options[active]) pick(options[active]) }
   }
   return (
-    <P.Root open={open} onOpenChange={(v) => { setOpen(v); setQ(''); setActive(0) }}>
-      <P.Trigger asChild>
-        <button type="button" className={`field ${value ? '' : 'ph'}`} aria-invalid={invalid || undefined} aria-haspopup="listbox">
+    <Popover open={open} onOpenChange={(v) => { setOpen(v); setQ(''); setActive(0) }}>
+      <PopoverTrigger asChild>
+        <button type="button" className={`field [.bad_&]:border-(--danger) w-full text-start border border-(--line2) rounded-(--r) py-[0.5625rem] px-3
+          bg-(--field) min-h-10 flex justify-between items-center gap-2 font-[500] [&.ph]:text-(--mute) [&.ph]:font-[400]
+          [&>span:last-child]:text-(--mute) [&>span:last-child]:text-[0.6875rem] ${value ? '' : 'ph'}`} aria-invalid={invalid || undefined} aria-haspopup="listbox">
           <bdi className="min-w-0 truncate">{value || placeholder}</bdi>
           <span aria-hidden="true">▾</span>
         </button>
-      </P.Trigger>
-      <P.Portal>
-        <P.Content className="pop" align="start" sideOffset={6} dir={dir}>
-          <input value={q} onChange={(e) => { setQ(e.target.value); setActive(0) }} onKeyDown={keys}
-            placeholder={t('cat.searchPh')} aria-label={t('cat.searchPh')} autoComplete="off" autoFocus />
-          <div className="pop-list" role="listbox">
-            {matches.length > 0 && <p className="pop-h">{t('cat.usedBefore')}</p>}
-            {options.map((o, i) => (
-              <button key={o} type="button" role="option" aria-selected={o === value} data-active={i === active}
-                className={o.startsWith('__new__') ? 'acc' : undefined} onClick={() => pick(o)} onMouseEnter={() => setActive(i)}>
-                {o.startsWith('__new__') ? `+ ${t('cat.addNew', { name: o.slice(7) })}` : <bdi>{o}</bdi>}
-              </button>
-            ))}
-            {!options.length && <p className="muted pad">{t('cat.nothing')}</p>}
-          </div>
-        </P.Content>
-      </P.Portal>
-    </P.Root>
+      </PopoverTrigger>
+      <PopoverContent dir={dir}>
+        <Input value={q} onChange={(e) => { setQ(e.target.value); setActive(0) }} onKeyDown={keys}
+          placeholder={t('cat.searchPh')} aria-label={t('cat.searchPh')} autoComplete="off" autoFocus />
+        <div className="pop-list [&_button:focus-visible]:[outline:2px_solid_var(--acc)] [&_button:focus-visible]:[outline-offset:-2px]
+          grid gap-[1px] [&_button]:text-start [&_button]:py-[0.4375rem] [&_button]:px-2.5 [&_button]:rounded-[0.375rem]
+          [&_button]:wrap-anywhere [&_button:hover]:bg-(--soft) [&_button:focus-visible]:bg-(--soft)
+          [&_button[data-active=true]]:bg-(--soft)" role="listbox">
+          {matches.length > 0 && <p className="pop-h text-[0.8125rem] text-(--mute) [margin:0.5rem_0.625rem_0.25rem] font-[500]">{t('cat.usedBefore')}</p>}
+          {options.map((o, i) => (
+            <button key={o} type="button" role="option" aria-selected={o === value} data-active={i === active}
+              className={o.startsWith('__new__') ? 'acc text-(--acc) [.need-k&]:text-(--acc)' : undefined} onClick={() => pick(o)} onMouseEnter={() => setActive(i)}>
+              {o.startsWith('__new__') ? `+ ${t('cat.addNew', { name: o.slice(7) })}` : <bdi>{o}</bdi>}
+            </button>
+          ))}
+          {!options.length && <p className="muted text-(--mute) pad p-2.5">{t('cat.nothing')}</p>}
+        </div>
+      </PopoverContent>
+    </Popover>
   )
 }
 
@@ -89,15 +99,17 @@ export function TagInput({ items, value, onChange }: { items: CatalogItem[]; val
     setQ('')
   }
   return (
-    <ul className="chips">
+    <ul className="chips flex flex-wrap gap-1.5 items-center">
       {value.map((tag) => (
-        <li key={tag} className="chip">
+        <li key={tag} className={chipStyles}>
           <bdi>{tag}</bdi>
-          <button type="button" className="x" aria-label={`${t('common.remove')} ${tag}`} onClick={() => onChange(value.filter((v) => v !== tag))}>×</button>
+          <button type="button" className="x [.chip_&]:w-6 [.chip_&]:h-6 [.chip_&]:rounded-[50%] [.chip_&]:text-(--mute) [.chip_&]:grid
+            [.chip_&]:place-items-center [.chip_&]:text-[1.0625rem] [.chip_&]:flex-none [.chip_&:hover]:bg-(--soft)
+            [.chip_&:hover]:text-(--ink)" aria-label={`${t('common.remove')} ${tag}`} onClick={() => onChange(value.filter((v) => v !== tag))}>×</button>
         </li>
       ))}
       <li>
-        <input className="taginput" list="tag-options" value={q} placeholder={`+ ${t('form.addTag')}`} aria-label={t('form.addTag')}
+        <Input className="taginput [width:9em]! [min-height:2rem]! py-1! px-3! [border-radius:var(--pill)]! [border-style:dashed]!" list="tag-options" value={q} placeholder={`+ ${t('form.addTag')}`} aria-label={t('form.addTag')}
           onChange={(e) => {
             const v = e.target.value
             // Picking from the datalist fills the whole value at once.
@@ -148,22 +160,26 @@ export function PeopleChips({ value, onChange, addLabel, onAdd }: {
   }
   const remove = (emails: string[]) => onChange(value.filter((v) => !emails.includes(v.email)))
   return (
-    <ul className="chips">
+    <ul className="chips flex flex-wrap gap-1.5 items-center">
       {[...groups.entries()].map(([g, members]) => (
-        <li key={`g-${g}`} className="chip" title={members.map((m) => m.name).join(', ')}>
+        <li key={`g-${g}`} className={chipStyles} title={members.map((m) => m.name).join(', ')}>
           <bdi>{t('pp.group', { name: g, n: members.length })}</bdi>
-          <button type="button" className="x" aria-label={`${t('common.remove')} ${g}`} onClick={() => remove(members.map((m) => m.email))}>×</button>
+          <button type="button" className="x [.chip_&]:w-6 [.chip_&]:h-6 [.chip_&]:rounded-[50%] [.chip_&]:text-(--mute) [.chip_&]:grid
+            [.chip_&]:place-items-center [.chip_&]:text-[1.0625rem] [.chip_&]:flex-none [.chip_&:hover]:bg-(--soft)
+            [.chip_&:hover]:text-(--ink)" aria-label={`${t('common.remove')} ${g}`} onClick={() => remove(members.map((m) => m.email))}>×</button>
         </li>
       ))}
       {single.map((p) => (
-        <li key={p.email} className="chip" title={p.email}>
+        <li key={p.email} className={chipStyles} title={p.email}>
           <bdi>{p.name || p.email}</bdi>
-          {!p.userId && <small className="new">{t('x.newToApp')}</small>}
-          <button type="button" className="x" aria-label={`${t('common.remove')} ${p.name || p.email}`} onClick={() => remove([p.email])}>×</button>
+          {!p.userId && <small className={newPerson}>{t('x.newToApp')}</small>}
+          <button type="button" className="x [.chip_&]:w-6 [.chip_&]:h-6 [.chip_&]:rounded-[50%] [.chip_&]:text-(--mute) [.chip_&]:grid
+            [.chip_&]:place-items-center [.chip_&]:text-[1.0625rem] [.chip_&]:flex-none [.chip_&:hover]:bg-(--soft)
+            [.chip_&:hover]:text-(--ink)" aria-label={`${t('common.remove')} ${p.name || p.email}`} onClick={() => remove([p.email])}>×</button>
         </li>
       ))}
       {onAdd && (
-        <li><button type="button" className="btn sm" onClick={onAdd}>+ {addLabel ?? t('form.addPerson')}</button></li>
+        <li><Button type="button" size="sm" onClick={onAdd}>+ {addLabel ?? t('form.addPerson')}</Button></li>
       )}
     </ul>
   )
@@ -220,37 +236,37 @@ export function PeopleList({ onPick, taken, withGroups = true, allowEmail = true
   const row = (key: string, label: ReactNode, sub: ReactNode, onClick: () => void, disabled: boolean, mark: string) => (
     <li key={key}>
       <button type="button" disabled={disabled} onClick={onClick}>
-        <span className="av" aria-hidden="true">{mark}</span>
-        <span className="pm"><b>{label}</b><small>{sub}</small></span>
-        {disabled && <span className="ms-auto muted" aria-hidden="true">✓</span>}
+        <span className={avatarStyles} aria-hidden="true">{mark}</span>
+        <span className="pm flex flex-col min-w-0 [&_b]:font-[500] [&_b]:wrap-anywhere [&_small]:wrap-anywhere"><b>{label}</b><small>{sub}</small></span>
+        {disabled && <span className="ms-auto muted text-(--mute)" aria-hidden="true">✓</span>}
       </button>
     </li>
   )
 
   return (
     <>
-      <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} onPaste={paste} autoFocus={autoFocus}
+      <Input ref={input} value={q} onChange={(e) => setQ(e.target.value)} onPaste={paste} autoFocus={autoFocus}
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); first() } }}
         placeholder={t('pp.searchPh')} aria-label={t('pp.searchPh')} autoComplete="off"
         aria-invalid={invalidEmail || undefined} aria-describedby={invalidEmail ? 'pp-email-error' : undefined} />
-      <div className="ppbox" aria-live="polite">
-        {invalidEmail && <p role="alert" id="pp-email-error" className="ferr pad">{t('pp.invalidEmail')}</p>}
+      <div className={pickerBox} aria-live="polite">
+        {invalidEmail && <p role="alert" id="pp-email-error" className="ferr text-(--danger) text-[0.875rem] [margin:-2px_0_0.5rem] empty:hidden pad p-2.5">{t('pp.invalidEmail')}</p>}
         {addByEmail && (
-          <ul className="pplist">
-            {row(`e-${email}`, t('pp.addByEmail', { email }), <span className="new">{t('pp.notInApp')}</span>,
+          <ul className={pickerList}>
+            {row(`e-${email}`, t('pp.addByEmail', { email }), <span className={newPerson}>{t('pp.notInApp')}</span>,
               () => pick([{ email, name: email, emailOnly: true }]), takenEmails.has(email), '@')}
           </ul>
         )}
         {app.length > 0 && <>
-          <p className="pop-h">{t('pp.people')}</p>
-          <ul className="pplist">
+          <p className="pop-h text-[0.8125rem] text-(--mute) [margin:0.5rem_0.625rem_0.25rem] font-[500]">{t('pp.people')}</p>
+          <ul className={pickerList}>
             {app.map((r) => row(r.email, <bdi>{r.name}</bdi>, <span dir="ltr">{r.email}{r.department ? ` · ${r.department}` : ''}</span>,
               () => pick([{ email: r.email, name: r.name, userId: r.userId }]), takenEmails.has(normalizeEmail(r.email)), initials(r.name)))}
           </ul>
         </>}
         {shownGroups.length > 0 && <>
-          <p className="pop-h">{t('pp.groups')}</p>
-          <ul className="pplist">
+          <p className="pop-h text-[0.8125rem] text-(--mute) [margin:0.5rem_0.625rem_0.25rem] font-[500]">{t('pp.groups')}</p>
+          <ul className={pickerList}>
             {shownGroups.map((g) => {
               const members = g.expand?.members ?? []
               const all = members.length > 0 && members.every((m) => takenEmails.has(normalizeEmail(m.email)))
@@ -260,17 +276,17 @@ export function PeopleList({ onPick, taken, withGroups = true, allowEmail = true
           </ul>
         </>}
         {outlook.length > 0 && <>
-          <p className="pop-h">{t('pp.fromOutlook')}</p>
-          <ul className="pplist">
+          <p className="pop-h text-[0.8125rem] text-(--mute) [margin:0.5rem_0.625rem_0.25rem] font-[500]">{t('pp.fromOutlook')}</p>
+          <ul className={pickerList}>
             {outlook.map((r) => row(r.email, <bdi>{r.name}</bdi>,
-              <><span dir="ltr">{r.email}</span> · <span className="new">{t('pp.notInApp')}</span></>,
+              <><span dir="ltr">{r.email}</span> · <span className={newPerson}>{t('pp.notInApp')}</span></>,
               () => pick([{ email: r.email, name: r.name, userId: r.userId }]), takenEmails.has(normalizeEmail(r.email)), initials(r.name)))}
           </ul>
         </>}
         {ql.length >= 2 && settled && !results.length && !addByEmail && !invalidEmail && !shownGroups.length && (
-          <p className="muted pad">{t('pp.noOne')} {allowEmail ? t('pp.startTypingOrPaste') : ''}</p>
+          <p className="muted text-(--mute) pad p-2.5">{t('pp.noOne')} {allowEmail ? t('pp.startTypingOrPaste') : ''}</p>
         )}
-        {ql.length < 2 && <p className="hint pad">{t(allowEmail ? 'pp.startTypingOrPaste' : 'pp.startTyping')}</p>}
+        {ql.length < 2 && <p className="hint text-(--mute) text-[0.875rem] mt-1.5 [.f_&]:mt-0 pad p-2.5">{t(allowEmail ? 'pp.startTypingOrPaste' : 'pp.startTyping')}</p>}
       </div>
     </>
   )
@@ -292,8 +308,8 @@ export function PeopleSheet({ open, onOpenChange, title, onPick, taken, withGrou
     <Sheet open={open} onOpenChange={onOpenChange} title={title}>
       <PeopleList taken={taken} withGroups={withGroups} allowEmail={allowEmail}
         onPick={(p) => { onPick(p); if (single) onOpenChange(false) }} />
-      <div className="btns">
-        <button type="button" className="btn ghost" onClick={() => onOpenChange(false)}>{t('common.close')}</button>
+      <div className={buttonRow}>
+        <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>{t('common.close')}</Button>
       </div>
     </Sheet>
   )

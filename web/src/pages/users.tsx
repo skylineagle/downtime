@@ -1,3 +1,5 @@
+import { textButton, iconButton, searchField, pageHeading, personRow, filterSelect } from '@/components/ui/control-styles'
+import { Input, Select } from '@/components/ui/input'
 import { useMemo, useState } from 'react'
 import { Av, LoadError, SearchIcon, Skel } from '@/components/bits'
 import { useUser } from '@/lib/auth'
@@ -46,53 +48,62 @@ export default function UsersPage() {
   }
 
   return (
-    <div className="page users">
-      <header className="pagehead"><h1>{t('usr.title')}</h1><p className="muted">{t('usr.subtitle')}</p></header>
-      <div className="tools">
-        <label className="search">
-          <span className="sr">{t('common.search')}</span>
+    <div className="page users [&_.tools]:mb-4">
+      <header className={pageHeading}><h1>{t('usr.title')}</h1><p className="muted text-(--mute)">{t('usr.subtitle')}</p></header>
+      <div className="tools flex gap-2 items-center mb-2 flex-wrap">
+        <label className={searchField}>
+          <span className="sr absolute w-[1px] h-[1px] overflow-hidden [clip:rect(0_0_0_0)] whitespace-nowrap">{t('common.search')}</span>
           <SearchIcon />
-          <input type="search" value={q} placeholder={t('usr.searchPh')} onChange={(e) => { setQ(e.target.value); setPage(0) }} />
+          <Input type="search" value={q} placeholder={t('usr.searchPh')} onChange={(e) => { setQ(e.target.value); setPage(0) }} />
         </label>
-        <select className={`fsel ${role !== 'all' ? 'set' : ''}`} aria-label={t('usr.allRoles')} value={role}
+        <Select className={`${filterSelect} ${role !== 'all' ? 'set' : ''}`} aria-label={t('usr.allRoles')} value={role}
           onChange={(e) => { setRole(e.target.value as 'all' | Role); setPage(0) }}>
           <option value="all">{t('usr.allRoles')}</option>
           {(['admin', 'user', 'viewer'] as const).map((r) => <option key={r} value={r}>{t(`role.${r}`)}</option>)}
-        </select>
+        </Select>
       </div>
       <LoadError q={users} />
       {isPending ? <Skel h={240} /> : users.data && (
-        <div className="tbl" role="table" aria-label={t('usr.title')}>
-          <div className="th" role="row">
+        <div className="tbl [border-top:1px_solid_var(--line)]" role="table" aria-label={t('usr.title')}>
+          <div className="th grid grid-cols-[2.2fr_1fr_1fr_1fr] gap-4 items-center py-2.5 px-0 [border-bottom:1px_solid_var(--line)]
+            text-[0.8125rem] text-(--mute) font-[500] [&_button]:inline-flex [&_button]:gap-1 [&_button]:items-center
+            [@media(max-width:43.75em)]:hidden" role="row">
             {th('name', t('usr.person'))}
             {th('role', t('usr.role'))}
             {th('last_seen', t('usr.lastSeen'))}
             <span />
           </div>
-          {shown.length === 0 && <p className="muted empty-row">{t('grid.empty')}</p>}
+          {shown.length === 0 && <p className="muted text-(--mute) empty-row py-4 px-0 [border-bottom:1px_solid_var(--line)]">{t('grid.empty')}</p>}
           {shown.map((u) => {
             const self = u.id === me?.id
             return (
-              <div key={u.id} className={`tr ${u.disabled ? 'off' : ''}`} role="row">
-                <span className="person" role="cell">
+              <div key={u.id} className={`tr grid grid-cols-[2.2fr_1fr_1fr_1fr] gap-4 items-center py-2.5 px-0 [border-bottom:1px_solid_var(--line)]
+                [&_select]:[padding:0.25rem_1.875rem_0.25rem_0.5rem] [&_select]:w-auto [&_select]:min-h-8
+                [[dir=rtl]_&_select]:[padding:0.25rem_0.5rem_0.25rem_1.875rem] [&.off_.av]:opacity-[0.55]
+                [&.off_.pm_b]:text-(--mute) [&_.person]:p-0 [&_.person]:grid-cols-[2rem_1fr]
+                [@media(max-width:43.75em)]:grid-cols-[1fr_auto] [@media(max-width:43.75em)]:gap-y-1
+                [@media(max-width:43.75em)]:[&>span:nth-child(3)]:text-[0.84375rem]
+                [@media(max-width:43.75em)]:[&>span:nth-child(4)]:[grid-column:1_/_-1]
+                [@media(max-width:43.75em)]:[&>span:nth-child(4)]:text-start ${u.disabled ? 'off' : ''}`} role="row">
+                <span className={personRow} role="cell">
                   <Av name={u.name} />
-                  <span className="pm">
+                  <span className="pm flex flex-col min-w-0 [&_b]:font-[500] [&_b]:wrap-anywhere [&_small]:wrap-anywhere">
                     <b><bdi>{u.name || u.email}</bdi>{self && <> <small>({t('common.you')})</small></>}</b>
                     <small><span dir="ltr">{u.email}</span>{u.department && ` · ${u.department}`}</small>
                   </span>
                 </span>
                 <span role="cell">
                   {self ? <span title={t('usr.youCant')}>{t(`role.${u.role}`)}</span> : (
-                    <select aria-label={t('usr.role')} value={u.role} disabled={busy === u.id} onChange={(e) => update(u, { role: e.target.value as Role })}>
+                    <Select aria-label={t('usr.role')} value={u.role} disabled={busy === u.id} onChange={(e) => update(u, { role: e.target.value as Role })}>
                       {(['admin', 'user', 'viewer'] as const).map((r) => <option key={r} value={r}>{t(`role.${r}`)}</option>)}
-                    </select>
+                    </Select>
                   )}
                 </span>
-                <span role="cell" className="muted">{u.last_seen ? f.relative(u.last_seen) : t('usr.never')}</span>
-                <span role="cell" className="ta-end">
+                <span role="cell" className="muted text-(--mute)">{u.last_seen ? f.relative(u.last_seen) : t('usr.never')}</span>
+                <span role="cell" className="text-end">
                   {!self && <>
-                    {u.disabled && <small className="muted">{t('usr.disabled')} </small>}
-                    <button type="button" className="link sm" disabled={busy === u.id} onClick={() => update(u, { disabled: !u.disabled })}>
+                    {u.disabled && <small className="muted text-(--mute)">{t('usr.disabled')} </small>}
+                    <button type="button" className={`${textButton} sm`} disabled={busy === u.id} onClick={() => update(u, { disabled: !u.disabled })}>
                       {t(u.disabled ? 'usr.enable' : 'usr.disable')}
                     </button>
                   </>}
@@ -100,17 +111,18 @@ export default function UsersPage() {
               </div>
             )
           })}
-          <div className="tfoot">
-            <label className="muted">
+          <div className="tfoot flex justify-between items-center py-3 px-0 text-[0.9375rem] gap-3 flex-wrap [&_select]:w-auto
+            [&_select]:min-h-8 [&_select]:[padding-block:0.25rem]">
+            <label className="muted text-(--mute)">
               {t('grid.rowsPerPage')}{' '}
-              <select value={size} onChange={(e) => { setSize(Number(e.target.value)); setPage(0) }}>
+              <Select value={size} onChange={(e) => { setSize(Number(e.target.value)); setPage(0) }}>
                 {SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
-              </select>
+              </Select>
             </label>
-            <span className="muted">{t('grid.info', { from: rows.length ? cur * size + 1 : 0, to: cur * size + shown.length, count: rows.length })}</span>
+            <span className="muted text-(--mute)">{t('grid.info', { from: rows.length ? cur * size + 1 : 0, to: cur * size + shown.length, count: rows.length })}</span>
             <span>
-              <button type="button" className="icon" disabled={cur === 0} onClick={() => setPage(cur - 1)} aria-label={t('grid.prev')}><span aria-hidden="true">‹</span></button>
-              <button type="button" className="icon" disabled={cur >= pages - 1} onClick={() => setPage(cur + 1)} aria-label={t('grid.next')}><span aria-hidden="true">›</span></button>
+              <button type="button" className={iconButton} disabled={cur === 0} onClick={() => setPage(cur - 1)} aria-label={t('grid.prev')}><span aria-hidden="true">‹</span></button>
+              <button type="button" className={iconButton} disabled={cur >= pages - 1} onClick={() => setPage(cur + 1)} aria-label={t('grid.next')}><span aria-hidden="true">›</span></button>
             </span>
           </div>
         </div>

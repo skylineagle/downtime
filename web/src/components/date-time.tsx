@@ -1,3 +1,5 @@
+import { iconButton } from '@/components/ui/control-styles'
+import { Input } from '@/components/ui/input'
 import { useState } from 'react'
 import { Num } from '@/components/bits'
 import { useI18n } from '@/lib/i18n'
@@ -72,15 +74,17 @@ export function DateTimeField({ id, label, value, onChange, draft, onDraft, inva
   const badTime = !!draft && !parseTime(draft.time)
 
   return (
-    <div className="nudge">
-      <button type="button" className="icon" onClick={() => nudge(-15)} aria-label={t('form.earlier', { label })}><Num>−15</Num></button>
-      <input id={id} type="date" className={`dpart ${badDay ? 'bad' : ''}`} value={text.day} onChange={(e) => setDay(e.target.value)} onBlur={() => commit(text)}
+    <div className="nudge flex gap-1 items-stretch [&_input]:min-w-0 [&_.icon]:text-[0.8125rem] [&_.icon]:min-w-11 [&_.icon]:h-auto
+      [&_.icon]:border [&_.icon]:border-(--line2) [&_.icon]:text-(--ink2)
+      [@container(max-width:20rem)]:[&_.icon]:hidden">
+      <button type="button" className={iconButton} onClick={() => nudge(-15)} aria-label={t('form.earlier', { label })}><Num>−15</Num></button>
+      <Input id={id} type="date" className={`dpart [.nudge_&]:[flex:1_1_auto] [&.bad]:border-(--danger) ${badDay ? 'bad' : ''}`} value={text.day} onChange={(e) => setDay(e.target.value)} onBlur={() => commit(text)}
         aria-label={label} aria-invalid={invalid || badDay || undefined} aria-describedby={describedBy} required />
-      <input type="text" className={`tpart num ${badTime ? 'bad' : ''}`} dir="ltr" inputMode="numeric" maxLength={5} value={text.time}
+      <Input type="text" className={`tpart [.nudge_&]:[flex:0_0_4.8em] [.nudge_&]:text-center [.nudge_&]:px-[0.375rem] [&.bad]:border-(--danger) num ${badTime ? 'bad' : ''}`} dir="ltr" inputMode="numeric" maxLength={5} value={text.time}
         aria-label={`${label} HH:MM`} aria-invalid={invalid || badTime || undefined} aria-describedby={describedBy}
         onChange={(e) => setText({ ...text, time: e.target.value })} onBlur={() => commit(text)}
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit(text) } }} />
-      <button type="button" className="icon" onClick={() => nudge(15)} aria-label={t('form.later', { label })}><Num>+15</Num></button>
+      <button type="button" className={iconButton} onClick={() => nudge(15)} aria-label={t('form.later', { label })}><Num>+15</Num></button>
     </div>
   )
 }

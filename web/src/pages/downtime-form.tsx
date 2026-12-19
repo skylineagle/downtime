@@ -1,3 +1,6 @@
+import { textButton, iconButton, fieldGroup, chipStyles, personRow, buttonRow, overlapWarning, backLink } from '@/components/ui/control-styles'
+import { Input, Textarea } from '@/components/ui/input'
+import { Button } from '@/components/ui/button'
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from '@yusufceng1z/ding-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
@@ -15,7 +18,16 @@ import { useFormat, useI18n } from '@/lib/i18n'
 import { affected, participants, pb, type Downtime } from '@/lib/pb'
 import { fetchGroupSuggestions, fetchOverlaps, useAction, useDowntime, useGroups, useSeverities, useTags, useTargets } from '@/lib/queries'
 import { normalizeEmail } from '@/lib/utils'
-import './downtime-form.css'
+
+const stepSummary = `wsum [&_.sec-h]:mb-1.5 [&_.pm]:contents [&_.pm>b]:[grid-area:name] [&_.pm>small]:[grid-area:sub]
+  [&_.ps-row-approved]:grid-cols-[1.75rem_auto_minmax(0,_1fr)_auto]
+  [&_.ps-row-approved]:[grid-template-areas:'av_name_sub_st'] [&_.pm_small]:text-[0.8125rem] [&_.chip]:min-h-7
+  [&_.chip]:text-[0.875rem] grid gap-4.5 min-w-0 [&>*]:min-w-0`
+
+const stepBody = `wbody min-h-0 [overflow:hidden_auto] [overscroll-behavior:contain] [scroll-padding:0.75rem]
+  [margin:0_-0.3125rem] [padding:0.875rem_0.3125rem_0.3125rem] [container-type:inline-size] [&>:last-child]:mb-0
+  [&>.pair:last-child>.f:last-child]:mb-0 [@container(min-width:33.75rem)]:[&>.pair:last-child>.f]:mb-0`
+
 
 interface AffectedRow {
   key: string
@@ -54,7 +66,7 @@ export default function DowntimeFormPage() {
   const sourceId = id ?? copyId
   const { data: existing, isPending } = useDowntime(sourceId)
   const { data: severities, isPending: sevPending } = useSeverities()
-  if ((sourceId && isPending) || sevPending) return <div className="form grid gap-4"><Skel h={36} className="w-64" /><Skel h={320} /></div>
+  if ((sourceId && isPending) || sevPending) return <div className="form max-w-[45rem] grid gap-4"><Skel h={36} className="w-64" /><Skel h={320} /></div>
   const list = severities ?? []
   const defaultSeverity = list.find((s) => s.order === 30)?.id ?? list[0]?.id ?? ''
   // key: a fresh form (fresh initial state) per edited/copied downtime
@@ -341,7 +353,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   const fresh = [...approvers, ...informedOnly].filter((p) => !p.userId).length
   const total = approvers.length + informedOnly.length
   const triedOn = (s: Step) => tried.has(s)
-  const err = (k: keyof typeof errors, s: Step, idAttr: string) => triedOn(s) && errors[k] ? <p className="ferr" id={idAttr} role="alert">{errors[k]}</p> : null
+  const err = (k: keyof typeof errors, s: Step, idAttr: string) => triedOn(s) && errors[k] ? <p className="ferr text-(--danger) text-[0.875rem] [margin:-2px_0_0.5rem] empty:hidden" id={idAttr} role="alert">{errors[k]}</p> : null
   const title = t(editing ? 'form.editTitle' : copyId ? 'form.copyTitle' : 'form.newTitle')
   const back = editing ? `/downtimes/${id}` : copyId ? `/downtimes/${copyId}` : '/'
   const typedDay = new Date(`${day}T00:00`)
@@ -366,32 +378,32 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
 
   const editDetails = (
     <>
-      <div className={`f ${nameBad ? 'bad' : ''}`}>
+      <div className={`${fieldGroup} ${nameBad ? 'bad' : ''}`}>
         <label htmlFor="name">{t('form.name')}</label>
-        <input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder={t('form.namePh')} required
+        <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder={t('form.namePh')} required
           aria-invalid={nameBad || undefined} aria-describedby={nameBad ? 'name-error' : undefined} />
         {err('name', 0, 'name-error')}
       </div>
-      <div className="pair">
-      <div className="f">
+      <div className="pair grid [gap:0_1.5rem] [@container(min-width:33.75rem)]:grid-cols-[1fr_1fr]">
+      <div className={fieldGroup}>
         <label htmlFor="purpose">{t('form.purpose')} <small>{t('common.optional')}</small></label>
-        <textarea id="purpose" rows={2} value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder={t('form.purposePh')} />
+        <Textarea id="purpose" rows={2} value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder={t('form.purposePh')} />
       </div>
-      <div className="f">
+      <div className={fieldGroup}>
         <label htmlFor="meaning">{t('form.meaning')} <small>{t('common.optional')}</small></label>
-        <textarea id="meaning" rows={2} value={meaning} onChange={(e) => setMeaning(e.target.value)} placeholder={t('form.meaningPh')} />
+        <Textarea id="meaning" rows={2} value={meaning} onChange={(e) => setMeaning(e.target.value)} placeholder={t('form.meaningPh')} />
       </div>
       </div>
-      <div className="pair">
-      <div className="f">
+      <div className="pair grid [gap:0_1.5rem] [@container(min-width:33.75rem)]:grid-cols-[1fr_1fr]">
+      <div className={fieldGroup}>
         <span id="contact-label">{t('form.contact')}</span>
-        <div className="inline-row" role="group" aria-labelledby="contact-label">
-          {contact && <span className="chip solo-chip" title={contact.email}><bdi>{contact.name}</bdi></span>}
-          <button type="button" className="link" onClick={() => setPicker('contact')}>{t(contact ? 'form.contactChange' : 'form.contactPick')}</button>
+        <div className="flex flex-wrap gap-1.5 items-center min-h-10" role="group" aria-labelledby="contact-label">
+          {contact && <span className={`${chipStyles} solo-chip px-[0.75rem]`} title={contact.email}><bdi>{contact.name}</bdi></span>}
+          <button type="button" className={textButton} onClick={() => setPicker('contact')}>{t(contact ? 'form.contactChange' : 'form.contactPick')}</button>
         </div>
-        <p className="hint">{t('form.contactHint')}</p>
+        <p className="hint text-(--mute) text-[0.875rem] mt-1.5 [.f_&]:mt-0">{t('form.contactHint')}</p>
       </div>
-      <div className="f">
+      <div className={fieldGroup}>
         <span>{t('form.tags')} <small>{t('common.optional')}</small></span>
         <TagInput items={tags} value={tagNames} onChange={setTagNames} />
       </div>
@@ -400,7 +412,21 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   )
 
   const editSchedule = (
-    <div className="schedule-sentence">
+    <div className="schedule-sentence [--blank:color-mix(in_srgb,_var(--acc)_80%,_var(--ink))] grid gap-5 text-[1.25rem]
+      leading-[3.125rem] [&_p]:m-0 [&_p>span]:whitespace-nowrap [&_.sentence-picker_input]:[grid-area:1_/_1_/_2_/_3]
+      [&_.sentence-picker_input]:w-full [&_.sentence-picker_input]:min-h-0 [&_.sentence-picker_input]:p-0
+      [&_.sentence-picker_input]:border-0 [&_.sentence-picker_input]:rounded-[0]
+      [&_.sentence-picker_input]:[box-shadow:none] [&_.sentence-picker_input]:[background:none]
+      [&_.sentence-picker_input]:[color:inherit] [&_.sentence-picker_input]:font-[700]
+      [&_.sentence-picker_input]:leading-[1.75rem] [&_.sentence-picker_input]:tabular-nums
+      [&_.sentence-picker_input]:opacity-[0] [&_.sentence-picker_input]:cursor-pointer
+      [&_.sentence-picker_input::-webkit-calendar-picker-indicator]:hidden [&_select]:[grid-area:1_/_1_/_2_/_3]
+      [&_select]:w-auto [&_select]:min-h-0 [&_select]:p-0 [&_select]:pe-5.5 [&_select]:border-0 [&_select]:rounded-[0]
+      [&_select]:[background:none] [&_select]:[color:inherit] [&_select]:font-[700] [&_select]:leading-[1.75rem]
+      [&_select]:tabular-nums [&_select]:[field-sizing:content] [&_select]:cursor-pointer
+      [&_select:focus]:outline-none [&_select:focus]:[box-shadow:none] [&_option]:text-(--ink) [&_option]:bg-(--panel)
+      [&_.ferr]:text-[0.9375rem] [&_.ferr]:leading-[1.5] [@media(max-height:45em)]:gap-2.5
+      [@media(max-height:45em)]:leading-[2.5rem]">
       <p>
         <span>{t('form.onDay')} <SentencePicker id="starts" type="date" value={day} max="9999-12-31"
           text={Number.isFinite(typedDay.getTime()) ? f.date(typedDay, 'EEE d MMM') : ''}
@@ -413,9 +439,10 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
         {t('form.rollbackTimeWillBe')}{' '}
         <span><DurationPicker id="rollback" label={t('form.rollback')} minutes={rollback} onChange={setRollback} />.</span>
       </p>
-      {timesBad ? <p className="ferr" id="time-error" role="alert">{errors.times}</p> : (
-        <div className="schedule-result num" aria-live="polite">
-          <span><bdi>{scheduleTime(start)}</bdi> <span className="flip">→</span> <bdi>{scheduleTime(end)}</bdi></span>
+      {timesBad ? <p className="ferr text-(--danger) text-[0.875rem] [margin:-2px_0_0.5rem] empty:hidden" id="time-error" role="alert">{errors.times}</p> : (
+        <div className="schedule-result grid gap-[0.1875rem] py-3.5 px-[0.8125rem] rounded-(--r) bg-(--soft) text-[0.9375rem]
+          leading-[1.5] [&_strong]:font-[700] [&_strong]:text-(--acc) num" aria-live="polite">
+          <span><bdi>{scheduleTime(start)}</bdi> <span className="flip [[dir=rtl]_&]:inline-block [[dir=rtl]_&]:[transform:scaleX(-1)]">→</span> <bdi>{scheduleTime(end)}</bdi></span>
           <span>{t('form.totalLength', { len: f.duration(minutes) })}{rollback > 0 && rollback < minutes && <> · {t('form.workLength', { len: f.duration(minutes - rollback) })}</>}</span>
           {rollback > 0 && <strong>{rollback > minutes ? t('form.rollbackTooLong') : t('form.startRollbackBy', { time: rollbackStart })}</strong>}
         </div>
@@ -425,22 +452,23 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
 
   // Finished steps are drawn with the downtime page's own pieces, so the summary is what the page will show.
   const viewDetails = (
-    <div className="wsum">
-      <p className="d-title"><bdi>{name.trim() || t('form.untitled')}</bdi></p>
+    <div className={stepSummary}>
+      <p className="d-title font-[600] leading-[1.2] tracking-[var(--h1ls)] text-balance wrap-anywhere m-0 text-[1.75rem]
+        [@media(min-width:47.5em)]:text-[2.125rem] [@media(min-width:47.5em)]:leading-[1.15] [.wsum_&]:m-0"><bdi>{name.trim() || t('form.untitled')}</bdi></p>
       <Prose purpose={purpose} meaning={meaning} as="h3" />
       <Facts contact={contact} tags={tagNames.map((n) => ({ key: n, name: n }))} />
     </div>
   )
 
   const viewSchedule = (
-    <div className="wsum">
+    <div className={stepSummary}>
       <WhenLine start={start} end={end} rollback={rollback} />
     </div>
   )
 
   const editSystems = (
     <>
-      <p className="hint lead-h">{t('form.affectedHint')}</p>
+      <p className="hint text-(--mute) text-[0.875rem] mt-1.5 [.f_&]:mt-0 lead-h [.hint&]:[margin:0_0_1.25rem]">{t('form.affectedHint')}</p>
       <LoadError q={overlapCheck} text={t('load.overlaps')} />
       {rows.map((r) => {
         const tid = targetOf(r)
@@ -448,35 +476,45 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
         const rowBad = triedOn(2) && needsTarget(r)
         const sevBad = triedOn(2) && !!r.target.trim() && !r.severity
         return (
-          <div key={r.key} className={`sysrow ${rowBad ? 'bad' : ''}`}>
-            <div className="sys-top">
-              <div className="combo">
+          <div key={r.key} className={`sysrow grid gap-2.5 p-4 border border-(--line) rounded-(--rl) mb-2.5 bg-(--panel) [&_.ovl]:m-0
+            [@container(min-width:33.75rem)]:py-3 [@container(min-width:33.75rem)]:px-3.5
+            [@media(max-height:45em)]:[.wiz-page_&_~_.hint]:hidden ${rowBad ? 'bad' : ''}`}>
+            <div className="sys-top flex gap-1.5 items-center grid grid-cols-[minmax(0,_1fr)_auto] [&_.sys-note]:[grid-column:1_/_-1]
+              [&_.sys-note]:[grid-row:2] [@container(min-width:33.75rem)]:grid-cols-[minmax(0,_1fr)_minmax(0,_1fr)_auto]
+              [@container(min-width:33.75rem)]:[&_.sys-note]:[grid-column:2]
+              [@container(min-width:33.75rem)]:[&_.sys-note]:[grid-row:1]">
+              <div className="combo [.sys-top_&]:flex-1 [.sys-top_&]:min-w-0">
                 <SystemCombo items={targets} value={r.target} onChange={(v) => updateRow(r.key, { target: v })}
                   placeholder={t('form.systemPh')} invalid={rowBad} autoOpen={openRow === r.key} />
               </div>
-              <input className="sys-note" value={r.note} onChange={(e) => updateRow(r.key, { note: e.target.value })} placeholder={t('form.notePh')} aria-label={t('form.notePh')} />
-              <button type="button" className="icon" aria-label={t('common.remove')} disabled={rows.length === 1 && !r.target && !r.note}
+              <Input className="sys-note [&::before]:content-['·_']" value={r.note} onChange={(e) => updateRow(r.key, { note: e.target.value })} placeholder={t('form.notePh')} aria-label={t('form.notePh')} />
+              <button type="button" className={iconButton} aria-label={t('common.remove')} disabled={rows.length === 1 && !r.target && !r.note}
                 onClick={() => setRows((rs) => (rs.length === 1 ? [newRow(defaultSeverity)] : rs.filter((x) => x.key !== r.key)))}>×</button>
             </div>
-            <div className="seg sev-seg" role="radiogroup" aria-label={t('form.severity')} aria-invalid={sevBad || undefined}>
+            <div className="seg sev-seg inline-flex flex-wrap gap-1.5 rounded-(--r)" role="radiogroup" aria-label={t('form.severity')} aria-invalid={sevBad || undefined}>
               {severities.map((s) => (
-                <button key={s.id} type="button" role="radio" aria-checked={r.severity === s.id} onClick={() => updateRow(r.key, { severity: s.id })}>
+                <button key={s.id} type="button" role="radio"
+                  className="inline-flex items-center gap-1.5 rounded-(--pill) border border-(--line2) px-3 py-[0.3125rem]
+                    text-[0.875rem] text-(--ink2) [transition:background_0.15s,color_0.15s]
+                    aria-checked:bg-(--ink) aria-checked:text-(--bg) aria-checked:border-(--ink)
+                    [&:hover:not(.on)]:bg-(--soft) [&:hover:not(.on)]:text-(--ink)"
+                  aria-checked={r.severity === s.id} onClick={() => updateRow(r.key, { severity: s.id })}>
                   <SevDot color={s.color} /> {f.severity(s)}
                 </button>
               ))}
             </div>
-            {rowBad && <p className="ferr" role="alert">{t('form.needTarget')}</p>}
-            {sevBad && <p className="ferr" role="alert">{t('form.needSeverity')}</p>}
+            {rowBad && <p className="ferr text-(--danger) text-[0.875rem] [margin:-2px_0_0.5rem] empty:hidden" role="alert">{t('form.needTarget')}</p>}
+            {sevBad && <p className="ferr text-(--danger) text-[0.875rem] [margin:-2px_0_0.5rem] empty:hidden" role="alert">{t('form.needSeverity')}</p>}
             {ov.map((o) => (
-              <p key={o.id} className="ovl">{t('form.overlap', { target: r.target, name: o.name, when: f.day(o.start) })}</p>
+              <p key={o.id} className={overlapWarning}>{t('form.overlap', { target: r.target, name: o.name, when: f.day(o.start) })}</p>
             ))}
           </div>
         )
       })}
-      <button type="button" className="btn" onClick={() => { const r = newRow(defaultSeverity); setRows((rs) => [...rs, r]); setOpenRow(r.key) }}>
+      <Button type="button" onClick={() => { const r = newRow(defaultSeverity); setRows((rs) => [...rs, r]); setOpenRow(r.key) }}>
         + {filled.length ? t('form.addAnother') : t('x.addSystem')}
-      </button>
-      <p className="hint">{t('form.severityHint')}</p>
+      </Button>
+      <p className="hint text-(--mute) text-[0.875rem] mt-1.5 [.f_&]:mt-0">{t('form.severityHint')}</p>
     </>
   )
 
@@ -484,11 +522,11 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
     .map((o) => t('form.overlap', { target: r.target.trim(), name: o.name, when: f.day(o.start) })))
 
   const viewSystems = (
-    <div className="wsum">
-      {filled.length === 0 ? <p className="muted">{t('form.noSystems')}</p> : (
+    <div className={stepSummary}>
+      {filled.length === 0 ? <p className="muted text-(--mute)">{t('form.noSystems')}</p> : (
         <div>
           <LoadError q={overlapCheck} text={t('load.overlaps')} />
-          {clashes.map((text, i) => <p key={i} className="ovl">{text}</p>)}
+          {clashes.map((text, i) => <p key={i} className={overlapWarning}>{text}</p>)}
           <SystemsList rows={filled.map((r) => ({
             key: r.key, name: r.target.trim(), color: sevOf(r.severity)?.color, severity: f.severity(sevOf(r.severity)), note: r.note.trim(),
           }))} />
@@ -499,7 +537,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
 
   const editPeople = (
     <>
-      <p className="hint lead-h">{t('form.peopleHint')}</p>
+      <p className="hint text-(--mute) text-[0.875rem] mt-1.5 [.f_&]:mt-0 lead-h [.hint&]:[margin:0_0_1.25rem]">{t('form.peopleHint')}</p>
       {uniqueTargets.map((tid, i) => {
         const list = (suggestions[i]?.data ?? [])
           .map((s) => groups.find((g) => g.id === s.groupId))
@@ -508,48 +546,48 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
         if (!list.length) return null
         const sysName = targets.find((x) => x.id === tid)?.name ?? ''
         return (
-          <div key={tid} className="sugg">
-            <span className="muted">{t('form.suggest', { systems: sysName })}</span>
+          <div key={tid} className="sugg bg-(--soft) rounded-(--r) py-2.5 px-3.5 text-[0.9375rem] mb-3 flex flex-wrap [gap:0.375rem_0.875rem] items-center">
+            <span className="muted text-(--mute)">{t('form.suggest', { systems: sysName })}</span>
             {list.map((g) => {
               const people = (g!.expand?.members ?? []).map((u) => personFromUser(u, g!.name))
               return (
-                <span key={g!.id} className="schip">
+                <span key={g!.id} className="schip inline-flex gap-2 items-baseline font-[500] [&_.link]:font-[400]">
                   <bdi>{t('pp.group', { name: g!.name, n: people.length })}</bdi>
-                  <button type="button" className="link sm" onClick={() => { addTo('approve', people); toast.success(t('x.added', { name: g!.name, list: t('form.approvers') })) }}>+ {t('x.toApprove')}</button>
-                  <button type="button" className="link sm" onClick={() => { addTo('inform', people); toast.success(t('x.added', { name: g!.name, list: t('form.informed') })) }}>+ {t('x.toInform')}</button>
+                  <button type="button" className={`${textButton} sm`} onClick={() => { addTo('approve', people); toast.success(t('x.added', { name: g!.name, list: t('form.approvers') })) }}>+ {t('x.toApprove')}</button>
+                  <button type="button" className={`${textButton} sm`} onClick={() => { addTo('inform', people); toast.success(t('x.added', { name: g!.name, list: t('form.informed') })) }}>+ {t('x.toInform')}</button>
                 </span>
               )
             })}
           </div>
         )
       })}
-      <div className="pair">
-      <div className="f">
+      <div className="pair grid [gap:0_1.5rem] [@container(min-width:33.75rem)]:grid-cols-[1fr_1fr]">
+      <div className={fieldGroup}>
         <span>{t('form.approvers')}</span>
         <PeopleChips value={approvers} onChange={setApprovers} onAdd={() => setPicker('approve')} />
       </div>
-      <div className="f">
+      <div className={fieldGroup}>
         <span>{t('form.informed')}</span>
         <PeopleChips value={informedOnly} onAdd={() => setPicker('inform')}
           onChange={(v) => setInformed([...v, ...informed.filter((p) => approverEmails.has(normalizeEmail(p.email)))])} />
-        <p className="hint">{t('form.bothLists')}</p>
+        <p className="hint text-(--mute) text-[0.875rem] mt-1.5 [.f_&]:mt-0">{t('form.bothLists')}</p>
       </div>
       </div>
     </>
   )
 
   const viewPeople = (
-    <div className="wsum">
-      {total === 0 ? <p className="muted">{t('form.noPeople')}</p> : (
+    <div className={stepSummary}>
+      {total === 0 ? <p className="muted text-(--mute)">{t('form.noPeople')}</p> : (
         <>
           {approvers.length > 0 && (
             <section>
-              <h3 className="sec-h">{t('detail.approvals')} <span className="count">{approvers.length}</span></h3>
+              <h3 className="sec-h [font:600_0.9375rem/1.4_var(--sans)] text-(--ink) [margin:0_0_0.75rem]">{t('detail.approvals')} <span className="count font-[500] text-(--mute) tabular-nums ms-1 [.sec-h_&]:text-(--mute) [.sec-h_&]:font-[500] [.sec-h_&]:ms-1">{approvers.length}</span></h3>
               <GroupedPeople people={approvers} keyOf={(p) => p.email} groupOf={(p) => p.group} searchOf={(p) => [p.name, p.email].join(' ')}
                 renderPerson={(p) => (
-                  <li className="person">
+                  <li className={personRow}>
                     <Av name={p.name} />
-                    <span className="pm">
+                    <span className="pm flex flex-col min-w-0 [&_b]:font-[500] [&_b]:wrap-anywhere [&_small]:wrap-anywhere">
                       <b><bdi>{p.name || p.email}</bdi></b>
                       <small><bdi dir="ltr">{p.email}</bdi></small>
                     </span>
@@ -559,7 +597,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
           )}
           {informedOnly.length > 0 && (
             <section>
-              <h3 className="sec-h">{t('detail.informed')}</h3>
+              <h3 className="sec-h [font:600_0.9375rem/1.4_var(--sans)] text-(--ink) [margin:0_0_0.75rem]">{t('detail.informed')}</h3>
               <InformedChips people={informedOnly.map((p) => ({ key: p.email, name: p.name, email: p.email, group: p.group }))} />
             </section>
           )}
@@ -584,11 +622,15 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
     3: total ? tn('common.people', total) : t('form.noPeople'),
   }
   const head = (s: Step, view: boolean) => (
-    <div className="wstep-h">
+    <div className="wstep-h flex items-center justify-between gap-3 flex-none [&_h2]:[font:var(--h2)] [&_h2]:outline-none
+      [&_h2]:rounded-[0.25rem] [&_h2:focus-visible]:[outline:2px_solid_var(--ring)]
+      [&_h2:focus-visible]:[outline-offset:0.1875rem] [.woverview_&]:mb-2.5
+      [.woverview_&_h2]:[font:600_0.9375rem/1.4_var(--sans)] [.woverview_&_h2]:text-(--mute)
+      [@media(max-width:47.5em)]:[&_h2]:text-[1.0625rem]">
       <h2 id={`step-h-${s}`} tabIndex={-1}>{stepTitle(s)}</h2>
-      {!view && s === 1 && Number.isFinite(typedDay.getTime()) && <span className="schedule-month">{f.date(typedDay, 'LLLL yyyy')}</span>}
+      {!view && s === 1 && Number.isFinite(typedDay.getTime()) && <span className="text-[0.875rem] font-[600] text-mute">{f.date(typedDay, 'LLLL yyyy')}</span>}
       {view && (
-        <button type="button" className="link sm" aria-label={t('form.editStepLabel', { step: stepTitle(s) })} onClick={() => go(s)}>
+        <button type="button" className={`${textButton} sm`} aria-label={t('form.editStepLabel', { step: stepTitle(s) })} onClick={() => go(s)}>
           {t('form.editStep')}
         </button>
       )}
@@ -597,52 +639,73 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   const advance = current === null ? null : nextOf(current) !== undefined ? t('form.next') : current < 3 || editing ? t('form.doneStep') : null
 
   return (
-    <form ref={formRef} onSubmit={submit} noValidate className="page form wiz-page">
+    <form ref={formRef} onSubmit={submit} noValidate className="page form max-w-[45rem] wiz-page max-w-none [&_.f]:mb-5 [&_.hint.lead-h]:mb-3.5 [&_textarea]:[resize:none]
+      [@media(max-width:47.5em)]:[&_.f]:mb-3.5 [@media(min-height:31.25em)]:flex-1
+      [@media(min-height:31.25em)]:min-h-0 [@media(min-height:31.25em)]:flex [@media(min-height:31.25em)]:flex-col
+      [@media(max-height:45em)]:[&_.f]:mb-3 [@media(max-height:45em)]:[&_.f_.hint:not(.warn):not([aria-live])]:hidden">
       {current !== null && current < 3 && <button type="submit" hidden />}
-      <header className="wiz-head">
-        <Link to={back} className="back"><span className="flip">←</span> {editing || copyId ? t('common.back') : t('detail.back')}</Link>
+      <header className="wiz-head grid gap-1 mb-7 [&_.back]:m-0 [&_.back]:[justify-self:start] [&_h1]:[font:var(--h1)]
+        [&_h1]:tracking-[var(--h1ls)] [@media(max-width:47.5em)]:grid-cols-[auto_1fr]
+        [@media(max-width:47.5em)]:items-baseline [@media(max-width:47.5em)]:gap-3.5 [@media(max-width:47.5em)]:mb-3
+        [@media(max-width:47.5em)]:[&_.back]:text-[0.875rem] [@media(max-width:47.5em)]:[&_h1]:text-[1.125rem]
+        [@media(max-width:47.5em)]:[&_h1]:text-end [@media(max-width:47.5em)]:[&_h1]:overflow-hidden
+        [@media(max-width:47.5em)]:[&_h1]:text-ellipsis [@media(max-width:47.5em)]:[&_h1]:whitespace-nowrap
+        [@media(min-height:31.25em)]:flex-none [@media(max-height:45em)]:mb-3.5">
+        <Link to={back} className={backLink}><span className="flip [[dir=rtl]_&]:inline-block [[dir=rtl]_&]:[transform:scaleX(-1)]">←</span> {editing || copyId ? t('common.back') : t('detail.back')}</Link>
         <h1>{title}</h1>
       </header>
 
-      <div className="wiz">
+      <div className="wiz grid grid-cols-[13rem_minmax(0,_1fr)] gap-13 min-h-0 [@media(max-width:47.5em)]:grid-cols-[minmax(0,_1fr)]
+        [@media(max-width:47.5em)]:grid-rows-[auto_minmax(0,_1fr)] [@media(max-width:47.5em)]:gap-4
+        [@media(min-height:31.25em)]:flex-1">
         <Stepper titles={STEPS.map(stepTitle)} brief={brief} current={current} done={done} onGo={go} />
 
-        <div className="wiz-main">
+        <div className="min-w-0 min-h-0 flex flex-col">
           {current === null ? (
-            <div className="wbody woverview wopen">
+            <div className={`${stepBody} woverview grid grid-cols-[1fr] [grid-auto-rows:max-content] gap-6 [align-items:start] pt-0
+              [&_.wstep]:min-w-0 [&_.wstep]:pt-4 [&_.wstep]:[border-top:1px_solid_var(--line)] wopen
+              [animation:wopen_0.24s_var(--ease-enter)]`}>
               {STEPS.map((s) => (
-                <section key={s} data-step={s} className="wstep is-view" aria-labelledby={`step-h-${s}`}>
+                <section key={s} data-step={s} className="wstep min-h-0 is-view" aria-labelledby={`step-h-${s}`}>
                   {head(s, true)}
                   {bodies[s].view}
                 </section>
               ))}
             </div>
           ) : (
-            <section key={current} data-step={current} className="wstep is-edit wopen" aria-labelledby={`step-h-${current}`}>
+            <section key={current} data-step={current} className="wstep min-h-0 is-edit [.wstep&]:flex [.wstep&]:flex-col [.wstep&]:[flex:0_1_auto]
+              [@media(min-width:61.3125em)]:[.wstep&]:[min-height:min(25rem,_52vh)] wopen
+              [animation:wopen_0.24s_var(--ease-enter)]" aria-labelledby={`step-h-${current}`}>
               {head(current, false)}
-              <div className="wbody">{bodies[current].edit}</div>
+              <div className={stepBody}>{bodies[current].edit}</div>
             </section>
           )}
 
-          <footer className="formfoot">
+          <footer className="formfoot flex-none mt-4.5 pt-4 [border-top:1px_solid_var(--line)] grid gap-2.5 text-[0.9375rem] [&_.summary]:m-0
+            [&_.summary]:text-[0.9375rem] [&_.summary]:text-(--ink2) [&_.summary]:block [&_.btns]:m-0 [&_.ovl]:m-0
+            [@media(max-width:47.5em)]:mt-auto [@media(max-width:47.5em)]:pt-3
+            [@media(max-width:47.5em)]:[&_.btns_.btn]:flex-[1_1_0] [@media(max-width:47.5em)]:[&_.btns_.btn]:px-[0.625rem]
+            [@media(max-width:47.5em)]:[&_.btns_.btn.ghost]:[flex:0_1_auto]
+            [@media(max-width:47.5em)]:[&_.btns_[data-send]]:[flex:1_0_100%] [@media(max-height:45em)]:mt-2.5
+            [@media(max-height:45em)]:pt-3">
             {/* Changing the times can cause an overlap while the systems are out of view. */}
             {current !== null && current !== 2 && clashes.length > 0 && (
-              <p className="ovl" role="status">{clashes[0]}{clashes.length > 1 && <Num> +{clashes.length - 1}</Num>}</p>
+              <p className={overlapWarning} role="status">{clashes[0]}{clashes.length > 1 && <Num> +{clashes.length - 1}</Num>}</p>
             )}
-            {showFoot && <p className="summary" aria-live="polite">{peopleLine}</p>}
-            {current !== null && triedOn(current) && !valid(current) && <p className="neg" role="alert">{t('x.fixErrors')}</p>}
-            <div className="btns">
+            {showFoot && <p className="summary mt-2.5 text-(--mute) flex flex-wrap items-center gap-y-1" aria-live="polite">{peopleLine}</p>}
+            {current !== null && triedOn(current) && !valid(current) && <p className="neg text-(--danger)" role="alert">{t('x.fixErrors')}</p>}
+            <div className={buttonRow}>
               {showFoot && (
-                <button type="submit" data-send className="btn primary" disabled={!!saving}>
+                <Button type="submit" data-send variant="default" disabled={!!saving}>
                   {editing && existing?.status !== 'draft' ? t('form.submitEdit') : t('form.submit')}
-                </button>
+                </Button>
               )}
-              {advance && <button type="button" className={`btn wnext ${showFoot ? '' : 'primary'}`} onClick={next}>{advance}</button>}
+              {advance && <Button type="button" className="wnext" variant={showFoot ? 'outline' : 'default'} onClick={next}>{advance}</Button>}
               {showFoot && isDraft && (
-                <button type="button" className="btn" disabled={!!saving} onClick={() => save(true)}>{t('form.saveDraft')}</button>
+                <Button type="button" disabled={!!saving} onClick={() => save(true)}>{t('form.saveDraft')}</Button>
               )}
-              {current !== null && current > 0 && <button type="button" className="btn ghost" onClick={() => go((current - 1) as Step)}>{t('form.prev')}</button>}
-              {showFoot && <Link to={back} className="btn ghost wcancel">{t('common.cancel')}</Link>}
+              {current !== null && current > 0 && <Button type="button" variant="ghost" onClick={() => go((current - 1) as Step)}>{t('form.prev')}</Button>}
+              {showFoot && <Button asChild variant="ghost" className="wcancel [@media(max-width:47.5em)]:[.formfoot_&]:hidden"><Link to={back}>{t('common.cancel')}</Link></Button>}
             </div>
           </footer>
         </div>
@@ -684,18 +747,52 @@ function Check() {
 function Stepper({ titles, brief, current, done, onGo }: { titles: string[]; brief: Record<Step, ReactNode>; current: Step | null; done: Set<Step>; onGo: (s: Step) => void }) {
   const { t } = useI18n()
   return (
-    <nav className="stepper" aria-label={t('form.steps')}>
+    <nav className="stepper [&_ol]:grid [&_ol]:gap-2.5 [&_.st]:block [&_.st]:relative [&_.st]:min-w-0 [&_.st]:whitespace-normal
+      [&_.st_button]:relative [&_.st_button]:z-[1] [&_.st_button]:flex [&_.st_button]:gap-2.5
+      [&_.st_button]:items-start [&_.st_button]:w-full [&_.st_button]:text-start [&_.st_button]:py-1
+      [&_.st_button]:px-0 [&_.st_button]:rounded-(--r) [&_.st_button]:text-(--mute) [&_.st_button]:text-[0.9375rem]
+      [&_.st_button]:leading-[1.5rem] [&_.st_button]:[transition:color_0.2s_ease] [&_.st_button:hover]:text-(--ink)
+      [&_.st-current_button]:text-(--ink) [&_.st-current_button]:font-[600] [&_.st-done_button]:text-(--ink2)
+      [&_.st:not(:last-child)::after]:content-[''] [&_.st:not(:last-child)::after]:absolute
+      [&_.st:not(:last-child)::after]:start-[0.70312rem] [&_.st:not(:last-child)::after]:top-8
+      [&_.st:not(:last-child)::after]:bottom-[-0.625rem] [&_.st:not(:last-child)::after]:w-[1.5px]
+      [&_.st:not(:last-child)::after]:bg-(--line2)
+      [&_.st:not(:last-child)::after]:[transition:background-color_0.2s_ease]
+      [&_.st.st-done:not(:last-child)::after]:bg-(--ink2) [@media(max-width:47.5em)]:[&_ol]:grid
+      [@media(max-width:47.5em)]:[&_ol]:grid-cols-[repeat(4,_minmax(0,_1fr))]
+      [@media(max-width:47.5em)]:[&_ol]:gap-1.5 [@media(max-width:47.5em)]:[&_.st_button]:flex-col
+      [@media(max-width:47.5em)]:[&_.st_button]:items-stretch [@media(max-width:47.5em)]:[&_.st_button]:gap-1.5
+      [@media(max-width:47.5em)]:[&_.st_button]:py-1 [@media(max-width:47.5em)]:[&_.st_button]:px-0
+      [@media(max-width:47.5em)]:[&_.st_button]:text-[0.8125rem]
+      [@media(max-width:47.5em)]:[&_.st_button]:leading-[1.25] [@media(max-width:47.5em)]:[&_.st_button]:rounded-[0]
+      [@media(max-width:47.5em)]:[&_.st::after]:[display:none]! [@media(min-height:31.25em)]:[.wiz-page_&]:min-h-0" aria-label={t('form.steps')}>
       <ol>
         {STEPS.map((s) => {
           const state = current === s ? 'current' : done.has(s) ? 'done' : 'todo'
           return (
-            <li key={s} className={`st st-${state}`}>
+            <li key={s} className={`st items-center gap-[0.4375rem] text-[0.875rem] text-(--ink2) font-[500] st-${state}`}>
               <button type="button" onClick={() => onGo(s)} aria-current={state === 'current' ? 'step' : undefined}>
-                <span className="st-dot" aria-hidden="true">{state === 'done' ? <Check /> : s + 1}</span>
-                <span className="st-l">
+                <span className="st-dot [.stepper_&]:w-6 [.stepper_&]:h-6 [.stepper_&]:rounded-[50%] [.stepper_&]:flex-none [.stepper_&]:grid
+                  [.stepper_&]:place-items-center [.stepper_&]:text-[0.8125rem] [.stepper_&]:font-[600] [.stepper_&]:tabular-nums
+                  [.stepper_&]:bg-(--bg) [.stepper_&]:text-(--mute) [.stepper_&]:[box-shadow:inset_0_0_0_1.5px_var(--line2)]
+                  [.stepper_&]:[transition:background-color_0.2s_ease,_color_0.2s_ease,_box-shadow_0.2s_ease]
+                  [.stepper_.st-current_&]:bg-(--ink) [.stepper_.st-current_&]:text-(--bg)
+                  [.stepper_.st-current_&]:[box-shadow:inset_0_0_0_1.5px_var(--ink)] [.stepper_.st-done_&]:bg-(--soft)
+                  [.stepper_.st-done_&]:text-(--ink) [.stepper_.st-done_&]:[box-shadow:inset_0_0_0_1.5px_var(--soft)]
+                  [@media(max-width:47.5em)]:[.stepper_.st_&]:w-auto [@media(max-width:47.5em)]:[.stepper_.st_&]:h-[0.1875rem]
+                  [@media(max-width:47.5em)]:[.stepper_.st_&]:rounded-[2px] [@media(max-width:47.5em)]:[.stepper_.st_&]:text-[0px]
+                  [@media(max-width:47.5em)]:[.stepper_.st_&]:[box-shadow:none]
+                  [@media(max-width:47.5em)]:[.stepper_.st_&]:bg-(--line2)
+                  [@media(max-width:47.5em)]:[.stepper_&_svg]:[display:none]!
+                  [@media(max-width:47.5em)]:[.stepper_.st-done_&]:bg-(--ink2)
+                  [@media(max-width:47.5em)]:[.stepper_.st-current_&]:bg-(--ink)" aria-hidden="true">{state === 'done' ? <Check /> : s + 1}</span>
+                <span className="st-l [.stepper_&]:min-w-0 [@media(max-width:47.5em)]:[.stepper_&]:text-balance">
                   {titles[s]}
                   <span className="sr-only">, {t(state === 'done' ? 'form.stepDone' : state === 'current' ? 'form.stepCurrent' : 'form.stepUpcoming')}</span>
-                  {state === 'done' && <small className="st-b">{brief[s]}</small>}
+                  {state === 'done' && <small className="st-b [.stepper_&]:[display:-webkit-box] [.stepper_&]:[-webkit-box-orient:vertical]
+                    [.stepper_&]:[-webkit-line-clamp:2] [.stepper_&]:overflow-hidden [.stepper_&]:wrap-anywhere
+                    [.stepper_&]:text-[0.84375rem] [.stepper_&]:font-[400] [.stepper_&]:leading-[1.4] [.stepper_&]:text-(--mute)
+                    [.stepper_&]:[animation:dt-fade_0.2s_ease] [@media(max-width:47.5em)]:[.stepper_&]:[display:none]!">{brief[s]}</small>}
                 </span>
               </button>
             </li>

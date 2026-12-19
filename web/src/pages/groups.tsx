@@ -1,3 +1,6 @@
+import { textButton, fieldGroup, searchField, pageHeading, personRow, buttonRow, avatarStyles, listRow, pickerBox, pickerList, backLink } from '@/components/ui/control-styles'
+import { Input } from '@/components/ui/input'
+import { Button } from '@/components/ui/button'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from '@yusufceng1z/ding-react'
 import { useState, type FormEvent } from 'react'
@@ -24,12 +27,12 @@ function GroupList({ groups, loading, q }: { groups: Group[]; loading: boolean; 
   const f = useFormat()
   const [sheet, setSheet] = useState<null | 'new' | 'link'>(null)
   return (
-    <div className="page groups">
-      <header className="pagehead row-head">
-        <div><h1>{t('grp.title')}</h1><p className="muted">{t('grp.subtitle')}</p></div>
-        <div className="btns">
-          <button type="button" className="btn primary" onClick={() => setSheet('new')}>{t('grp.new')}</button>
-          <button type="button" className="btn" onClick={() => setSheet('link')}>{t('grp.link')}</button>
+    <div className="page groups [&_.f]:max-w-[26.25rem]">
+      <header className={`${pageHeading} row-head flex justify-between items-end gap-4 flex-wrap [&_.btns]:m-0`}>
+        <div><h1>{t('grp.title')}</h1><p className="muted text-(--mute)">{t('grp.subtitle')}</p></div>
+        <div className={buttonRow}>
+          <Button type="button" variant="default" onClick={() => setSheet('new')}>{t('grp.new')}</Button>
+          <Button type="button" onClick={() => setSheet('link')}>{t('grp.link')}</Button>
         </div>
       </header>
       <LoadError q={q} />
@@ -39,14 +42,17 @@ function GroupList({ groups, loading, q }: { groups: Group[]; loading: boolean; 
             const members = g.expand?.members ?? []
             return (
               <li key={g.id}>
-                <Link to={`/groups?g=${g.id}`} className="row">
-                  <span className="r-main">
-                    <b className="r-name">{g.name}</b>
-                    <span className="r-when">{members.slice(0, 6).map((m) => m.name).join(', ')}{members.length > 6 && ` +${members.length - 6}`}</span>
+                <Link to={`/groups?g=${g.id}`} className={listRow}>
+                  <span className="flex flex-col min-w-0 gap-[1px]">
+                    <b className="r-name font-[500] wrap-anywhere [.st-cancelled_&]:line-through [.st-cancelled_&]:decoration-(--mute) [.st-cancelled_&]:text-(--mute)">{g.name}</b>
+                    <span className="r-when text-(--mute) text-[0.875rem] [&_.sep]:mx-[0.25rem] [.groups_.rows_&]:whitespace-nowrap
+                      [.groups_.rows_&]:overflow-hidden [.groups_.rows_&]:text-ellipsis">{members.slice(0, 6).map((m) => m.name).join(', ')}{members.length > 6 && ` +${members.length - 6}`}</span>
                   </span>
-                  <span className="r-side">
+                  <span className="r-side text-end flex flex-col items-end gap-[2px] text-[0.875rem] [@media(max-width:43.75em)]:flex-row
+                    [@media(max-width:43.75em)]:flex-wrap [@media(max-width:43.75em)]:items-center
+                    [@media(max-width:43.75em)]:[gap:2px_0.625rem] [@media(max-width:43.75em)]:text-start">
                     <span>{tn('common.people', members.length)}</span>
-                    {g.outlook_dn && <span className="r-meta">{t('grp.linked')}{g.synced_at && ` · ${t('grp.synced', { rel: f.relative(g.synced_at) })}`}</span>}
+                    {g.outlook_dn && <span className="text-mute text-[0.84375rem]">{t('grp.linked')}{g.synced_at && ` · ${t('grp.synced', { rel: f.relative(g.synced_at) })}`}</span>}
                   </span>
                 </Link>
               </li>
@@ -92,39 +98,40 @@ function GroupDetail({ g }: { g: Group }) {
   })
 
   return (
-    <div className="page groups">
-      <Link to="/groups" className="back"><span className="flip">←</span> {t('grp.title')}</Link>
-      <header className="pagehead">
+    <div className="page groups [&_.f]:max-w-[26.25rem]">
+      <Link to="/groups" className={backLink}><span className="flip [[dir=rtl]_&]:inline-block [[dir=rtl]_&]:[transform:scaleX(-1)]">←</span> {t('grp.title')}</Link>
+      <header className={pageHeading}>
         <h1>{g.name}</h1>
         {linked && <>
-          <p className="muted">
+          <p className="muted text-(--mute)">
             {t('grp.linked')}{g.synced_at && ` · ${t('grp.synced', { rel: f.relative(g.synced_at) })}`} · {' '}
-            <button type="button" className="link" disabled={busy === 'sync'} onClick={sync}>{t('grp.syncNow')}</button>
+            <button type="button" className={textButton} disabled={busy === 'sync'} onClick={sync}>{t('grp.syncNow')}</button>
           </p>
-          <p className="hint">{t('grp.linkedText', { email: g.outlook_email ?? '' })}</p>
+          <p className="hint text-(--mute) text-[0.875rem] mt-1.5 [.f_&]:mt-0">{t('grp.linkedText', { email: g.outlook_email ?? '' })}</p>
         </>}
       </header>
-      <div className="f">
+      <div className={fieldGroup}>
         <label htmlFor="gname">{t('grp.name')}</label>
-        <input id="gname" value={name} disabled={linked} onChange={(e) => setName(e.target.value)} onBlur={saveName}
+        <Input id="gname" value={name} disabled={linked} onChange={(e) => setName(e.target.value)} onBlur={saveName}
           onKeyDown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()} />
       </div>
-      <h2 className="sec-h">{t('grp.members')} <span className="count">{members.length}</span></h2>
-      <ul className="people">
+      <h2 className="sec-h [font:600_0.9375rem/1.4_var(--sans)] text-(--ink) [margin:0_0_0.75rem]">{t('grp.members')} <span className="count font-[500] text-(--mute) tabular-nums ms-1 [.sec-h_&]:text-(--mute) [.sec-h_&]:font-[500] [.sec-h_&]:ms-1">{members.length}</span></h2>
+      <ul className="people [border-top:1px_solid_var(--line)] [&>li]:[border-bottom:1px_solid_var(--line)]
+        [.people_&]:[border-top:0] [.people_&]:ps-5 [.people_&>li:last-child]:[border-bottom:0]">
         {members.map((m) => (
-          <li key={m.id} className="person">
+          <li key={m.id} className={personRow}>
             <Av name={m.name} />
-            <span className="pm"><b><bdi>{m.name || m.email}</bdi></b><small dir="ltr">{m.email}</small></span>
+            <span className="pm flex flex-col min-w-0 [&_b]:font-[500] [&_b]:wrap-anywhere [&_small]:wrap-anywhere"><b><bdi>{m.name || m.email}</bdi></b><small dir="ltr">{m.email}</small></span>
             <span />
             {linked ? <span /> : (
-              <button type="button" className="link sm" disabled={busy === 'members'}
+              <button type="button" className={`${textButton} sm`} disabled={busy === 'members'}
                 onClick={() => setMembers(members.filter((x) => x.id !== m.id).map((x) => x.id))}>{t('common.remove')}</button>
             )}
           </li>
         ))}
       </ul>
-      {!linked && <p className="btns"><button type="button" className="btn" onClick={() => setAdding(true)}>+ {t('common.add')}</button></p>}
-      <p className="danger-zone"><button type="button" className="link danger" onClick={() => setDeleting(true)}>{t('x.deleteGroup')}</button></p>
+      {!linked && <p className={buttonRow}><Button type="button" onClick={() => setAdding(true)}>+ {t('common.add')}</Button></p>}
+      <p className="danger-zone mt-10 pt-5 [border-top:1px_solid_var(--line)]"><button type="button" className={`${textButton} danger`} onClick={() => setDeleting(true)}>{t('x.deleteGroup')}</button></p>
 
       <PeopleSheet open={adding} onOpenChange={setAdding} title={t('grp.members')} withGroups={false}
         taken={new Set(members.map((m) => m.email))}
@@ -133,10 +140,10 @@ function GroupDetail({ g }: { g: Group }) {
           await setMembers([...members.map((m) => m.id), ...people.map((p) => ids.get(p.email)!).filter(Boolean)])
         }} />
       <Sheet open={deleting} onOpenChange={setDeleting} title={t('x.deleteGroup')}>
-        <p className="muted">{t('grp.confirmDelete', { name: g.name })}</p>
-        <div className="btns">
-          <button type="button" className="btn danger-btn" disabled={busy === 'delete'} onClick={remove}>{t('common.delete')}</button>
-          <button type="button" className="btn ghost" onClick={() => setDeleting(false)}>{t('common.cancel')}</button>
+        <p className="muted text-(--mute)">{t('grp.confirmDelete', { name: g.name })}</p>
+        <div className={buttonRow}>
+          <Button type="button" variant="destructive" disabled={busy === 'delete'} onClick={remove}>{t('common.delete')}</Button>
+          <Button type="button" variant="ghost" onClick={() => setDeleting(false)}>{t('common.cancel')}</Button>
         </div>
       </Sheet>
     </div>
@@ -163,13 +170,13 @@ function NewGroupSheet({ open, onClose }: { open: boolean; onClose: () => void }
   return (
     <Sheet open={open} onOpenChange={(v) => !v && onClose()} title={t('grp.new')}>
       <form onSubmit={submit}>
-        <div className="f">
+        <div className={fieldGroup}>
           <label htmlFor="new-gname">{t('grp.name')}</label>
-          <input id="new-gname" value={name} onChange={(e) => setName(e.target.value)} required autoFocus />
+          <Input id="new-gname" value={name} onChange={(e) => setName(e.target.value)} required autoFocus />
         </div>
-        <div className="btns">
-          <button className="btn primary" disabled={!!busy || !name.trim()}>{t('common.save')}</button>
-          <button type="button" className="btn ghost" onClick={onClose}>{t('common.cancel')}</button>
+        <div className={buttonRow}>
+          <Button variant="default" disabled={!!busy || !name.trim()}>{t('common.save')}</Button>
+          <Button type="button" variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
         </div>
       </form>
     </Sheet>
@@ -197,19 +204,19 @@ function LinkSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   })
   return (
     <Sheet open={open} onOpenChange={(v) => !v && onClose()} title={t('grp.linkTitle')}>
-      <p className="muted">{t('grp.linkText')}</p>
-      <label className="search">
-        <span className="sr">{t('grp.searchOutlook')}</span>
+      <p className="muted text-(--mute)">{t('grp.linkText')}</p>
+      <label className={searchField}>
+        <span className="sr absolute w-[1px] h-[1px] overflow-hidden [clip:rect(0_0_0_0)] whitespace-nowrap">{t('grp.searchOutlook')}</span>
         <SearchIcon />
-        <input type="search" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('grp.searchOutlook')} />
+        <Input type="search" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('grp.searchOutlook')} />
       </label>
-      <div className="ppbox"><ul className="pplist" aria-busy={isFetching}>
-        {!isFetching && dq.length >= 2 && data.length === 0 && <li className="muted">{t('grp.noGroups')}</li>}
+      <div className={pickerBox}><ul className={pickerList} aria-busy={isFetching}>
+        {!isFetching && dq.length >= 2 && data.length === 0 && <li className="muted text-(--mute)">{t('grp.noGroups')}</li>}
         {data.map((g) => (
           <li key={g.dn}>
             <button type="button" disabled={!!busy} onClick={() => link(g)}>
-              <span className="av">#</span>
-              <span className="pm"><b>{g.name}</b><small dir="ltr">{g.email}</small></span>
+              <span className={avatarStyles}>#</span>
+              <span className="pm flex flex-col min-w-0 [&_b]:font-[500] [&_b]:wrap-anywhere [&_small]:wrap-anywhere"><b>{g.name}</b><small dir="ltr">{g.email}</small></span>
             </button>
           </li>
         ))}
