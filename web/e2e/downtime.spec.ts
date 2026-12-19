@@ -77,7 +77,7 @@ test('draft, edit, publish, find by tag, calendar, duplicate and delete', async 
   await plan(page, name)
   await page.locator('#name').press('Enter')
   await page.getByLabel('Rollback minutes').fill('45')
-  await expect(page.getByText(/start rolling back by .*\d{2}:\d{2}/)).toBeVisible()
+  await expect(page.getByText(/Start rollback by .*\d{2}:\d{2}/)).toBeVisible()
   await categorize(page, 'Gateway API', 'nightly')
   await page.getByPlaceholder(/Note \(optional/).fill('Failover active')
   // Finished steps show their answer in the stepper.

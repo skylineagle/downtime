@@ -7,6 +7,7 @@ import { Facts, GroupedPeople, InformedChips, Prose, SystemsList, WhenLine } fro
 import {
   ensureUsers, PeopleChips, PeopleSheet, personFromUser, SystemCombo, TagInput, type CatalogItem, type PickedPerson,
 } from '@/components/pickers'
+import { SentencePicker } from '@/components/sentence-picker'
 import { useUser } from '@/lib/auth'
 import { celebrate } from '@/lib/celebrate'
 import { useFormat, useI18n } from '@/lib/i18n'
@@ -345,8 +346,9 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   const err = (k: keyof typeof errors, s: Step, idAttr: string) => triedOn(s) && errors[k] ? <p className="ferr" id={idAttr} role="alert">{errors[k]}</p> : null
   const title = t(editing ? 'form.editTitle' : copyId ? 'form.copyTitle' : 'form.newTitle')
   const back = editing ? `/downtimes/${id}` : copyId ? `/downtimes/${copyId}` : '/'
-  const scheduleTime = (date: Date) => f.date(date, 'd MMM, HH:mm')
-  const rbBy = scheduleTime(new Date(end.getTime() - (rollback <= minutes && validReserve ? rollback : 0) * 60000))
+  const typedDay = new Date(`${day}T00:00`)
+  const scheduleTime = (date: Date) => f.date(date, 'EEE d MMM, HH:mm')
+  const rollbackStart = scheduleTime(new Date(end.getTime() - (validReserve ? rollback : 0) * 60000))
   const scheduleField = (label: string, invalid: boolean) => ({
     'aria-label': label,
     'aria-invalid': invalid,
@@ -402,24 +404,24 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   const editSchedule = (
     <div className="schedule-sentence">
       <p>
-        <span>{t('form.onDay')} <input id="starts" type="date" value={day} max="9999-12-31"
+        <span>{t('form.onDay')} <SentencePicker id="starts" type="date" value={day} max="9999-12-31"
+          text={Number.isFinite(typedDay.getTime()) ? f.date(typedDay, 'EEE d MMM') : ''}
           {...scheduleField(t('form.startDate'), !day)} onChange={(e) => setDay(e.target.value)} /></span>{' '}
-        <span>{t('form.atTime')} <input id="start-time" type="time" value={time}
-          {...scheduleField(t('form.startTime'), !time || (!!day && !timesTyped))} onChange={(e) => setTime(e.target.value)} /></span>
-        {t('form.scheduleFor')}{' '}
+        <span>{t('form.atTime')} <SentencePicker id="start-time" type="time" value={time} text={time}
+          {...scheduleField(t('form.startTime'), !time || (!!day && !timesTyped))} onChange={(e) => setTime(e.target.value)} />{t('form.scheduleFor').slice(0, 1)}</span>
+        {t('form.scheduleFor').slice(1)}{' '}
         <span><input id="duration" type="number" min={1} inputMode="numeric" value={duration}
-          {...scheduleField(t('form.durationMinutes'), !validLength)} onChange={(e) => setDuration(e.target.value)} /> {t('form.durationUnit')}.</span>
-      </p>
-      <p>
-        {t('form.rollbackTimeWillBe')}{' '}
-        <span><input id="rollback" type="number" min={0} inputMode="numeric" value={reserve}
-          {...scheduleField(t('form.rollbackCustom'), !validReserve)} onChange={(e) => setReserve(e.target.value)} /> {t('form.durationUnit')}.</span>
+          {...scheduleField(t('form.durationMinutes'), !validLength)} onChange={(e) => setDuration(e.target.value)} /> {t('form.durationUnit')}.</span>{' '}
+        {t('form.reserveLast')}{' '}
+        <input id="rollback" type="number" min={0} inputMode="numeric" value={reserve}
+          {...scheduleField(t('form.rollbackCustom'), !validReserve)} onChange={(e) => setReserve(e.target.value)} />{' '}
+        {t('form.reserveFor')}
       </p>
       {timesBad ? <p className="ferr" id="time-error" role="alert">{errors.times}</p> : (
-        <div className="schedule-result" aria-live="polite">
-          <span>{t('form.ends')} <bdi className="num">{scheduleTime(end)}</bdi></span>
-          {rollback > minutes ? <span className="warn">{t('form.rollbackTooLong')}</span>
-            : rollback > 0 && <span>{t('form.rollbackBy', { time: rbBy })}</span>}
+        <div className="schedule-result num" aria-live="polite">
+          <span><bdi>{scheduleTime(start)}</bdi> <span className="flip">→</span> <bdi>{scheduleTime(end)}</bdi></span>
+          <span>{t('form.totalMinutes', { n: minutes })}{rollback > 0 && rollback <= minutes && <> · {t('form.workMinutes', { n: minutes - rollback })}</>}</span>
+          {rollback > 0 && <strong>{rollback > minutes ? t('form.rollbackTooLong') : t('form.startRollbackBy', { time: rollbackStart })}</strong>}
         </div>
       )}
     </div>
@@ -588,6 +590,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   const head = (s: Step, view: boolean) => (
     <div className="wstep-h">
       <h2 id={`step-h-${s}`} tabIndex={-1}>{stepTitle(s)}</h2>
+      {!view && s === 1 && Number.isFinite(typedDay.getTime()) && <span className="schedule-month">{f.date(typedDay, 'LLLL yyyy')}</span>}
       {view && (
         <button type="button" className="link sm" aria-label={t('form.editStepLabel', { step: stepTitle(s) })} onClick={() => go(s)}>
           {t('form.editStep')}
