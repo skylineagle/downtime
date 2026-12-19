@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ClientResponseError } from 'pocketbase'
 import { toast } from '@yusufceng1z/ding-react'
-import { Fragment, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Fragment, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Av, LoadError, Menu, Num, Quote, Scroller, SevDot, Skel, useStatusText, type MenuItem } from '@/components/bits'
 import { Icon, type IconName } from '@/components/icons'
@@ -569,13 +569,11 @@ function ActivityFeed({ d, activity }: { d: Downtime; activity: Activity[] }) {
   const qc = useQueryClient()
   const [limit, setLimit] = useState(FEED)
   const [text, setText] = useState('')
-  const field = useRef<HTMLInputElement>(null)
   const { run, busy } = useAction()
 
   const post = async (e: FormEvent) => {
     e.preventDefault()
-    if (!text.trim()) return field.current?.focus()
-    if (!user) return
+    if (!text.trim() || !user) return
     const ok = await run('post', () => pb.collection('activity').create({ downtime: d.id, type: 'comment', actor: user.id, text: text.trim() }))
     if (ok) {
       setText('')
@@ -622,8 +620,10 @@ function ActivityFeed({ d, activity }: { d: Downtime; activity: Activity[] }) {
         <h2 className="sec-h" id="act-h">{t('detail.activity')} {activity.length > 0 && <span className="count">{activity.length}</span>}</h2>
         {user?.role !== 'viewer' || participants(d).some((p) => p.user === user?.id) ? (
           <form className="comment" onSubmit={post}>
-            <input ref={field} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('detail.commentPh')} aria-label={t('detail.commentPh')} />
-            <button className="btn primary" disabled={busy === 'post'}><Icon name="send" />{t('detail.post')}</button>
+            <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t('detail.commentPh')} aria-label={t('detail.commentPh')} />
+            <button type="submit" className="btn primary" aria-label={t('detail.post')} disabled={busy === 'post' || !text.trim()}>
+              <Icon name="send" />
+            </button>
           </form>
         ) : null}
         <div className="feed">

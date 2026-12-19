@@ -152,18 +152,24 @@ test('a new date keeps the length until the end is changed too', async ({ page }
   expect(Date.parse(saved.end) - Date.parse(saved.start)).toBe(135 * 60000)
 })
 
-test('the comment button is always there, and leads to the field when it is empty', async ({ page }) => {
+test('the comment button sits inside its field and works once something is typed', async ({ page }) => {
   await login(page)
   const headers = await authHeaders(page)
   const start = Date.now() + 5 * 86400000
   const { id } = await (await page.request.post(url('downtimes'), { headers, data: { name: 'Say something', status: 'pending', start: new Date(start), end: new Date(start + 3600000) } })).json()
   await page.goto('/downtimes/' + id)
-  const post = page.locator('.comment button')
-  await expect(post).toBeEnabled()
+  const field = page.locator('.comment input')
+  const post = page.locator('.comment').getByRole('button', { name: 'Post', exact: true })
+  await expect(post).toBeVisible()
+  await expect(post).toBeDisabled()
+  const [outer, inner] = [(await field.boundingBox())!, (await post.boundingBox())!]
+  expect(inner.x).toBeGreaterThan(outer.x)
+  expect(inner.x + inner.width).toBeLessThanOrEqual(outer.x + outer.width)
+  await field.fill('   ')
+  await expect(post).toBeDisabled()
+  await field.fill('Vendor confirmed')
   await post.click()
-  await expect(page.locator('.comment input')).toBeFocused()
-  await page.keyboard.type('Vendor confirmed')
-  await post.click()
+  await expect(field).toHaveValue('')
   await expect(page.locator('.feed')).toContainText('Vendor confirmed')
 })
 
