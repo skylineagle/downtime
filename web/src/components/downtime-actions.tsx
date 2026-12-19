@@ -174,12 +174,21 @@ function RescheduleSheet({ d, open, mode, onClose }: SheetProps & { mode: 'resch
     s.setHours(22, 0, 0, 0)
     return s
   })
+  const [end, setEnd] = useState(() => new Date(start.getTime() + lengthMin * 60000))
   const [reason, setReason] = useState('')
   const postpone = mode === 'postpone'
   const [draft, setDraft] = useState<TimeDraft | null>(null)
+  const [endDraft, setEndDraft] = useState<TimeDraft | null>(null)
+  const newLength = Math.round((end.getTime() - start.getTime()) / 60000)
+  const backwards = !draft && !endDraft && newLength <= 0
+  // Moving the start takes the end along, so the length only changes when the end is edited.
+  const moveStart = (s: Date) => {
+    setEnd(new Date(s.getTime() + (newLength > 0 ? newLength : lengthMin) * 60000))
+    setEndDraft(null)
+    setStart(s)
+  }
   const submit = async () => {
-    if (draft && !postpone) return document.querySelector<HTMLElement>('.sheet [aria-invalid]')?.focus()
-    const end = new Date(start.getTime() + lengthMin * 60000)
+    if (!postpone && (draft || endDraft || backwards)) return document.querySelector<HTMLElement>('.sheet [aria-invalid]')?.focus()
     const ok = await run('go', () => reschedule(d.id, postpone ? { tbd: true, reason } : { start: start.toISOString(), end: end.toISOString(), reason }),
       t(postpone ? 'x.postponed' : 'x.rescheduled'))
     if (ok) {
@@ -196,10 +205,23 @@ function RescheduleSheet({ d, open, mode, onClose }: SheetProps & { mode: 'resch
         <>
           <div className="f">
             <label htmlFor="rs-start">{t('x.newStart')}</label>
-            <DateTimeField id="rs-start" label={t('x.newStart')} value={start} onChange={setStart} draft={draft} onDraft={setDraft} describedBy={draft ? 'rs-err' : undefined} />
+            <DateTimeField id="rs-start" label={t('x.newStart')} value={start} onChange={moveStart} draft={draft} onDraft={setDraft} describedBy={draft ? 'rs-err' : undefined} />
             {draft && <p className="ferr" id="rs-err" role="alert">{t('form.badTime')}</p>}
           </div>
-          <p className="hint" style={{ marginTop: -8, marginBottom: 16 }}>{t('x.keepsLength', { len: f.duration(lengthMin) })}</p>
+          <div className="f">
+            <label htmlFor="rs-end">{t('x.newEnd')}</label>
+            <DateTimeField id="rs-end" label={t('x.newEnd')} value={end} onChange={setEnd} draft={endDraft} onDraft={setEndDraft} invalid={backwards}
+              describedBy={endDraft || backwards ? 'rs-end-err' : 'rs-len'} />
+            {endDraft || backwards
+              ? <p className="ferr" id="rs-end-err" role="alert">{t(endDraft ? 'form.badTime' : 'form.needTimes')}</p>
+              : !draft && (
+                <p className="hint" id="rs-len" aria-live="polite">
+                  {d.start && newLength !== lengthMin
+                    ? t('x.lengthWas', { len: f.duration(newLength), was: f.duration(lengthMin) })
+                    : t('form.length', { len: f.duration(newLength) })}
+                </p>
+              )}
+          </div>
         </>
       )}
       <label className="f">

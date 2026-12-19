@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ClientResponseError } from 'pocketbase'
 import { toast } from '@yusufceng1z/ding-react'
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { Fragment, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Av, LoadError, Menu, Num, Scroller, SevDot, Skel, useStatusText, type MenuItem } from '@/components/bits'
 import { Icon, type IconName } from '@/components/icons'
@@ -81,12 +81,8 @@ function Detail({ d, failed }: { d: Downtime; failed: ReactNode }) {
               <div className="d-key">
                 <div className="d-when" role="group" aria-label={t('x.when')}>
                   {/* A postponed downtime's old times no longer mean anything. */}
-                  {d.start && d.status !== 'postponed' ? <Window start={d.start} end={d.end} rollback={d.rollback_minutes ?? 0} /> : (
-                    <p className="no-date">
-                      <span className="cal-page" aria-hidden="true"><i /><b>?</b></span>
-                      {t(d.status === 'postponed' ? 'x.postponedNote' : 'common.tbd')}
-                    </p>
-                  )}
+                  {d.start && d.status !== 'postponed' ? <Window start={d.start} end={d.end} rollback={d.rollback_minutes ?? 0} />
+                    : <NoDate postponed={d.status === 'postponed'} onPick={admin && d.status === 'postponed' ? () => open('reschedule') : undefined} />}
                 </div>
                 <div className="d-side">
                   <BigStatus d={d} />
@@ -241,6 +237,19 @@ function Window({ start, end, rollback }: { start: string; end: string; rollback
       </span>
       {end && <CalendarPage at={end} label={t('form.ends')} />}
     </span>
+  )
+}
+
+/** An empty calendar page. For someone who can set the date, all of it opens the form. */
+function NoDate({ postponed, onPick }: { postponed: boolean; onPick?: () => void }) {
+  const { t } = useI18n()
+  const page = <span className="cal-page" aria-hidden="true"><i /><b>?</b></span>
+  const note = t(postponed ? 'x.postponedNote' : 'common.tbd')
+  if (!onPick) return <p className="no-date">{page}{note}</p>
+  return (
+    <button type="button" className="no-date" onClick={onPick}>
+      {page}<span>{note} <span className="link">{t('x.pickDate')}</span></span>
+    </button>
   )
 }
 
@@ -468,7 +477,7 @@ function PersonRow({ p, d, onRecord }: { p: Participant; d: Downtime; onRecord?:
       <Av name={u?.name} />
       <span className="pm">
         <b><bdi>{u?.name || u?.email}</bdi>{p.user === user?.id && <> <small>({t('common.you')})</small></>}</b>
-        <small>{line.map((x, i) => <span key={i}>{i > 0 && ' · '}{x}</span>)}</small>
+        <small>{line.map((x, i) => <Fragment key={i}><span className="p-bit">{x}{i < line.length - 1 && ' ·'}</span>{' '}</Fragment>)}</small>
         {state === 'rejected' && p.reason && <q dir="auto">{p.reason}</q>}
       </span>
       {(canAct || canUndo) && (
@@ -555,11 +564,13 @@ function ActivityFeed({ d, activity }: { d: Downtime; activity: Activity[] }) {
   const qc = useQueryClient()
   const [limit, setLimit] = useState(FEED)
   const [text, setText] = useState('')
+  const field = useRef<HTMLInputElement>(null)
   const { run, busy } = useAction()
 
   const post = async (e: FormEvent) => {
     e.preventDefault()
-    if (!text.trim() || !user) return
+    if (!text.trim()) return field.current?.focus()
+    if (!user) return
     const ok = await run('post', () => pb.collection('activity').create({ downtime: d.id, type: 'comment', actor: user.id, text: text.trim() }))
     if (ok) {
       setText('')
@@ -606,8 +617,8 @@ function ActivityFeed({ d, activity }: { d: Downtime; activity: Activity[] }) {
         <h2 className="sec-h" id="act-h">{t('detail.activity')} {activity.length > 0 && <span className="count">{activity.length}</span>}</h2>
         {user?.role !== 'viewer' || participants(d).some((p) => p.user === user?.id) ? (
           <form className="comment" onSubmit={post}>
-            <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t('detail.commentPh')} aria-label={t('detail.commentPh')} />
-            <button className="btn" disabled={busy === 'post' || !text.trim()}>{t('detail.post')}</button>
+            <input ref={field} value={text} onChange={(e) => setText(e.target.value)} placeholder={t('detail.commentPh')} aria-label={t('detail.commentPh')} />
+            <button className="btn primary" disabled={busy === 'post'}><Icon name="send" />{t('detail.post')}</button>
           </form>
         ) : null}
         <div className="feed">
