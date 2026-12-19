@@ -36,6 +36,7 @@ routerAdd("POST", "/api/participants/{id}/decide", (e) => {
   const p = lib.findParticipant(e.request.pathValue("id"))
   if (p.getString("user") !== e.auth.id) throw new NotFoundError("")
   const body = e.requestInfo().body
+  if (body.pendingOnly && p.getString("state") !== "pending") throw new BadRequestError("Already answered.")
   lib.setDecision(p, body.decision, "app", "", body.reason)
   return e.json(200, p)
 }, $apis.requireAuth("users"))

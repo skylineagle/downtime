@@ -32,6 +32,62 @@ Downtime notifications default to Hebrew with right-to-left formatting. A recipi
 
 As an admin, open **Add person or group** under **Needs to approve** or **Keep informed** and paste one email address. You can also type it and choose **Add by email**. The address appears immediately. Saving reuses a matching account or creates a regular user. Drafts send no invitations until published. Approvers can respond from their email. To sign in to the app, an external participant needs an app password. Check the address before publishing, since an external recipient will receive downtime details.
 
+## Connecting an MCP client
+
+The [official Go MCP SDK](https://github.com/modelcontextprotocol/go-sdk) runs inside PocketBase. The existing image includes the endpoint. No extra container, port, model or external service is required. For an air-gapped deployment, use an internal MCP client and model as well.
+
+Set one variable in the deployment’s `.env` and recreate the container. MCP stays off if unconfigured.
+
+```dotenv
+MCP_ISSUER=https://downtime.something.corp
+```
+
+Use the origin without a path. Forward `/mcp`, `/.well-known/*` and `/oauth/*` to PocketBase over your existing reverse proxy. Preserve Authorization, Origin and WWW-Authenticate headers. Use HTTPS with an internal certificate trusted by both the agent and browser. For local testing, use `http://127.0.0.1:8090`.
+
+Give everyone **https://downtime.something.corp/mcp**. Each user signs in on Downtime’s consent page with their own directory or local account. Only approve connections you initiated. Keep client confirmation enabled for writes. In an air gap, run the agent and model inside the network. Hosted connectors that call from outside cannot reach a private deployment.
+
+For [Claude Code](https://code.claude.com/docs/en/mcp), run the following, then use `/mcp` to authenticate.
+
+```sh
+claude mcp add --transport http downtime https://downtime.something.corp/mcp
+```
+
+For [OpenCode](https://opencode.ai/docs/mcp-servers/), merge this into its configuration and run `opencode mcp auth downtime`.
+
+```json
+{"mcp":{"downtime":{"type":"remote","url":"https://downtime.something.corp/mcp"}}}
+```
+
+Local agents can discover OAuth and dynamically register HTTP loopback callbacks with variable ports. Use public clients with authorization code, S256 PKCE and the full endpoint URL as the resource. No client secret is needed. Clients running on a separate server with an HTTPS callback require explicit registration, for example `MCP_CLIENTS='{"assistant":"https://assistant.corp.local/oauth/callback"}'`. The optional `MCP_REDIRECT_URI` registers the fixed ID `downtime-mcp`. The older `/api/mcp` endpoint remains available with its own resource URL.
+
+Single-use codes expire after one minute. Access tokens last up to one hour. To renew, post grant_type=refresh_token, refresh_token, client_id and resource to /oauth/token as form data. Save the new refresh token after each exchange. Reusing an old refresh token revokes that sign-in. Sign in again after 24 hours, a server restart, or PocketBase session expiry.
+
+| Tool | Inputs and results |
+|---|---|
+| `list_downtimes` | Optional `status`, RFC3339 `from` and `until`, and `page` starting at 1. Returns up to 25 visible windows ordered by start, plus `hasMore`. Set `awaitingMe: true` to find open requests for your decision. |
+| `get_downtime` | Pass an `id` from the list for purpose, meaning, rollback minutes, and affected targets with severity and notes. |
+| `decide_downtime` | Pass the downtime `id`, `decision` of `approve` or `decline`, and optional `reason`. Only your own pending requests are eligible. |
+| `remind_approvers` | Admin. Pass the downtime `id` to email pending approvers. Replaces previous links and returns the count sent. |
+| `comment_downtime` | Admin. Pass `id` and `text` to post an activity comment under your own name. |
+| `record_approval` | Admin. Supply `id`, approver `email`, `decision` (approve or decline), `how` (phone, in_person or other) and optional `note`. Can replace an earlier decision. |
+| `create_downtime` | Admin. Supply `name`, RFC3339 `start` and `end`. Optional `approvers` and `informed` are lists of existing user emails. Saves a draft unless `publish: true`. If participant setup fails, inspect the reported draft before retrying. |
+| `edit_downtime` | Admin. Pass `id` and changes to `name`, `purpose`, `meaning`, `rollbackMinutes`, or both schedule timestamps. These fields are also available at creation. Use `publish: true` on a draft to send invitations. Without approvers it auto-approves. Both create and edit accept the lists described below. |
+| `delete_downtime` | Admin. Supply `id` and the exact current `confirmName`. Permanently deletes the window and related records without sending a cancellation. |
+
+For edits, get the current window first. Each supplied list replaces that whole list. Omitted lists stay unchanged and `[]` clears one list. Unchanged approvers retain their decisions. To move someone between roles, supply both email lists. Participant changes on published windows can send emails and recompute approval status. Changes run through several app requests. If one fails, re-read the window before retrying.
+
+Example edit using an existing user and a configured severity. New tag and target names are created as needed.
+
+```json
+{
+  "id": "<downtime-id>",
+  "tags": ["Network"],
+  "affected": [{"target": "VPN", "kind": "service", "severity": "Degraded", "note": "Brief reconnects"}],
+  "approvers": ["owner@corp.local"],
+  "informed": []
+}
+```
+
 ## Development
 
 Requires Go 1.27+, Bun and Docker (for the mail catcher). One command starts everything on your Tailscale IP:

@@ -20,7 +20,7 @@ Run `bun run e2e:coverage` from `web/` to build an instrumented app and run Chro
 
 - `coverage/web/index.html` shows Istanbul statements, branches, functions and lines for instrumented source modules in the browser bundle. Unbundled files do not contribute. The counts come from snapshots before navigation and at page teardown.
 - `coverage/go/index.html` and `coverage/go/functions.txt` show Go statements reached by the instrumented server during the browser run. Go unit tests run separately.
-- `coverage/routes.txt` lists custom route templates that returned a successful response to a browser page. CI checks against literal Go and JS route declarations in the server and hook directories. A route hit does not demonstrate all response branches or access rules. Direct Playwright API setup calls are excluded.
+- `coverage/routes.txt` lists custom route templates that returned a successful response to a browser page. CI checks against literal Go and JS route declarations in the server and hook directories. A route hit does not demonstrate all response branches or access rules. Direct Playwright API setup calls are excluded. The optional `/api/mcp` alias is an agent transport. Go test `TestMCPTransport` checks both MCP paths, including methods that intentionally return 405 in stateless mode.
 - PocketBase executes JS hooks outside the browser. The browser metrics do not measure those lines. The suite checks their observable effects through API responses, stored state and captured mail.
 
 Use the HTML reports to choose the next uncovered branch. Add an assertion for the user-visible result or persisted change before treating a workflow as covered. Reports from a filtered run describe only that subset.

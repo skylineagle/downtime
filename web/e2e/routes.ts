@@ -8,6 +8,8 @@ for (const root of ['../server', '../server/pb_hooks']) {
     const source = readFileSync(root + '/' + file, 'utf8')
     for (const match of source.matchAll(/(?:routerAdd\("([A-Z]+)",\s*|\.([A-Z]+)\()"(\/api\/[^"]+)"/g)) {
       const path = match[3]
+      // The SPA never calls the optional MCP transport. TestMCPTransport covers it.
+      if (path === '/api/mcp') continue
       const pattern = new RegExp('^' + path.replace(/\{\w+\}/g, '[^/]+') + '$')
       routes.push({ method: match[1] || match[2], path, pattern })
     }
