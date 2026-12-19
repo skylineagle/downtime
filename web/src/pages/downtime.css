@@ -11,6 +11,11 @@
 .d-head-acts:empty { display: none; }
 .adminbar { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
 .d-head-acts .btn:not(.primary, .ghost) { background: var(--soft); border-color: transparent; }
+/* Secondary, like the other underlined choices; the arrow turns while its menu is open. */
+.more-btn { display: inline-flex; align-items: center; gap: 0.375rem; min-height: 2.375rem; margin-inline: 0.625rem 0.125rem; font-size: 0.9375rem; }
+.detail .more-btn .ico { width: 0.9375rem; height: 0.9375rem; transition: transform 0.2s var(--ease-enter); }
+.more-btn[data-state='open'] .ico { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .detail .more-btn .ico { transition: none; } }
 @media (hover: hover) { .d-head-acts .btn:not(.primary, .ghost):hover:not(:disabled) { background: var(--hover); } }
 
 .d-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.25rem; }

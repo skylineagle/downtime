@@ -329,7 +329,7 @@ function AdminBar({ d, onSheet }: { d: Downtime; onSheet: (k: SheetKind) => void
       ))}
       {more.length + danger.length > 0 && (
         <Menu align="start" items={[...more, ...danger]}
-          trigger={<button type="button" className="btn ghost">{t('act.more')} <span aria-hidden="true">▾</span></button>} />
+          trigger={<button type="button" className="link more-btn">{t('act.more')}<Icon name="chevron" /></button>} />
       )}
     </div>
   )
