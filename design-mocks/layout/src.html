@@ -1,0 +1,69 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>/*FONT*/
+*{box-sizing:border-box}body{margin:0}
+.ui{display:flex;flex-wrap:wrap;gap:8px 20px;margin-bottom:22px;font:500 14px A}.ui div{display:flex;gap:3px;background:var(--muted,#eee);border-radius:9px;padding:3px}
+.ui button{font:inherit;border:0;background:none;color:var(--foreground,#222);padding:6px 13px;border-radius:7px;cursor:pointer}.ui button[aria-pressed=true]{background:var(--background,#fff);box-shadow:0 1px 2px #0003}
+.case{margin:0 0 34px;font-family:A}.cap{margin:0 0 10px;color:var(--foreground,#222);font-size:15px;line-height:1.4}.cap b{font-weight:650;font-size:17px}.cap span{color:var(--muted-foreground,#666)}
+.clip{overflow:hidden;border-radius:12px;box-shadow:0 0 0 1px #8883}
+.s{--bg:#fafaf8;--soft:#f1f0ec;--ink:#1b1b19;--ink2:#3d3c38;--mute:#6e6b64;--line:#e4e2dc;--line2:#d3d0c8;--acc:#b4441f;--accs:#f8ebe5;--ok:#1f7a4d;background:var(--bg);color:var(--ink);font:17px/1.5 A;width:1300px;padding:34px 64px 46px}
+.s p,.s h1,.s h2,.s ul{margin:0;padding:0;list-style:none}.s h1{font:600 38px/1.15 A;text-wrap:balance}.s h2{font:600 17px/1.4 A;display:flex;gap:9px;align-items:baseline}.s h2 em,.mu{font-style:normal;font-weight:400;color:var(--mute)}
+.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.bar{display:flex;justify-content:space-between;align-items:center;min-height:42px;color:var(--mute);font-size:16px;margin-bottom:30px}
+.acts{display:flex;gap:8px;color:var(--ink);font-weight:500}.acts span{display:flex;align-items:center;gap:8px;padding:8px 17px;border-radius:9px;background:var(--soft)}.acts .p{background:var(--ink);color:var(--bg)}.acts .q{background:none;color:var(--mute);padding-inline:10px}
+.stat{display:inline-flex;align-items:center;gap:9px;font-weight:650;font-size:17.5px;line-height:1.3;padding:8px 17px 8px 13px;border-radius:99px;background:var(--ok);color:var(--bg);white-space:nowrap}[dir=rtl] .stat{padding:8px 13px 8px 17px}.stat .i{stroke-width:2.4}
+[dir=rtl] .tx p{text-align:right}[hidden]{display:none!important}.ph .sum,.D .sum{order:3;flex-basis:100%}.ph summary,.D summary{column-gap:9px}
+.stat.w{background:var(--accs);color:var(--acc);box-shadow:inset 0 0 0 1.5px var(--acc)}.stat em{font-style:normal;font-weight:500}
+.d2{display:grid;grid-template-columns:auto 1fr auto;gap:15px;align-items:center;width:340px;max-width:100%}
+.end{display:grid;justify-items:center;gap:9px;font-size:22px;font-weight:600;line-height:1}
+.cal{width:80px;border:1px solid var(--line2);border-radius:13px;overflow:hidden;text-align:center}.cal u{display:block;text-decoration:none;font-size:14px;padding:5px 0;line-height:1.35;background:var(--soft);color:var(--ink2)}.end:first-child u{background:var(--ink);color:var(--bg)}.cal b{display:block;font-size:31px;font-weight:600;padding-top:8px}.cal small{display:block;font-size:14px;font-weight:400;color:var(--mute);padding:4px 0 8px}
+.mid{display:grid;justify-items:center;gap:7px;line-height:1.25;font-size:15px;color:var(--mute);white-space:nowrap}.mid b{font-size:17px;font-weight:600;color:var(--ink)}.ar{width:100%;height:1px;background:var(--line2);position:relative;margin:4px 0}.ar:after{content:'';position:absolute;inset-inline-end:0;top:-3.5px;width:7px;height:7px;border:solid var(--mute);border-width:1.5px 1.5px 0 0;transform:rotate(45deg)}[dir=rtl] .ar:after{transform:rotate(-135deg)}
+.who{display:flex;align-items:center;gap:10px;font-weight:600}.who .i{color:var(--mute)}.av{width:34px;height:34px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-size:12.5px;font-weight:600;color:var(--ink2);flex:none}
+.tags{color:var(--mute);font-size:16px}
+.tx h2{margin-bottom:5px}.tx p{color:var(--ink2);max-width:60ch;text-wrap:pretty}
+.pb{display:flex;gap:4px;height:6px;margin:10px 0 14px}.pb i{flex:1;border-radius:3px;background:var(--line2)}.pb .y{background:var(--ok)}
+.ppl{display:grid;gap:15px}.ppl li{display:flex;align-items:center;gap:11px;min-width:0}.ppl li>span:nth-child(2){flex:1;min-width:0;line-height:1.25}.ppl small{display:block;color:var(--mute);font-size:14.5px}.ppl .y{color:var(--ok)}.ppl .n{color:var(--mute);font-size:15px}
+.two .ppl{grid-template-columns:1fr 1fr;gap:17px 56px}
+details summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px 18px;flex-wrap:wrap;border-radius:6px}summary::-webkit-details-marker{display:none}summary:focus-visible{outline:2px solid var(--acc);outline-offset:4px}
+.sum{display:flex;flex-wrap:wrap;gap:2px 18px;color:var(--mute);font-size:16px}.sv{display:inline-flex;align-items:center;gap:8px}.sv:before{content:'';width:4px;height:17px;border-radius:2px;background:var(--c)}
+.chev{align-self:center;color:var(--mute);width:16px;height:16px;transition:transform .16s}details[open] .chev{transform:rotate(180deg)}details[open] .sum{display:none}
+.sys{display:grid;gap:13px;padding-top:13px!important}.sys li{display:grid;grid-template-columns:auto 1fr;gap:0 11px}.sys li:before{content:'';width:4px;border-radius:2px;background:var(--c);grid-row:1/3}.sys b{font-weight:500}.sys small{font-size:15px;color:var(--mute);grid-column:2}
+.act .in{background:var(--soft);border-radius:10px;padding:10px 15px;color:var(--mute);margin:11px 0 15px}.act li{display:flex;gap:11px;align-items:center;padding:5px 0;color:var(--ink2);font-size:16px}.act li .i{color:var(--mute)}.act li .y{color:var(--ok)}.act time{color:var(--mute);margin-inline-start:auto;font-size:15px;white-space:nowrap}
+.st{display:grid;gap:34px;align-content:start;min-width:0}
+/* A */.A .g{display:grid;grid-template-columns:340px minmax(0,1fr);gap:0 96px;margin-top:32px}.A .rail{gap:26px;justify-items:start}.A .pair{display:grid;grid-template-columns:1fr 1fr;gap:56px}
+/* B */.B .col{width:760px;margin:auto;gap:42px}.B .k{display:flex;align-items:center;justify-content:space-between;gap:40px;margin-top:28px}.B .k .r{display:grid;gap:15px;justify-items:start}
+/* C */.C .g{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:0 110px}.C .k{display:flex;align-items:center;gap:52px;margin-top:28px}.C .k .r{display:grid;gap:15px;justify-items:start}.C .m{gap:38px}
+/* D */.D .g{display:grid;grid-template-columns:340px minmax(0,1fr) 320px;gap:0 76px;margin-top:34px}.D .rail{gap:24px;justify-items:start}.D .low{display:grid;gap:26px;margin-top:52px}
+.ph{width:100%!important;max-width:430px;padding:18px 18px 34px!important;font-size:16.5px!important}.ph h1{font-size:28px}.ph .bar{margin-bottom:18px}.ph .acts{gap:6px}.ph .acts span{padding:8px 12px}.ph .stack{gap:28px}.ph .d2{width:100%;max-width:360px}
+</style></head><body><div class="ui" id="ui"></div><div id="o"></div><script>
+const I=(p,c='')=>`<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg>`
+const P={ok:'m5 12.5 4.5 4.500L19 7.500',clock:'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16M12 7.500V12l3 2',no:'m7 7 10 10M17 7 7 17',edit:'m4.500 19.500 1-4.500L16 4.500l3.500 3.500L9 18.500z',mail:'M4 6h16v12H4zM4 8l8 5.500L20 8',chev:'m6 9 6 6 6-6'}
+const L={he:{dir:'rtl',back:'→ כל ההשבתות',edit:'עריכה',more:'עוד ▾',yes:'אישור',nob:'דחייה',ok:'אושרה',wait:'ממתינה לאישור',of:'4 מתוך 6',d:['רביעי','דצמבר','חמישי'],mid:['בעוד 4 ימים','5 ש׳','חזרה לאחורה: 3 ש׳'],pu:'מטרת ההשבתה',im:'משמעויות ההשבתה',ap:'אישורים',af:'מה מושפע',no:'מעודכנים',ac:'פעילות',cm:'הוספת הערה…',ag:n=>`אישר/ה לפני ${n} ימים`,reg:'נרשם ע״י רונית ששון',wt:'טרם ענה/תה',sev:['השבתה חלקית','פגיעה בביצועים','פגיעה קלה'],log:[['רונית ששון אישר/ה','לפני 8 ימים'],['Yossi Mizrahi עדכן/ה את שעת הסיום','לפני 8 ימים'],['Maya Cohen אישר/ה','לפני 8 ימים']],ppl:['Maya Cohen','Dana Levi','אורן דגן','Daniel Friedman','רונית ששון','Tom Weiss'],nt:'הילה ביטון, גל חדד, עמית סגל, Alex Novak, רוני טל, Michael Brown, Avi Friedman'},
+en:{dir:'ltr',back:'← All downtimes',edit:'Edit',more:'More ▾',yes:'Approve',nob:'Decline',ok:'Approved',wait:'Waiting for approval',of:'4 of 6',d:['Wed','December','Thu'],mid:['in 4 days','5h','3h rollback'],pu:'Purpose',im:'What it means',ap:'Approvals',af:'What’s affected',no:'Kept updated',ac:'Activity',cm:'Add a comment…',ag:n=>`approved ${n} days ago`,reg:'recorded by Ronit Sasson',wt:'No answer yet',sev:['Partial outage','Slower performance','Minor impact'],log:[['Ronit Sasson approved','8 days ago'],['Yossi Mizrahi changed the end time','8 days ago'],['Maya Cohen approved','8 days ago']],ppl:['Maya Cohen','Dana Levi','Oren Dagan','Daniel Friedman','Ronit Sasson','Tom Weiss'],nt:'Hila Biton, Gal Hadad, Amit Segal, Alex Novak, Roni Tal, Michael Brown, Avi Friedman'}}
+const q=new URLSearchParams(location.search);let S={lang:q.get('lang')||'he',st:q.get('st')||'ok'}
+function parts(t,w){const n=w?4:6,B={}
+B.bar=`<div class="bar"><span>${t.back}</span><div class="acts">${w?`<span class="p">${I(P.ok)}${t.yes}</span><span>${I(P.no)}${t.nob}</span>`:`<span>${I(P.edit)}${t.edit}</span>`}<span class="q">${t.more}</span></div></div>`
+B.h='<h1><bdi>vSphere upgrade PRD-A</bdi></h1>'
+const e=(a,d,h)=>`<div class="end"><div class="cal"><u>${a}</u><b>${d}</b><small>${t.d[1]}</small></div>${h}</div>`
+B.when=`<div class="d2">${e(t.d[0],23,'22:00')}<div class="mid"><span>${t.mid[0]}</span><div class="ar"></div><b>${t.mid[1]}</b><span>${t.mid[2]}</span></div>${e(t.d[2],24,'03:00')}</div>`
+B.stat=w?`<span class="stat w">${I(P.clock)}${t.wait}<em>${t.of}</em></span>`:`<span class="stat">${I(P.ok)}${t.ok}</span>`
+B.who=`<div><div class="who"><span class="av">YM</span><bdi>Yossi Mizrahi</bdi>${I(P.mail)}</div></div>`
+B.tags='<div class="tags"><bdi>Firmware</bdi> · <bdi>Business critical</bdi></div>'
+B.pu=`<div class="tx"><h2>${t.pu}</h2><p dir="auto">Upgrade vCenter and the PRD-A hosts to the new release. Virtual machines move off each host before it is upgraded.</p></div>`
+B.im=`<div class="tx"><h2>${t.im}</h2><p dir="auto">The intranet and VDI may slow down during the moves. No planned outage.</p></div>`
+const D=[8,9,8,14,8,15];B.ap=`<section><h2>${t.ap} <em>${n}/6</em></h2><div class="pb">${D.map((_,i)=>`<i class="${i<n?'y':''}"></i>`).join('')}</div><ul class="ppl">${t.ppl.map((p,i)=>`<li><span class="av">${p.split(' ').map(x=>x[0]).join('')}</span><span><bdi>${p}</bdi><small>${i<n?t.ag(D[i])+(i==3?' · '+t.reg:''):t.wt}</small></span>${i<n?I(P.ok,'y'):I(P.clock,'n')}</li>`).join('')}</ul></section>`
+const c=['#d9622b','#e8a33a','#f0cf4a'],y=['vSphere cluster PRD-A','Intranet portal','VDI (Citrix farm)'],nt=['Vendor engineer on site.','','Only the DR copy is affected.']
+B.af=`<details><summary><h2>${t.af} <em>3</em></h2><span class="sum">${y.map((x,i)=>`<span class="sv" style="--c:${c[i]}"><bdi>${x}</bdi></span>`).join('')}</span>${I(P.chev,'chev')}</summary><ul class="sys">${y.map((x,i)=>`<li style="--c:${c[i]}"><b><bdi>${x}</bdi></b><small>${t.sev[i]}${nt[i]?' · <bdi>'+nt[i]+'</bdi>':''}</small></li>`).join('')}</ul></details>`
+B.no=`<details><summary><h2>${t.no} <em>7</em></h2>${I(P.chev,'chev')}</summary><p class="mu" style="padding-top:6px">${t.nt}</p></details>`
+B.ac=`<section class="act"><h2>${t.ac} <em>23</em></h2><div class="in">${t.cm}</div><ul>${t.log.map((l,i)=>`<li>${I(i==1?P.edit:P.ok,i==1?'':'y')}<span>${l[0]}</span><time>${l[1]}</time></li>`).join('')}</ul></section>`
+return B}
+const F={A:b=>`${b.bar}${b.h}<div class="g"><div class="st rail">${b.when}${b.stat}${b.who}${b.tags}${b.no}</div><div class="st"><div class="pair">${b.pu}${b.im}</div><div class="two">${b.ap}</div>${b.af}${b.ac}</div></div>`,
+B:b=>`${b.bar}<div class="st col"><div>${b.h}<div class="k">${b.when}<div class="r">${b.stat}${b.who}${b.tags}</div></div></div><div class="st" style="gap:26px">${b.pu}${b.im}</div><div class="two">${b.ap}</div><div class="st" style="gap:20px">${b.af}${b.no}</div>${b.ac}</div>`,
+C:b=>`${b.bar}<div class="g"><div class="st m"><div>${b.h}<div class="k">${b.when}<div class="r">${b.stat}${b.who}${b.tags}</div></div></div><div class="st" style="gap:24px">${b.pu}${b.im}</div>${b.af}${b.ac}</div><div class="st">${b.ap}${b.no}</div></div>`,
+D:b=>`${b.bar}${b.h}<div class="g"><div class="st rail">${b.when}${b.stat}${b.who}${b.tags}</div><div class="st" style="gap:28px">${b.pu}${b.im}${b.af}</div><div class="st">${b.ap}${b.no}</div></div><div class="low">${b.ac}</div>`,
+P:b=>`${b.bar}<div class="st stack">${b.h}${b.when}<div>${b.stat}</div>${b.pu}${b.im}${b.ap}${b.af}${b.no}<div class="st" style="gap:8px">${b.who}${b.tags}</div>${b.ac}</div>`}
+const N={A:['A · Dates beside the story','Dates, status and contact in a slim column. The wide side reads purpose, impact, approvals.'],B:['B · One column','Everything in one centred column, read top to bottom.'],C:['C · Approvals on their own side','The story on one side. Approvals start level with the name and run down the other.'],D:['D · Three columns','When, why and who next to each other under the name.'],P:['On a phone','All four become this one column, in your order.']}
+const only=q.get('v')
+function draw(){const t=L[S.lang],w=innerWidth,small=w<600
+ui.innerHTML=only?'':[['lang',[['he','עברית'],['en','English']]],['st',[['ok','Approved'],['wait','Waiting for you']]]].map(([k,o])=>`<div>${o.map(([v,n])=>`<button aria-pressed="${S[k]==v}" onclick="S.${k}='${v}';draw()">${n}</button>`).join('')}</div>`).join('');ui.hidden=!!only
+o.innerHTML=(only?[only]:['A','B','C','D','P']).map(k=>{const ph=k=='P',s=`<div class="s ${ph?'ph':k}" dir="${t.dir}" lang="${S.lang}" style="${ph?'':`zoom:${only?Math.max(1,w/1300):Math.min(1,(document.body.clientWidth)/1300)}`}">${F[k](parts(t,S.st=='wait'))}</div>`;return only?s:`<div class="case"><p class="cap"><b>${N[k][0]}</b><br><span>${N[k][1]}</span></p><div class="clip" ${ph?'style="max-width:430px"':''}>${s}</div></div>`}).join('')}
+let lw;addEventListener('resize',()=>{if(innerWidth!=lw){lw=innerWidth;draw()}});draw()
+</script></body></html>

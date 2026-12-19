@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 140" width="400" height="140">
+<!-- Time bracket: A timeline with a bracketed, filled span: the downtime window as the selected range. -->
+<style>@font-face{font-family:Assistant;src:url(assistant-latin-wght-normal.woff2)}text{font-family:Assistant,system-ui,sans-serif;font-weight:600}</style>
+<g><svg x="8" y="8" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="64" height="64"><rect width="32" height="32" rx="7.5" fill="#1b1b19"/><path d="M6 16h20" stroke="#fafaf8" stroke-width="2" stroke-linecap="round" opacity=".45"/><rect x="12.5" y="12" width="7" height="8" rx="1.2" fill="#e58a63"/><path d="M11 9.5H9v13h2M21 9.5h2v13h-2" fill="none" stroke="#fafaf8" stroke-width="2" stroke-linejoin="round"/></svg></g>
+<svg x="100" y="8" width="64" height="64" viewBox="0 0 32 32"><path d="M6 16h20" stroke="#1b1b19" stroke-width="2" stroke-linecap="round" opacity=".45"/><rect x="12.5" y="12" width="7" height="8" rx="1.2" fill="#b4441f"/><path d="M11 9.5H9v13h2M21 9.5h2v13h-2" fill="none" stroke="#1b1b19" stroke-width="2" stroke-linejoin="round"/></svg>
+<text x="172" y="52" font-size="30" fill="#1b1b19" letter-spacing="-.3">Downtime</text>
+<svg x="100" y="84" width="40" height="40" viewBox="0 0 32 32"><path d="M6 16h20" stroke="#1b1b19" stroke-width="2" stroke-linecap="round" opacity=".45"/><rect x="12.5" y="12" width="7" height="8" rx="1.2" fill="#1b1b19"/><path d="M11 9.5H9v13h2M21 9.5h2v13h-2" fill="none" stroke="#1b1b19" stroke-width="2" stroke-linejoin="round"/></svg>
+<text x="146" y="112" font-size="20" fill="#1b1b19">Downtime</text>
+</svg>

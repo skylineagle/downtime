@@ -1,0 +1,2576 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Downtime</title><style>@layer reset{/*
+  1. Prevent padding and border from affecting element width. (https://github.com/mozdevs/cssremedy/issues/4)
+  2. Remove default margins and padding
+  3. Reset all borders.
+*/
+
+*,
+::after,
+::before,
+::backdrop,
+::file-selector-button {
+  box-sizing: border-box; /* 1 */
+  margin: 0; /* 2 */
+  padding: 0; /* 2 */
+  border: 0 solid; /* 3 */
+}
+
+/*
+  1. Use a consistent sensible line-height in all browsers.
+  2. Prevent adjustments of font size after orientation changes in iOS.
+  3. Use a more readable tab size.
+  4. Use the user's configured `sans` font-family by default.
+  5. Use the user's configured `sans` font-feature-settings by default.
+  6. Use the user's configured `sans` font-variation-settings by default.
+  7. Disable tap highlights on iOS.
+*/
+
+html,
+:host {
+  line-height: 1.5; /* 1 */
+  -webkit-text-size-adjust: 100%; /* 2 */
+  tab-size: 4; /* 3 */
+  font-family: --theme(
+    --default-font-family,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Roboto,
+    'Helvetica Neue',
+    'Noto Sans',
+    Arial,
+    sans-serif,
+    'Apple Color Emoji',
+    'Segoe UI Emoji',
+    'Segoe UI Symbol',
+    'Noto Color Emoji'
+  ); /* 4 */
+  font-feature-settings: --theme(--default-font-feature-settings, normal); /* 5 */
+  font-variation-settings: --theme(--default-font-variation-settings, normal); /* 6 */
+  -webkit-tap-highlight-color: transparent; /* 7 */
+}
+
+/*
+  1. Add the correct height in Firefox.
+  2. Correct the inheritance of border color in Firefox. (https://bugzilla.mozilla.org/show_bug.cgi?id=190655)
+  3. Reset the default border style to a 1px solid border.
+*/
+
+hr {
+  height: 0; /* 1 */
+  color: inherit; /* 2 */
+  border-top-width: 1px; /* 3 */
+}
+
+/*
+  Add the correct text decoration in Chrome, Edge, and Safari.
+*/
+
+abbr:where([title]) {
+  -webkit-text-decoration: underline dotted;
+  text-decoration: underline dotted;
+}
+
+/*
+  Remove the default font size and weight for headings.
+*/
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+/*
+  Reset links to optimize for opt-in styling instead of opt-out.
+*/
+
+a {
+  color: inherit;
+  -webkit-text-decoration: inherit;
+  text-decoration: inherit;
+}
+
+/*
+  Add the correct font weight in Edge and Safari.
+*/
+
+b,
+strong {
+  font-weight: bolder;
+}
+
+/*
+  1. Use the user's configured `mono` font-family by default.
+  2. Use the user's configured `mono` font-feature-settings by default.
+  3. Use the user's configured `mono` font-variation-settings by default.
+  4. Correct the odd `em` font sizing in all browsers.
+*/
+
+code,
+kbd,
+samp,
+pre {
+  font-family: --theme(
+    --default-mono-font-family,
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Monaco,
+    Consolas,
+    'Liberation Mono',
+    'Courier New',
+    monospace
+  ); /* 1 */
+  font-feature-settings: --theme(--default-mono-font-feature-settings, normal); /* 2 */
+  font-variation-settings: --theme(--default-mono-font-variation-settings, normal); /* 3 */
+  font-size: 1em; /* 4 */
+}
+
+/*
+  Add the correct font size in all browsers.
+*/
+
+small {
+  font-size: 80%;
+}
+
+/*
+  Prevent `sub` and `sup` elements from affecting the line height in all browsers.
+*/
+
+sub,
+sup {
+  font-size: 75%;
+  line-height: 0;
+  position: relative;
+  vertical-align: baseline;
+}
+
+sub {
+  bottom: -0.25em;
+}
+
+sup {
+  top: -0.5em;
+}
+
+/*
+  1. Remove text indentation from table contents in Chrome and Safari. (https://bugs.chromium.org/p/chromium/issues/detail?id=999088, https://bugs.webkit.org/show_bug.cgi?id=201297)
+  2. Correct table border color inheritance in all Chrome and Safari. (https://bugs.chromium.org/p/chromium/issues/detail?id=935729, https://bugs.webkit.org/show_bug.cgi?id=195016)
+  3. Remove gaps between table borders by default.
+*/
+
+table {
+  text-indent: 0; /* 1 */
+  border-color: inherit; /* 2 */
+  border-collapse: collapse; /* 3 */
+}
+
+/*
+  Use the modern Firefox focus style for all focusable elements.
+*/
+
+:-moz-focusring:where(:not(iframe)) {
+  outline: auto;
+}
+
+/*
+  Add the correct vertical alignment in Chrome and Firefox.
+*/
+
+progress {
+  vertical-align: baseline;
+}
+
+/*
+  Add the correct display in Chrome and Safari.
+*/
+
+summary {
+  display: list-item;
+}
+
+/*
+  Make lists unstyled by default.
+*/
+
+ol,
+ul,
+menu {
+  list-style: none;
+}
+
+/*
+  1. Make replaced elements `display: block` by default. (https://github.com/mozdevs/cssremedy/issues/14)
+  2. Add `vertical-align: middle` to align replaced elements more sensibly by default. (https://github.com/jensimmons/cssremedy/issues/14#issuecomment-634934210)
+      This can trigger a poorly considered lint error in some tools but is included by design.
+*/
+
+img,
+svg,
+video,
+canvas,
+audio,
+iframe,
+embed,
+object {
+  display: block; /* 1 */
+  vertical-align: middle; /* 2 */
+}
+
+/*
+  Constrain images and videos to the parent width and preserve their intrinsic aspect ratio. (https://github.com/mozdevs/cssremedy/issues/14)
+*/
+
+img,
+video {
+  max-width: 100%;
+  height: auto;
+}
+
+/*
+  1. Inherit font styles in all browsers.
+  2. Remove border radius in all browsers.
+  3. Remove background color in all browsers.
+  4. Ensure consistent opacity for disabled states in all browsers.
+*/
+
+button,
+input,
+select,
+optgroup,
+textarea,
+::file-selector-button {
+  font: inherit; /* 1 */
+  font-feature-settings: inherit; /* 1 */
+  font-variation-settings: inherit; /* 1 */
+  letter-spacing: inherit; /* 1 */
+  color: inherit; /* 1 */
+  border-radius: 0; /* 2 */
+  background-color: transparent; /* 3 */
+  opacity: 1; /* 4 */
+}
+
+/*
+  Restore default font weight.
+*/
+
+:where(select:is([multiple], [size])) optgroup {
+  font-weight: bolder;
+}
+
+/*
+  Restore indentation.
+*/
+
+:where(select:is([multiple], [size])) optgroup option {
+  padding-inline-start: 20px;
+}
+
+/*
+  Restore space after button.
+*/
+
+::file-selector-button {
+  margin-inline-end: 4px;
+}
+
+/*
+  Reset the default placeholder opacity in Firefox. (https://github.com/tailwindlabs/tailwindcss/issues/3300)
+*/
+
+::placeholder {
+  opacity: 1;
+}
+
+/*
+  Set the default placeholder color to a semi-transparent version of the current text color in browsers that do not
+  crash when using `color-mix(…)` with `currentcolor`. (https://github.com/tailwindlabs/tailwindcss/issues/17194)
+*/
+
+@supports (not (-webkit-appearance: -apple-pay-button)) /* Not Safari */ or
+  (contain-intrinsic-size: 1px) /* Safari 17+ */ {
+  ::placeholder {
+    color: color-mix(in oklab, currentcolor 50%, transparent);
+  }
+}
+
+/*
+  Prevent resizing textareas horizontally by default.
+*/
+
+textarea {
+  resize: vertical;
+}
+
+/*
+  Remove the inner padding in Chrome and Safari on macOS.
+*/
+
+::-webkit-search-decoration {
+  -webkit-appearance: none;
+}
+
+/*
+  1. Ensure date/time inputs have the same height when empty in iOS Safari.
+  2. Ensure text alignment can be changed on date/time inputs in iOS Safari.
+*/
+
+::-webkit-date-and-time-value {
+  min-height: 1lh; /* 1 */
+  text-align: inherit; /* 2 */
+}
+
+/*
+  Prevent height from changing on date/time inputs in macOS Safari when the input is set to `display: block`.
+*/
+
+::-webkit-datetime-edit {
+  display: inline-flex;
+}
+
+/*
+  Remove excess padding from pseudo-elements in date/time inputs to ensure consistent height across browsers.
+*/
+
+::-webkit-datetime-edit-fields-wrapper {
+  padding: 0;
+}
+
+::-webkit-datetime-edit,
+::-webkit-datetime-edit-year-field,
+::-webkit-datetime-edit-month-field,
+::-webkit-datetime-edit-day-field,
+::-webkit-datetime-edit-hour-field,
+::-webkit-datetime-edit-minute-field,
+::-webkit-datetime-edit-second-field,
+::-webkit-datetime-edit-millisecond-field,
+::-webkit-datetime-edit-meridiem-field {
+  padding-block: 0;
+}
+
+/*
+  Center dropdown marker shown on inputs with paired `<datalist>`s in Chrome. (https://github.com/tailwindlabs/tailwindcss/issues/18499)
+*/
+
+::-webkit-calendar-picker-indicator {
+  line-height: 1;
+}
+
+/*
+  Remove the additional `:invalid` styles in Firefox. (https://github.com/mozilla/gecko-dev/blob/2f9eacd9d3d995c937b4251a5557d95d494c9be1/layout/style/res/forms.css#L728-L737)
+*/
+
+:-moz-ui-invalid {
+  box-shadow: none;
+}
+
+/*
+  Correct the inability to style the border radius in iOS Safari.
+*/
+
+button,
+input:where([type='button'], [type='reset'], [type='submit']),
+::file-selector-button {
+  appearance: button;
+}
+
+/*
+  Correct the cursor style of increment and decrement buttons in Safari.
+*/
+
+::-webkit-inner-spin-button,
+::-webkit-outer-spin-button {
+  height: auto;
+}
+
+/*
+  Make elements with the HTML hidden attribute stay hidden by default.
+*/
+
+[hidden]:where(:not([hidden='until-found'])) {
+  display: none !important;
+}
+}:root {
+  --bg: #fafaf8;
+  --panel: #fff;
+  --field: #fff;
+  --soft: #f1f0ec;
+  --hover: #ebe9e4;
+  --ink: #1b1b19;
+  --ink2: #3d3c38;
+  --mute: #6e6b64;
+  --line: #e4e2dc;
+  --line2: #d3d0c8;
+  --acc: #b4441f;
+  --acc-soft: #f8ebe5;
+  --danger: #b3261e;
+  --ok: #1f7a4d;
+  --btn: #1b1b19;
+  --btn-ink: #fff;
+  --r: 8px;
+  --rl: 12px;
+  --pill: 999px;
+  /* motion: things arrive and leave on ease-enter; the phone sheet slides on ease-drawer */
+  --ease-enter: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --t-out: 0.15s;
+  --t-pop: 0.16s;
+  --t-page: 0.18s;
+  --t-sheet: 0.3s;
+  --sans: 'Assistant Variable', 'Assistant', system-ui, sans-serif;
+  --h1: 600 30px/1.2 var(--sans);
+  --h1ls: -0.005em;
+  --h2: 600 18px/1.35 var(--sans);
+  color-scheme: light;
+
+  --background: var(--bg);
+  --foreground: var(--ink);
+  --card: var(--panel);
+  --card-foreground: var(--ink);
+  --popover: var(--panel);
+  --popover-foreground: var(--ink);
+  --primary: var(--btn);
+  --primary-foreground: var(--btn-ink);
+  --secondary: var(--soft);
+  --secondary-foreground: var(--ink);
+  --muted: var(--soft);
+  --muted-foreground: var(--mute);
+  --accent: var(--soft);
+  --accent-foreground: var(--ink);
+  --destructive: var(--danger);
+  --border: var(--line);
+  --input: var(--line2);
+  --ring: var(--acc);
+  --radius: 0.5rem;
+}
+
+.dark {
+  --bg: #151514;
+  --panel: #1d1d1b;
+  --field: #191918;
+  --soft: #242422;
+  --hover: #2c2c29;
+  --ink: #ecebe7;
+  --ink2: #cfcdc7;
+  --mute: #9a978f;
+  --line: #2e2d2a;
+  --line2: #403e3a;
+  --acc: #e58a63;
+  --acc-soft: #33231c;
+  --danger: #f08a7e;
+  --ok: #5fc28d;
+  --btn: #ecebe7;
+  --btn-ink: #151514;
+  color-scheme: dark;
+}
+[dir='rtl'] { --h1ls: 0; }
+
+@theme inline {
+  --font-sans: var(--sans);
+  --font-heading: var(--sans);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-acc: var(--acc);
+  --color-mute: var(--mute);
+  --color-ink: var(--ink);
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+}
+
+/* ============================================================== base */
+@layer base {
+  * { @apply border-border; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.55 var(--sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+    transition: background 0.2s, color 0.2s;
+  }
+  :lang(he) body { font-size: 16.5px; }
+  a { color: inherit; text-decoration: none; }
+  hr { border: 0; border-top: 1px solid var(--line); margin: 6px 0; }
+  button:not(:disabled), [role='button']:not(:disabled) { cursor: pointer; }
+  input:where(:not([type=checkbox],[type=radio],[type=color],[type=range])), select, textarea {
+    font: inherit;
+    color: var(--ink);
+    background: var(--field);
+    border: 1px solid var(--line2);
+    border-radius: var(--r);
+    padding: 9px 12px;
+    width: 100%;
+    min-height: 40px;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  input::placeholder, textarea::placeholder { color: var(--mute); opacity: 1; }
+  input:where(:not([type=checkbox],[type=radio])):hover, select:hover, textarea:hover { border-color: var(--mute); }
+  input:where(:not([type=checkbox],[type=radio])):focus, select:focus, textarea:focus {
+    outline: none;
+    border-color: var(--ink);
+    box-shadow: 0 0 0 1px var(--ink);
+  }
+  input:disabled { opacity: 0.6; }
+  :focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+  input[type='checkbox'], input[type='radio'] { width: 16px; height: 16px; accent-color: var(--ink); }
+  textarea { resize: vertical; min-height: 64px; }
+  select {
+    appearance: none;
+    padding-inline-end: 32px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%236e6b64' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+  }
+  [dir='rtl'] select { background-position: left 12px center; }
+  small { font-size: 13px; color: var(--mute); }
+  bdi.num, .num, time { font-variant-numeric: tabular-nums; }
+}
+
+/* ============================================================== components */
+@layer components {
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .muted { color: var(--mute); }
+  .hint { color: var(--mute); font-size: 14px; margin-top: 6px; }
+  .acc { color: var(--acc); }
+  .neg { color: var(--danger); }
+  .sep { color: var(--line2); margin-inline: 6px; }
+  .count { font-weight: 500; color: var(--mute); font-variant-numeric: tabular-nums; margin-inline-start: 4px; }
+  .sec-h { font: 600 15px/1.4 var(--sans); color: var(--ink); margin: 0 0 12px; }
+  .sub-h { font: 600 15px/1.4 var(--sans); margin: 28px 0 4px; }
+  .pad { padding: 10px; }
+  .ta-end { text-align: end; }
+  /* For ← and →. Not for ‹ and ›: browsers already mirror those in right-to-left text. */
+  [dir='rtl'] .flip { display: inline-block; transform: scaleX(-1); }
+
+  /* buttons */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 38px; padding: 7px 16px; border-radius: var(--r);
+    border: 1px solid var(--line2); background: var(--panel); color: var(--ink);
+    font-size: 15px; font-weight: 500; white-space: nowrap; line-height: 1.2;
+    transition: transform 0.12s var(--ease-enter), background 0.15s, border-color 0.15s, color 0.15s, filter 0.15s;
+  }
+  .btn:active:not(:disabled) { transform: scale(0.97); }
+  .btn:disabled { opacity: 0.55; cursor: default; }
+  .btn svg { width: 16px; height: 16px; flex: none; }
+  .btn.sm { min-height: 32px; padding: 4px 12px; font-size: 14px; }
+  .btn.primary { background: var(--btn); color: var(--btn-ink); border-color: var(--btn); }
+  .btn.ghost { border-color: transparent; background: none; color: var(--mute); }
+  .btn.danger-btn { background: var(--danger); border-color: var(--danger); color: var(--btn-ink); }
+  .dark .btn.danger-btn { color: #1a0d0b; }
+  .btn.wide { width: 100%; min-height: 44px; }
+  @media (hover: hover) {
+    .btn:hover:not(:disabled) { border-color: var(--mute); background: var(--soft); }
+    .btn.primary:hover:not(:disabled) { background: var(--btn); filter: brightness(1.18); }
+    .dark .btn.primary:hover:not(:disabled) { filter: brightness(0.92); }
+    .btn.ghost:hover:not(:disabled) { color: var(--ink); background: var(--soft); border-color: transparent; }
+    .btn.danger-btn:hover:not(:disabled) { background: var(--danger); filter: brightness(1.1); }
+  }
+  .link {
+    color: var(--ink2); text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 3px;
+    transition: color 0.15s, text-decoration-color 0.15s;
+  }
+  .link:hover { color: var(--ink); text-decoration-color: var(--ink); }
+  .link.sm { font-size: 14px; }
+  .link.danger, .danger { color: var(--danger); }
+  .link:disabled { opacity: 0.5; }
+  .icon {
+    min-width: 34px; height: 34px; border-radius: var(--r); color: var(--mute);
+    display: inline-grid; place-items: center; transition: background 0.15s, color 0.15s;
+  }
+  .icon svg { width: 16px; height: 16px; }
+  .icon:hover:not(:disabled) { background: var(--soft); color: var(--ink); }
+  .icon:disabled { opacity: 0.35; cursor: default; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 20px; }
+  .btns.tight { margin-top: 12px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line2); border-radius: var(--pill);
+    padding: 4px 12px; font-size: 14px; background: var(--panel); min-height: 32px;
+    transition: background 0.15s, border-color 0.15s, color 0.15s;
+  }
+  .pill:hover { border-color: var(--mute); }
+  .pill.on, .seg button.on, .seg button[aria-pressed='true'], .seg button[aria-selected='true'] {
+    background: var(--ink); color: var(--bg); border-color: var(--ink);
+  }
+  .seg { display: inline-flex; border: 1px solid var(--line2); border-radius: var(--r); padding: 3px; gap: 2px; flex-wrap: wrap; background: var(--panel); }
+  .seg button { padding: 5px 12px; border-radius: 6px; font-size: 14px; color: var(--mute); display: inline-flex; align-items: center; gap: 6px; transition: background 0.15s, color 0.15s; }
+  .seg button:hover:not(.on):not([aria-pressed='true']):not([aria-selected='true']) { color: var(--ink); background: var(--soft); }
+  .seg.big button { padding: 8px 20px; font-size: 15.5px; }
+  .seg.full { display: flex; }
+  .seg.full button { flex: 1; justify-content: center; padding: 7px 8px; }
+
+  /* status */
+  .st { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 500; white-space: nowrap; color: var(--ink2); }
+  .sdot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; background: var(--mute); }
+  .st-pending .sdot { background: none; box-shadow: inset 0 0 0 1.5px var(--acc); }
+  .st-attention.st, .st-attention .st { color: var(--acc); }
+  .st-attention .sdot { background: var(--acc); }
+  .st-approved .sdot { background: var(--ok); }
+  .st-started .sdot { background: var(--acc); animation: dt-pulse 2s ease-in-out infinite; }
+  .st-started.st { color: var(--ink); }
+  .st-draft .sdot { background: none; box-shadow: inset 0 0 0 1.5px var(--mute); }
+  .st-finished .sdot, .st-cancelled .sdot, .st-postponed .sdot { background: var(--line2); }
+  .st-finished.st, .st-cancelled.st, .st-postponed.st, .st-draft.st { color: var(--mute); }
+  .sev { width: 9px; height: 9px; border-radius: 2px; background: var(--c); display: inline-block; flex: none; }
+
+  /* shell */
+  .frame { max-width: 880px; margin: 0 auto; padding: 0 32px 120px; }
+  .wordmark::before { content: ''; width: 10px; height: 10px; border-radius: 2px; background: var(--acc); transform: rotate(45deg); }
+  .avatar {
+    width: 34px; height: 34px; border-radius: 50%; background: var(--soft); border: 1px solid var(--line);
+    font-size: 13px; font-weight: 600; color: var(--ink2); display: grid; place-items: center;
+  }
+  .avatar:hover { border-color: var(--mute); }
+  .menu {
+    min-width: 220px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--rl); padding: 6px;
+    box-shadow: 0 16px 40px -16px rgba(0, 0, 0, 0.28); z-index: 30; color: var(--ink);
+    animation: dt-pop var(--t-pop) var(--ease-enter); transform-origin: var(--radix-dropdown-menu-content-transform-origin);
+  }
+  .menu [role='menuitem'] { display: block; width: 100%; text-align: start; padding: 8px 12px; border-radius: 6px; font-size: 15px; white-space: nowrap; outline: none; cursor: pointer; }
+  .menu [role='menuitem'][data-highlighted], .menu [role='menuitem']:hover { background: var(--soft); }
+  .menu [role='menuitem'].danger { color: var(--danger); }
+  .menu [role='menuitem']:focus-visible, .pop-list button:focus-visible, .pplist button:focus-visible { outline: 2px solid var(--acc); outline-offset: -2px; }
+  .menu-h { padding: 8px 12px 10px; font-weight: 500; }
+  .menu-h small { display: block; font-weight: 400; font-size: 13px; }
+  .menu-sep { border-top: 1px solid var(--line); margin: 6px 0; }
+
+  /* page heads */
+  .pagehead { margin-bottom: 28px; }
+  .pagehead h1, .greet h1, .d-title, .solo h1 { font: var(--h1); letter-spacing: var(--h1ls); text-wrap: balance; overflow-wrap: anywhere; }
+  .pagehead .muted { margin-top: 6px; }
+  .row-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+  .row-head .btns { margin: 0; }
+  .back { display: inline-flex; gap: 6px; align-items: center; color: var(--mute); font-size: 15px; margin-bottom: 24px; padding: 4px 0; }
+  .back:hover { color: var(--ink); }
+
+  /* home */
+  .summary { margin-top: 10px; color: var(--mute); display: flex; flex-wrap: wrap; align-items: center; row-gap: 4px; }
+  .stat { color: var(--ink2); border-radius: 4px; transition: color 0.15s; }
+  .stat b { font-weight: 600; color: var(--ink); }
+  .stat:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line2); }
+  .stat.zero, .stat.zero b { color: var(--mute); font-weight: 400; }
+  .home-search { margin-top: 24px; }
+  .needs { margin-top: 32px; }
+  .need {
+    display: grid; grid-template-columns: 1fr auto; gap: 12px 24px; align-items: center; padding: 18px 20px;
+    border: 1px solid var(--line); border-radius: var(--rl); background: var(--panel); transition: border-color 0.15s, opacity 0.2s, background 0.2s;
+  }
+  .need.attn-card { border-color: color-mix(in srgb, var(--acc) 40%, var(--line)); }
+  .need-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .need-k { font-size: 13px; font-weight: 500; color: var(--mute); }
+  .need-k.acc { color: var(--acc); }
+  .need b, .need-name { font-weight: 600; font-size: 16.5px; overflow-wrap: anywhere; }
+  .need-name:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line2); }
+  .need .muted { font-size: 14.5px; }
+  .need-m { font-size: 14.5px; color: var(--ink2); margin-top: 6px; max-width: 60ch; }
+  .need-act { display: flex; gap: 8px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
+  .allclear { color: var(--mute); padding: 16px 20px; border: 1px dashed var(--line2); border-radius: var(--rl); }
+  .list { margin-top: 48px; }
+  .tools { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+  .search { flex: 1 1 240px; position: relative; display: flex; align-items: center; }
+  .search svg { position: absolute; inset-inline-start: 12px; color: var(--mute); pointer-events: none; width: 16px; height: 16px; }
+  .search input { padding-inline-start: 36px; }
+  .fsel { width: auto; min-width: 0; flex: 0 1 auto; max-width: 200px; color: var(--ink2); }
+  .fsel.set { border-color: var(--ink); color: var(--ink); }
+  .tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; margin-top: 8px; }
+  .tab { padding: 10px 0; color: var(--mute); font-size: 15px; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; transition: color 0.15s, border-color 0.2s; }
+  .tab:hover { color: var(--ink); }
+  .tab.on, .tab[aria-selected='true'] { color: var(--ink); border-color: var(--ink); font-weight: 500; }
+  .searching { font-size: 14px; color: var(--mute); padding: 12px 0 0; }
+  .rows > li > .row {
+    display: grid; grid-template-columns: 1fr auto; gap: 4px 20px; align-items: center; padding: 14px 4px;
+    border-bottom: 1px solid var(--line); transition: background 0.15s; width: 100%; text-align: start;
+  }
+  .rows > li > .row:hover { background: color-mix(in srgb, var(--soft) 60%, transparent); }
+  .r-main { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+  .r-name { font-weight: 500; overflow-wrap: anywhere; }
+  .r-when { color: var(--mute); font-size: 14px; }
+  .r-when .sep { margin-inline: 4px; }
+  .r-side { text-align: end; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 14px; }
+  .r-meta { color: var(--mute); font-size: 13.5px; }
+  .st-cancelled .r-name { text-decoration: line-through; text-decoration-color: var(--mute); color: var(--mute); }
+  .empty { padding: 48px 0; color: var(--mute); text-align: center; display: grid; gap: 12px; justify-items: center; }
+  .skel { background: var(--soft); border-radius: var(--r); animation: dt-pulse 1.6s ease-in-out infinite; }
+
+  .wsum .sec-h { margin-bottom: 6px; }
+  .sec-h .count { color: var(--mute); font-weight: 500; margin-inline-start: 4px; }
+  .note { padding: 12px 16px; background: var(--soft); border-radius: var(--r); font-size: 15px; color: var(--ink2); }
+  .load-err { display: flex; flex-wrap: wrap; gap: 4px 16px; justify-content: space-between; margin-block: 16px; color: var(--ink); border-inline-start: 3px solid var(--acc); }
+  .note.warn-note { background: var(--acc-soft); color: var(--ink); }
+  .panel { padding: 22px 24px; border-radius: var(--rl); border: 1px solid var(--line); background: var(--panel); }
+  .panel h2 { font: var(--h2); }
+  .wsum .prose-d { display: grid; gap: 14px; }
+  .wsum .prose-d p { margin-bottom: 0; font-size: 15.5px; }
+  .prose-d p { max-width: 62ch; margin-bottom: 24px; font-size: 16px; color: var(--ink2); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .prose-d p:last-child { margin-bottom: 0; }
+  .facts { display: grid; gap: 0; border-top: 1px solid var(--line); }
+  .facts > div { display: grid; grid-template-columns: 10em 1fr; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .facts dt { color: var(--mute); font-size: 15px; }
+  .facts dd { overflow-wrap: anywhere; }
+  .facts dd .link { margin-inline-start: 8px; }
+  .tag { display: inline-block; font-size: 13px; background: var(--soft); border-radius: var(--pill); padding: 2px 10px; color: var(--ink2); }
+  .systems { border-top: 1px solid var(--line); }
+  .systems > li { overflow-wrap: anywhere; display: flex; gap: 12px; align-items: baseline; padding: 11px 0; border-bottom: 1px solid var(--line); }
+  .systems > li b { font-weight: 500; }
+  .sys-note::before { content: '· '; }
+  .wsum .systems > li { padding: 7px 0; }
+  .wsum .facts > div { grid-template-columns: 5.5em minmax(0, 1fr); gap: 12px; padding: 8px 0; align-items: baseline; }
+  .wsum .facts dt { font-size: 13.5px; }
+  .wsum .person { grid-template-columns: 28px minmax(0, 1fr) auto; grid-template-areas: 'av name st' 'av sub sub' 'av q q'; gap: 0 10px; padding: 7px 0; align-items: baseline; }
+  .wsum .pm { display: contents; }
+  .wsum .person > .av { grid-area: av; align-self: center; }
+  .wsum .pm > b { grid-area: name; }
+  .wsum .pm > small { grid-area: sub; }
+  .wsum .pm > q { grid-area: q; font-size: 14px; }
+  .wsum .person > .pst { grid-area: st; font-size: 13.5px; }
+  .wsum .ps-row-approved { grid-template-columns: 28px auto minmax(0, 1fr) auto; grid-template-areas: 'av name sub st'; }
+  .wsum .biglist-bar .search { flex: 1 1 140px; }
+  .wsum .av { width: 28px; height: 28px; font-size: 11.5px; }
+  .wsum .pm small { font-size: 13px; }
+  .wsum .chip { min-height: 28px; font-size: 14px; }
+  .wsum .grp-row summary { padding: 8px 0; }
+  .ovl { display: block; font-style: normal; font-size: 14px; color: var(--acc); margin-top: 3px; }
+  .ovl::before { content: '⚠ '; font-size: 12px; }
+  .people { border-top: 1px solid var(--line); }
+  .people > li { border-bottom: 1px solid var(--line); }
+  .people .people { border-top: 0; padding-inline-start: 20px; }
+  .people .people > li:last-child { border-bottom: 0; }
+  .person { display: grid; grid-template-columns: 32px 1fr auto; gap: 12px; align-items: center; padding: 10px 0; }
+  .av { width: 32px; height: 32px; border-radius: 50%; background: var(--soft); display: grid; place-items: center; font-size: 12.5px; font-weight: 600; color: var(--ink2); flex: none; }
+  .pm { display: flex; flex-direction: column; min-width: 0; }
+  .pm b { font-weight: 500; overflow-wrap: anywhere; }
+  .pm small { overflow-wrap: anywhere; }
+  .pm q { font-size: 15px; color: var(--ink); margin-top: 2px; }
+  .pst { font-size: 14px; color: var(--mute); font-weight: 500; white-space: nowrap; }
+  .ps-approved { color: var(--ink); }
+  .ps-approved::before { content: '✓ '; }
+  .ps-rejected { color: var(--danger); }
+  .p-acts { display: flex; gap: 12px; }
+  .warn { color: var(--acc); }
+  .grp-row summary { padding: 11px 0; cursor: pointer; list-style: none; display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  .grp-row summary::-webkit-details-marker { display: none; }
+  .grp-row summary::before { content: '›'; color: var(--mute); transition: transform 0.2s; display: inline-block; width: 10px; }
+  [dir='rtl'] .grp-row summary::before { content: '‹'; }
+  .grp-row details[open] summary::before { transform: rotate(90deg); }
+  [dir='rtl'] .grp-row details[open] summary::before { transform: rotate(-90deg); }
+  .grp-row summary span { font-weight: 500; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 4px; padding-block: 3px; padding-inline: 12px 4px;
+    border: 1px solid var(--line2); border-radius: var(--pill); font-size: 15px; background: var(--panel); min-height: 32px; max-width: 100%;
+  }
+  .chip:not(:has(.x)) { padding-inline: 12px; }
+  .chip .x { width: 24px; height: 24px; border-radius: 50%; color: var(--mute); display: grid; place-items: center; font-size: 17px; flex: none; }
+  .chip .x:hover { background: var(--soft); color: var(--ink); }
+  .new { color: var(--acc); font-size: 11px; letter-spacing: 0.04em; font-weight: 600; text-transform: uppercase; }
+  :lang(he) .new { text-transform: none; letter-spacing: 0; font-size: 12px; }
+  .biglist-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; }
+  .biglist-bar .search { flex: 1 1 200px; }
+  .biglist-bar [role='status'] { font-size: 13.5px; }
+  .pager { display: inline-flex; gap: 4px; }
+  .pager .icon { border: 1px solid var(--line2); }
+  .approve .btns.sticky { position: sticky; bottom: 0; z-index: 2; background: var(--bg); padding-block: 12px; margin-block: 0; }
+
+  /* calendar */
+  .calbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+  .mnav { display: flex; align-items: center; gap: 4px; }
+  .mnav .icon { border: 1px solid var(--line2); }
+  .cal-l { font-weight: 600; font-size: 17px; margin-inline: 10px 12px; }
+  .ev {
+    display: block; font-size: 12.5px; line-height: 1.35; padding: 3px 6px; border-radius: 4px; background: var(--soft);
+    border-inline-start: 3px solid var(--c); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: background 0.15s; color: var(--ink);
+  }
+  .ev:hover { background: var(--hover) !important; }
+  .ev bdi { color: var(--mute); }
+  .ev.st-draft:not(:focus-visible) { background: none; outline: 1px dashed var(--mute); outline-offset: -1px; }
+  .ev.st-cancelled .ev-n { text-decoration: line-through; }
+  .ev.st-cancelled, .ev.st-finished { color: var(--mute); }
+  .ev:focus-visible { outline-offset: -2px; }
+  .ev.st-attention { color: var(--acc); }
+  .daylist { margin-top: 20px; }
+  .daylist .ev, .week .ev {
+    font-size: 15px; padding: 9px 12px; margin-bottom: 6px; white-space: normal; background: var(--panel);
+    border: 1px solid var(--line); border-inline-start: 3px solid var(--c);
+  }
+  .daylist .ev small, .week .ev small { display: block; font-size: 13px; margin-top: 2px; }
+  :is(.daylist, .week) .ev-n { font-weight: 600; }
+  .week { border-top: 1px solid var(--line); }
+  .week > li { display: grid; grid-template-columns: 8em 1fr; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); align-items: start; }
+  .week .wdl { padding-top: 8px; font-size: 15px; }
+  .week .wdl b { font-weight: 600; }
+  .week .wdl .num { color: var(--mute); }
+  .week > li.today .wdl b { color: var(--acc); }
+  .week .none { color: var(--mute); display: block; padding-top: 8px; }
+  .cal-empty { margin-top: 16px; text-align: center; }
+  .legend { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 20px; font-size: 13px; color: var(--mute); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .lg-d::before { content: ''; width: 14px; height: 10px; outline: 1px dashed var(--mute); border-radius: 2px; }
+  .lg-c { text-decoration: line-through; }
+  .ovl-note { font-size: 14px; color: var(--acc); margin-bottom: 12px; }
+  .ovl-note::before { content: '⚠ '; }
+
+  /* form */
+  .form { max-width: 720px; }
+  .stepn { width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: var(--bg); font-size: 13px; display: grid; place-items: center; font-variant-numeric: tabular-nums; }
+  .hint.lead-h { margin: 0 0 20px; }
+  .f { display: flex; flex-direction: column; gap: 6px; margin-bottom: 22px; min-width: 0; }
+  .f > span, .f > label { font-weight: 500; font-size: 15px; }
+  .f > span small, .f > label small { font-weight: 400; }
+  .f .hint { margin-top: 0; }
+  .f2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; }
+  .f2 > .f { margin-bottom: 12px; }
+  .ferr { color: var(--danger); font-size: 14px; margin: -2px 0 8px; }
+  .ferr:empty { display: none; }
+  .bad input, .bad .field, input.bad { border-color: var(--danger); }
+  .nudge { display: flex; gap: 4px; align-items: stretch; }
+  .nudge input { min-width: 0; }
+  .nudge .dpart { flex: 1 1 auto; }
+  .nudge .tpart { flex: 0 0 4.8em; text-align: center; padding-inline: 6px; }
+  .nudge .icon { font-size: 13px; min-width: 44px; height: auto; border: 1px solid var(--line2); color: var(--ink2); }
+  .lenrow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 26px; font-size: 15px; }
+  .lenv { font-weight: 500; margin-inline-end: 10px; font-variant-numeric: tabular-nums; }
+  .inline-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 40px; }
+  .solo-chip { padding-inline: 12px; }
+  .mini { width: 5.5em !important; min-height: 32px !important; padding: 4px 10px !important; border-radius: var(--pill) !important; }
+  .taginput { width: 9em !important; min-height: 32px !important; padding: 4px 12px !important; border-radius: var(--pill) !important; border-style: dashed !important; }
+  .sysrow { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--line); border-radius: var(--rl); margin-bottom: 10px; background: var(--panel); }
+  .sys-top { display: flex; gap: 6px; align-items: center; }
+  .sys-top .combo { flex: 1; min-width: 0; }
+  .sysrow .ovl { margin: 0; }
+  .field {
+    width: 100%; text-align: start; border: 1px solid var(--line2); border-radius: var(--r); padding: 9px 12px; background: var(--field);
+    min-height: 40px; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-weight: 500;
+  }
+  .field.ph { color: var(--mute); font-weight: 400; }
+  .field > span:last-child { color: var(--mute); font-size: 11px; }
+  .pop {
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--rl); padding: 8px; z-index: 50;
+    box-shadow: 0 16px 40px -16px rgba(0, 0, 0, 0.28); max-height: 340px; overflow: auto; color: var(--ink);
+    width: var(--radix-popover-trigger-width); min-width: 260px; animation: dt-pop var(--t-pop) var(--ease-enter);
+    transform-origin: var(--radix-popover-content-transform-origin);
+  }
+  .pop input { margin-bottom: 6px; }
+  .pop-list { display: grid; gap: 1px; }
+  .pop-list button { text-align: start; padding: 7px 10px; border-radius: 6px; overflow-wrap: anywhere; }
+  .pop-list button:hover, .pop-list button:focus-visible, .pop-list button[data-active='true'] { background: var(--soft); }
+  .pop-h { font-size: 13px; color: var(--mute); margin: 8px 10px 4px; font-weight: 500; }
+  .sev-seg { border: 0; padding: 0; gap: 6px; background: none; }
+  .sev-seg button { border: 1px solid var(--line2); border-radius: var(--pill); color: var(--ink2); }
+  .sev-seg button.on .sev, .sev-seg button[aria-checked='true'] .sev { box-shadow: 0 0 0 1.5px var(--bg); }
+  .sev-seg button[aria-checked='true'] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .sugg { background: var(--soft); border-radius: var(--r); padding: 10px 14px; font-size: 15px; margin-bottom: 12px; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+  .schip { display: inline-flex; gap: 8px; align-items: baseline; font-weight: 500; }
+  .schip .link { font-weight: 400; }
+  /* settings */
+  .setgrid { display: grid; grid-template-columns: 180px 1fr; gap: 48px; }
+  .subnav { display: flex; flex-direction: column; gap: 2px; }
+  .subnav button { text-align: start; padding: 7px 12px; border-radius: var(--r); color: var(--mute); font-size: 15px; }
+  .subnav button:hover { color: var(--ink); }
+  .subnav button.on { color: var(--ink); background: var(--soft); font-weight: 500; }
+  .setbody { max-width: 520px; min-width: 0; }
+  .setbody h2 { font: var(--h2); margin-bottom: 4px; }
+  .setbody > .muted { margin-bottom: 22px; }
+  .remadd { display: flex; gap: 8px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+  .remadd input { width: 6em; }
+  .remadd select { width: auto; }
+  .checks { display: grid; gap: 12px; margin: 12px 0 24px; }
+  .check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+  .check input { margin-top: 5px; flex: none; }
+  .sevs { border-top: 1px solid var(--line); }
+  .sevs > li { display: grid; grid-template-columns: auto auto 1fr 1fr auto; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .ord { display: flex; }
+  .sevs-add { display: grid; grid-template-columns: auto 1fr 1fr; gap: 8px; align-items: center; padding: 12px 0; }
+  .sevs-add .btns { grid-column: 1 / -1; margin: 0; }
+  .swatch { width: 34px; height: 34px; border-radius: var(--r); background: var(--c); position: relative; overflow: hidden; cursor: pointer; border: 1px solid var(--line); flex: none; }
+  .swatch input { opacity: 0; position: absolute; inset: 0; cursor: pointer; width: 100%; height: 100%; }
+  .sev-new { display: grid; grid-template-columns: auto 1fr 1fr; gap: 8px; align-items: center; margin-top: 12px; }
+
+  /* groups / users */
+  .groups .rows .r-when { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .groups .f { max-width: 420px; }
+  .danger-zone { margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--line); }
+  .tbl { border-top: 1px solid var(--line); }
+  .th, .tr { display: grid; grid-template-columns: 2.2fr 1fr 1fr 1fr; gap: 16px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .th { font-size: 13px; color: var(--mute); font-weight: 500; }
+  .th button { display: inline-flex; gap: 4px; align-items: center; }
+  .tr select { padding: 4px 30px 4px 8px; width: auto; min-height: 32px; }
+  [dir='rtl'] .tr select { padding: 4px 8px 4px 30px; }
+  .tr.off .av { opacity: 0.55; }
+  .tr.off .pm b { color: var(--mute); }
+  .tr .person { padding: 0; grid-template-columns: 32px 1fr; }
+  .tfoot { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; font-size: 15px; gap: 12px; flex-wrap: wrap; }
+  .empty-row { padding: 16px 0; border-bottom: 1px solid var(--line); }
+  .tfoot select { width: auto; min-height: 32px; padding-block: 4px; }
+  .users .tools { margin-bottom: 16px; }
+
+  /* solo pages (sign in, email approve) */
+  .solo { min-height: 100dvh; display: grid; place-items: center; padding: 48px 24px; }
+  .solo-in { width: min(460px, 100%); overflow-wrap: anywhere; }
+  .wordmark { font: 600 17px/1 var(--sans); margin-bottom: 40px; display: flex; align-items: center; gap: 9px; }
+  .solo h1 { margin: 6px 0 20px; }
+  .solo .lead { margin: -8px 0 8px; }
+  .lform { margin-top: 24px; }
+  .err { color: var(--danger); margin-bottom: 16px; padding: 10px 14px; background: color-mix(in srgb, var(--danger) 8%, transparent); border-radius: var(--r); font-size: 15px; }
+  .langsw { margin-top: 32px; text-align: center; }
+  .apfacts { margin: 24px 0; border-top: 1px solid var(--line); }
+  .apfacts > div { display: grid; grid-template-columns: 7.5em 1fr; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .apfacts dt { color: var(--mute); }
+  .apfacts dd { min-width: 0; white-space: pre-wrap; }
+  .apfacts b { font-weight: 600; }
+  .apfacts .sev { margin-inline-end: 4px; }
+  .big-btns .btn { min-height: 46px; padding-inline: 28px; font-size: 16px; }
+  .okmark { width: 40px; height: 40px; border-radius: 50%; background: var(--ink); color: var(--bg); display: grid; place-items: center; font-size: 20px; margin-bottom: 8px; }
+  .apr { margin: 8px 0 0; }
+  .apr div { margin-top: 4px; }
+  .foot { margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--line); }
+
+  /* sheet (dialog) */
+  .scrim { position: fixed; inset: 0; background: rgba(10, 10, 8, 0.32); z-index: 40; animation: dt-fade 0.2s ease-out; }
+  .scrim[data-state='closed'] { animation: dt-fade-out var(--t-out) ease-out forwards; }
+  .sheet {
+    position: fixed; z-index: 41; background: var(--panel); color: var(--ink); inset-inline: 0; bottom: 0; margin: auto;
+    width: min(500px, 100%); max-height: 88dvh; overflow: auto; padding: 24px; border-radius: 16px 16px 0 0;
+    animation: dt-up var(--t-sheet) var(--ease-drawer); box-shadow: 0 -20px 60px -20px rgba(0, 0, 0, 0.3); outline: none;
+    overflow-wrap: anywhere;
+  }
+  .sheet[data-state='closed'] { animation: dt-down 0.2s var(--ease-drawer) forwards; pointer-events: none; }
+  @media (min-width: 700px) {
+    .sheet { top: 0; bottom: 0; height: fit-content; border-radius: 16px; animation: dt-pop 0.2s var(--ease-enter); }
+    .sheet[data-state='closed'] { animation: dt-pop-out var(--t-out) var(--ease-enter) forwards; }
+  }
+  .sheet h2 { font: var(--h2); margin-bottom: 8px; }
+  .sheet > p { margin-bottom: 16px; }
+  .sheet .note { margin-bottom: 16px; }
+  .sheet .f { margin-bottom: 16px; }
+  .sheet .btns { margin-top: 12px; }
+  .cx-btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+  .cx-btns .ghost { grid-column: 1 / -1; }
+  .sheet .cx-quiet { margin: 8px 0 0; text-align: center; }
+  .ppbox { max-height: min(360px, 50dvh); overflow: auto; margin-top: 8px; margin-inline: -8px; }
+  .pplist button { display: flex; gap: 10px; align-items: center; width: 100%; text-align: start; padding: 7px 8px; border-radius: var(--r); }
+  .pplist button:hover:not(:disabled), .pplist button:focus-visible { background: var(--soft); }
+  .pplist button:disabled { opacity: 0.5; cursor: default; }
+  .ppbox .pop-h { margin-inline: 8px; }
+  .radios { display: grid; gap: 8px; }
+  .radio { display: flex; gap: 10px; align-items: center; padding: 8px 12px; border: 1px solid var(--line2); border-radius: var(--r); cursor: pointer; }
+  .radio:has(input:checked) { border-color: var(--ink); }
+
+  /* motion */
+  .enter { animation: dt-enter var(--t-page) var(--ease-enter); }
+
+  /* small screens */
+  @media (max-width: 760px) {
+    .frame { padding: 0 18px 110px; }
+    .pagehead h1, .greet h1, .d-title, .solo h1 { font-size: 25px; }
+  }
+  @media (max-width: 700px) {
+    .rows > li > .row { grid-template-columns: 1fr; padding-inline: 0; }
+    .r-side { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 2px 10px; text-align: start; }
+    .need { grid-template-columns: 1fr; padding: 16px; }
+    .need-act { justify-content: flex-start; }
+    .f2 { grid-template-columns: 1fr; }
+    .facts > div { grid-template-columns: 1fr; gap: 2px; }
+    .setgrid { grid-template-columns: 1fr; gap: 20px; }
+    .subnav { flex-direction: row; overflow-x: auto; scrollbar-width: none; margin-inline: -18px; padding-inline: 14px; border-bottom: 1px solid var(--line); }
+    .subnav button { white-space: nowrap; border-radius: 0; background: none !important; border-bottom: 2px solid transparent; padding: 8px 10px; }
+    .subnav button.on { border-color: var(--ink); }
+    .week > li { grid-template-columns: 1fr; gap: 4px; }
+    .week .wdl { padding-top: 0; }
+    .week .none { display: none; }
+    .th { display: none; }
+    .tr { grid-template-columns: 1fr auto; row-gap: 4px; }
+    .tr > span:nth-child(3) { font-size: 13.5px; }
+    .tr > span:nth-child(4) { grid-column: 1 / -1; text-align: start; }
+    .sevs > li { grid-template-columns: auto auto 1fr auto; }
+    .sevs > li input[dir='rtl'] { grid-column: 3; }
+    .sevs > li .sev-del { grid-row: 1; grid-column: 4; }
+    .sev-new { grid-template-columns: auto 1fr; }
+    .sev-new input[dir='rtl'] { grid-column: 2; }
+    .person { grid-template-columns: 32px 1fr auto; }
+    .apfacts > div { grid-template-columns: 1fr; gap: 0; }
+    .fsel { flex: 1 1 40%; max-width: none; }
+    .calbar { flex-direction: column-reverse; align-items: stretch; }
+    .calbar .seg { display: flex; }
+    .calbar .seg button { flex: 1; justify-content: center; }
+    .mnav { display: grid; grid-template-columns: auto 1fr auto auto; gap: 6px; }
+    .cal-l { text-align: center; font-size: 16px; margin: 0; grid-column: 2; grid-row: 1; }
+    .mnav .prev { grid-column: 1; grid-row: 1; }
+    .mnav .next { grid-column: 3; grid-row: 1; }
+    .adminbar .btn { flex: 0 1 auto; }
+  }
+}
+
+@keyframes dt-pulse { 50% { opacity: 0.3; } }
+@keyframes dt-pop { from { opacity: 0; transform: scale(0.96); } }
+@keyframes dt-pop-out { to { opacity: 0; transform: scale(0.98); } }
+@keyframes dt-fade { from { opacity: 0; } }
+@keyframes dt-fade-out { to { opacity: 0; } }
+@keyframes dt-up { from { transform: translateY(100%); } }
+@keyframes dt-down { to { transform: translateY(100%); } }
+@keyframes dt-enter { from { opacity: 0; transform: translateY(4px); } }
+
+/* Reduced motion: nothing moves, grows or loops, but short fades and colour changes stay. */
+@media (prefers-reduced-motion: reduce) {
+  @keyframes dt-pop { from { opacity: 0; } }
+  @keyframes dt-pop-out { to { opacity: 0; } }
+  @keyframes dt-up { from { opacity: 0; } }
+  @keyframes dt-down { to { opacity: 0; } }
+  @keyframes dt-enter { from { opacity: 0; } }
+  @keyframes wopen { from { opacity: 0; } }
+  *, *::before, *::after {
+    transition-property: opacity, color, background-color, border-color, text-decoration-color, box-shadow, filter !important;
+    --tw-enter-scale: 1 !important; --tw-enter-translate-x: 0 !important; --tw-enter-translate-y: 0 !important;
+  }
+  .skel, .sdot { animation: none !important; }
+  .tst-viewport, .tst-viewport *, .tst-viewport *::before, .tst-viewport *::after { animation: none !important; transition: none !important; }
+}
+
+/* ============================================================== toasts (ding) */
+:root .tst-viewport {
+  color-scheme: dark;
+  --tst-size: 44px;
+  --tst-radius: 12px;
+  --tst-bg: var(--ink);
+  --tst-fg: var(--bg);
+  --tst-success: var(--bg);
+  --tst-warning: var(--acc);
+  --tst-error: #f08a7e;
+  --tst-info: var(--bg);
+  --tst-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.35);
+  font-family: var(--sans);
+}
+:root.dark .tst-viewport { color-scheme: light; --tst-error: #b3261e; }
+.tst-viewport .tst[data-type='loading'] { --c: var(--bg); }
+.tst-viewport .tst-desc { color: color-mix(in srgb, var(--bg) 70%, transparent); opacity: 1; }
+/* The bar stays at the top while the page scrolls under it. At rest it sits flat
+ * on the page; once anything is under it (data-stuck), a translucent backdrop and
+ * a hairline fade in. Both live on ::before, so the bar never changes size and
+ * a backdrop-filter never becomes the containing block of the fixed mobile nav. */
+:root { --shell-h: 72px; --shell-w: 1300px; }
+@media (min-width: 1500px) { :root { --shell-w: min(100vw - 72px, 1680px); } }
+html:has(.app-shell) { scroll-padding-top: calc(var(--shell-h) + 16px); }
+
+.shell-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20; /* above sticky page parts; below menus, popovers, sheets, toasts */
+}
+
+.shell-bar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--bg) 86%, transparent);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  backdrop-filter: blur(14px) saturate(1.4);
+  box-shadow: 0 1px 0 var(--line), 0 8px 20px -18px #1812084d;
+  opacity: 0;
+}
+
+.dark .shell-bar::before { box-shadow: 0 1px 0 var(--line), 0 8px 20px -16px #000c; }
+.shell-bar[data-stuck]::before { opacity: 1; }
+
+.shell-in {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 15px;
+  max-width: var(--shell-w);
+  margin: auto;
+  padding: 0 36px;
+  height: var(--shell-h);
+}
+
+.shell-brand {
+  justify-self: start;
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1;
+}
+
+.shell-logo svg {
+  width: 32px;
+  height: 32px;
+  margin-inline: -6px -0.25em;
+}
+
+.switchboard {
+  display: flex;
+  padding: 4px;
+  background: var(--soft);
+  border-radius: var(--pill);
+}
+
+.switchboard a, .shell-plan, .shell-account {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.switchboard a {
+  justify-content: center;
+  min-height: 38px;
+  padding-inline: 17px;
+  color: var(--mute);
+  font-weight: 500;
+  border-radius: var(--pill);
+}
+
+.switchboard a:hover {
+  color: var(--ink);
+  background: var(--hover);
+}
+
+.switchboard a[aria-current] {
+  color: var(--ink);
+  background: var(--panel);
+  font-weight: 650;
+  box-shadow: 0 1px 4px #18120818;
+}
+
+.shell-account {
+  justify-self: end;
+  gap: 20px;
+}
+
+.shell-account .avatar {
+  width: 36px;
+  height: 36px;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.shell-account .avatar[aria-expanded=true] { background: var(--hover); }
+
+.shell-plan {
+  gap: 8px;
+  justify-content: center;
+  height: 39px;
+  padding-inline: 16px;
+  border-radius: var(--r);
+  background: var(--btn);
+  color: var(--btn-ink);
+  font-weight: 600;
+}
+
+.shell-plan:hover { background: var(--ink2); }
+
+.shell-viewer {
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: var(--soft);
+  color: var(--mute);
+  font-size: 15px;
+}
+
+.menu [role=menuitem]:has(> svg) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.app-shell > main { padding-top: 40px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .shell-bar a, .shell-bar .avatar {
+    transition: background-color 150ms, color 150ms, box-shadow 150ms;
+  }
+  .shell-bar::before { transition: opacity 200ms var(--ease-enter); }
+}
+
+/* Phones and narrow windows: navigation lives in the floating bottom bar, so the
+ * top bar (brand, plan, account) scrolls away and leaves the screen to content. */
+@media (max-width: 980px) {
+  :root { --shell-h: 0px; }
+  .shell-bar { position: relative; }
+  .shell-bar::before { display: none; }
+
+  .shell-in {
+    display: flex;
+    justify-content: space-between;
+    padding: 14px 18px 0;
+    height: auto;
+    gap: 8px;
+  }
+
+  .shell-brand { font-size: 18px; }
+  .shell-account { gap: 10px; }
+  .shell-viewer { font-size: 12px; }
+  .shell-plan { width: 36px; height: 36px; padding: 0; }
+  .shell-plan span { display: none; }
+
+  .switchboard {
+    position: fixed;
+    inset-inline: 0;
+    bottom: calc(14px + env(safe-area-inset-bottom));
+    margin: auto;
+    width: min(94%, 500px);
+    border: 1px solid var(--line2);
+    box-shadow: 0 3px 14px #0001;
+  }
+
+  .switchboard a {
+    flex: 1;
+    min-height: 34px;
+    padding-inline: 4px;
+    font-size: 14px;
+  }
+
+  html:has(.app-shell) { scroll-padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+  .app-shell > main { padding-block: 30px calc(110px + env(safe-area-inset-bottom)); }
+}
+
+@media (max-width: 365px) {
+  .switchboard a { font-size: 13px; padding-inline: 2px; }
+  .shell-viewer { white-space: normal; }
+}
+/* "Needs you": a stack of cards. All cards share one grid cell, so the stack is as
+ * tall as its tallest visible card and the ones behind show only their lower edge. */
+.deck-h { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 34px; margin-bottom: 8px; }
+.deck-h .sec-h { margin: 0; }
+.deck-nav { display: flex; align-items: center; gap: 2px; font-size: 14px; color: var(--mute); }
+.deck-nav .icon { font-size: 22px; line-height: 1; color: var(--ink2); }
+.deck-nav .num { min-width: 4.5em; text-align: center; }
+
+.deck-box { transition: height 0.26s var(--ease-enter); }
+.deck { display: grid; }
+.deck > * { grid-area: 1 / 1; min-width: 0; }
+.deck > .allclear { align-self: start; outline: none; }
+.deck > .need {
+  position: relative; min-height: 148px; transform-origin: 50% 100%; align-content: center; padding: 20px 24px;
+  box-shadow: 0 1px 2px #1812080a, 0 10px 24px -18px #18120840;
+}
+.dark .deck > .need { box-shadow: 0 10px 24px -16px #000a; }
+.deck > .need:focus { outline: none; }
+.deck > .need:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.deck .need-k { display: block; }
+.deck .need-name { font-size: 19px; line-height: 1.35; align-self: start; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.deck .need-m { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.deck .need-act { gap: 10px; flex-wrap: nowrap; }
+
+.need-done {
+  position: absolute; inset: -1px; border-radius: inherit; display: flex; align-items: center; justify-content: center; gap: 10px;
+  background: var(--soft); color: var(--ink); font-size: 19px;
+}
+.need-done.yes { background: color-mix(in srgb, var(--ok) 14%, var(--panel)); color: color-mix(in srgb, var(--ok) 80%, var(--ink)); }
+.need-done.no { background: color-mix(in srgb, var(--danger) 9%, var(--panel)); color: var(--danger); }
+.need-done svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.need-why { grid-column: 1 / -1; display: flex; gap: 8px; }
+.need-why input { flex: 1; min-width: 0; }
+
+/* one-click buttons */
+.act { display: grid; justify-items: center; gap: 5px; border-radius: 14px; color: var(--ink); -webkit-tap-highlight-color: transparent; }
+.act-i {
+  display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%;
+  border: 1px solid var(--line2); background: var(--panel);
+  transition: transform 0.16s var(--ease-enter), background 0.15s, border-color 0.15s, color 0.15s;
+}
+.act svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.act-l { display: none; font-size: 12.5px; line-height: 1.2; color: var(--ink2); text-align: center; }
+.act:focus-visible { outline: none; }
+.act:focus-visible .act-i { outline: 2px solid var(--acc); outline-offset: 2px; }
+.act:active:not([aria-disabled]) .act-i { transform: scale(0.96); }
+.act[aria-disabled] { opacity: 0.5; cursor: default; }
+.act-yes .act-i { background: var(--ok); border-color: var(--ok); color: var(--btn-ink); }
+.act-main .act-i { background: var(--btn); border-color: var(--btn); color: var(--btn-ink); }
+.act-no .act-i { color: var(--danger); }
+@media (hover: hover) {
+  .act:hover:not([aria-disabled]) .act-i { transform: scale(1.07); border-color: var(--ink); }
+  .act-yes:hover:not([aria-disabled]) .act-i { border-color: var(--ok); }
+  .act-no:hover:not([aria-disabled]) .act-i { background: var(--danger); border-color: var(--danger); color: var(--btn-ink); }
+}
+.tip { flex-direction: column; align-items: flex-start !important; gap: 1px !important; font-size: 13px; line-height: 1.4; padding: 7px 11px; }
+.tip b { font-weight: 600; }
+.tip span:not([role]) { opacity: 0.8; }
+
+@media (hover: none) {
+  .act-l { display: block; }
+  .act { width: 74px; align-content: start; }
+  .deck .need-act { align-items: start; }
+}
+@media (max-width: 700px) {
+  .deck > .need { min-height: 232px; padding: 18px; align-content: space-between; }
+  .deck .need-act { justify-content: flex-start; }
+  .need-why { flex-wrap: wrap; }
+  .need-why input { flex-basis: 100%; }
+}
+/* A card leaving sideways must not add a horizontal scrollbar. */
+.app-shell { overflow-x: clip; }
+@font-face{font-family:"Assistant Variable";font-weight:200 800;src:url(data:font/woff2;base64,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);unicode-range:U+0-FF, U+2000-206F}@font-face{font-family:"Assistant Variable";font-weight:200 800;src:url(data:font/woff2;base64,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);unicode-range:U+590-5FF}.frame{max-width:min(var(--shell-w),1400px);padding-inline:36px}
+.columns{display:grid;grid-template-columns:minmax(0,1fr) clamp(322px,30vw,440px);gap:clamp(32px,4vw,70px);margin-top:32px;align-items:start}
+.needs,.list{margin:0;min-width:0}
+.needs{grid-column:2;grid-row:1;position:sticky;top:calc(var(--shell-h) + 22px)}
+.list h2{line-height:34px;margin-bottom:8px}
+.deck .need{grid-template-columns:1fr;gap:20px;align-content:space-between;min-height:230px;padding:20px}
+.deck .need-act{justify-content:start}
+.deck .need{grid-template-columns:minmax(0,1fr)}.deck .need-act{min-width:0}.deck .act{flex-shrink:1}.act-l{max-width:100%}
+.act{min-width:0}
+.act-l{overflow-wrap:anywhere}
+.frame.single{max-width:880px}
+.single .columns{display:block}
+.single .needs{position:static;margin-bottom:28px}
+.single .deck-h,.searchmode .needs{display:none}
+footer{display:flex;justify-content:center;gap:5px;padding:10px 0 90px}
+footer select{font-size:13px;width:auto;min-width:0;height:30px;padding-block:0;color:var(--mute)}
+@media(max-width:980px){
+.frame{max-width:880px;padding-inline:18px}
+.columns{display:flex;flex-direction:column;gap:32px;margin-top:24px}
+.columns>*{width:100%;position:static}
+.deck .need{padding:18px}
+}
+@media(min-width:701px) and (max-width:980px){.deck .need{grid-template-columns:minmax(0,1fr) auto;min-height:160px}}
+@media(max-width:600px){.tools .search{flex-basis:100%}.tabs{gap:clamp(8px,4vw,20px);flex-wrap:wrap}.tab{font-size:14px}.fsel{max-width:48%}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+<div class="app-shell"><header class="shell-bar"><div class="shell-in"></div></header>
+<main class="frame"><header class="greet"><h1></h1><p class="summary"></p></header>
+<div class="columns"><section class="needs"></section><section class="list"><h2 class="sec-h"></h2>
+<div class="tools"><label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type=search></label><select class=fsel></select><select class=fsel></select></div>
+<div class=tabs></div><div id=results></div></section></div></main></div>
+<footer dir=ltr><select aria-label="Language" id=lang><option>en<option>he</select><select aria-label="Theme" id=theme><option>light<option>dark</select><select aria-label="Waiting" id=state><option value=several>Several waiting<option value=one>One waiting<option value=none>Nothing waiting</select></footer>
+<script>
+const dictionaries=[{
+  app: 'Downtime',
+  'focus.next': 'Continue',
+  'focus.schedule': 'Schedule',
+  'focus.details': 'Details',
+  'grp.syncing': 'Syncing group…',
+  'grp.syncComplete': 'Group synced',
+  'focus.draft': 'Draft',
+  'form.missingTimes': 'Choose a start and end time.',
+  'form.severity': 'Severity',
+  'form.earlier': '{label} 15 minutes earlier',
+  'form.later': '{label} 15 minutes later',
+  'pp.invalidEmail': 'Enter a valid email address.',
+  'focus.impact': 'Impact',
+  'focus.people': 'People',
+  'pulse.next': 'Next window',
+  'pulse.responded': 'Responded',
+  'pulse.count': '{n} of {total} responded',
+  'pulse.timeline': 'Shift timeline',
+  'pulse.view': 'View window',
+  'stamp.plan': 'Plan published',
+  'stamp.review': 'Review recorded',
+  'ev.undone': '{subject} took back their answer ({answer})',
+  'ev.undoneBy': "{actor} undid {subject}'s recorded answer ({answer})",
+  'ev.override_undone': '{actor} took back going ahead anyway',
+  'x.undone': 'Undone. The answer is pending again.',
+  'x.goAheadUndone': 'Undone. It needs a decision again.',
+  'x.undoRecorded': 'Undo answer',
+  'nav.downtimes': 'Downtimes',
+  'nav.calendar': 'Calendar',
+  'nav.groups': 'Groups',
+  'nav.users': 'Users',
+  'nav.settings': 'Settings',
+  'nav.plan': 'Plan a downtime',
+  'nav.logout': 'Sign out',
+  'nav.theme': 'Light / dark',
+  'nav.language': 'עברית',
+  'role.admin': 'Admin',
+  'role.viewer': 'Viewer',
+  'role.user': 'User',
+  'role.viewerBadge': 'Viewer · read only',
+
+  'status.draft': 'Draft',
+  'status.pending': 'Waiting for approval',
+  'status.approved': 'Approved',
+  'status.attention': 'Needs attention',
+  'status.started': 'In progress',
+  'status.finished': 'Finished',
+  'status.postponed': 'Postponed',
+  'status.cancelled': 'Cancelled',
+  'attention.declined': 'Declined',
+  'attention.unapproved': 'Not approved in time',
+
+  'deck.pos': '{n} of {total}',
+  'deck.next': 'Next',
+  'deck.prev': 'Previous',
+  'deck.approve': 'It can go ahead as planned.',
+  'deck.decline': 'Hold it. You can say why next.',
+  'deck.skipReason': 'Skip',
+  'load.failed': "Couldn't load this. What's here may have changed, so nothing is shown.",
+  'load.schedule': "Couldn't load the schedule, so we don't know if anything needs you.",
+  'load.stale': "Couldn't refresh. This is from {time}.",
+  'load.overlaps': "Couldn't check for overlaps with other downtimes.",
+  'load.retry': 'Try again',
+  'form.badTime': 'Enter a date and a 24-hour time, like 22:30.',
+  'attn.ended': 'The window ended with {ok} of {of} approvals. It never started.',
+  'attn.endedDeclined': 'The window ended after an approver declined. It never started.',
+  'attn.endedShort': 'The window has ended. It never started.',
+  'attn.lateTitle': 'Start now, {left} before the window ends?',
+  'attn.lateText': 'It starts within a minute and everyone is emailed. This can’t be undone.',
+  'attn.lateGo': 'Start now',
+  'attn.overriddenMissing': 'An admin chose to go ahead without all the approvals.',
+  'ap.ended': 'The window has ended, so there is nothing left to answer.',
+  'cal.continues': 'Continues from {day}',
+  'cal.count_one': '{n} downtime',
+  'cal.count_other': '{n} downtimes',
+  'common.save': 'Save',
+  'common.cancel': 'Cancel',
+  'common.back': 'Back',
+  'common.close': 'Close',
+  'common.delete': 'Delete',
+  'common.edit': 'Edit',
+  'common.add': 'Add',
+  'common.remove': 'Remove',
+  'common.search': 'Search',
+  'common.optional': '(optional)',
+  'common.loading': 'Loading…',
+  'common.saved': 'Saved',
+  'common.error': 'Something went wrong',
+  'common.none': 'None',
+  'common.new': 'NEW',
+  'common.you': 'you',
+  'common.tbd': 'Date to be decided',
+  'common.people_one': '{n} person',
+  'common.people_other': '{n} people',
+
+  // login
+  'login.username': 'Username or email',
+  'login.usernameHint': 'jdoe or name@corp.com',
+  'login.signIn': 'Sign in',
+  'login.password': 'Password',
+  'login.failed': 'Wrong username or password.',
+  'login.tooMany': 'Too many attempts. Try again in a few minutes.',
+
+  // dashboard
+  'dash.morning': 'Good morning, {name}',
+  'dash.afternoon': 'Good afternoon, {name}',
+  'dash.evening': 'Good evening, {name}',
+  'dash.summary': '{started} in progress · {attention} need attention · {pending} waiting for approval',
+  'dash.mySummary_one': '{n} downtime is waiting for your approval.',
+  'dash.mySummary_other': '{n} downtimes are waiting for your approval.',
+  'dash.myNone': 'Nothing is waiting for you.',
+  'dash.stat.started': 'In progress now',
+  'dash.stat.waiting': 'Approvers not answered',
+  'dash.stat.attention': 'Need attention',
+  'dash.attentionTitle': 'Needs your decision',
+  'dash.declinedBy': '{who} declined',
+  'dash.unapprovedText': 'Start time passed with {ok} of {of} approvals. It has not started.',
+  'dash.yourApproval': 'Waiting for your approval',
+  'dash.requestedBy': 'requested by {name}',
+  'dash.tab.upcoming': 'Upcoming',
+  'dash.tab.started': 'In progress',
+  'dash.tab.past': 'Past',
+  'dash.tab.drafts': 'Drafts',
+  'dash.tab.all': 'All',
+  'dash.allSystems': 'All systems',
+  'dash.allTags': 'All tags',
+  'dash.searchPh': 'Search name, system or tag',
+  'dash.empty': 'No downtimes here.',
+  'dash.emptyHint': 'Plan one with the button at the top.',
+  'dash.approvedCount': '{ok}/{of} approved',
+  'dash.declinedCount': '{n} declined',
+  'dash.startsRel': 'starts {rel}',
+  'dash.endsRel': 'ends {rel}',
+
+  // actions on a downtime
+  'act.approve': 'Approve',
+  'act.decline': 'Decline',
+  'act.goAhead': 'Go ahead anyway',
+  'act.startAnyway': 'Start anyway',
+  'act.reschedule': 'Reschedule…',
+  'act.postpone': 'Postpone…',
+  'act.swap': 'Swap approver…',
+  'act.cancelDowntime': 'Cancel downtime…',
+  'act.duplicate': 'Duplicate',
+  'act.delete': 'Delete',
+  'act.publish': 'Publish & send emails',
+  'act.more': 'More',
+  'act.remindAll': 'Remind all waiting',
+  'act.sendAgain': 'Send again',
+  'act.record': 'Record answer',
+  'act.approved': 'Approved, thank you!',
+  'act.declined': 'Declined. The admins were told.',
+  'act.remindSent_one': 'Sent {n} reminder.',
+  'act.remindSent_other': 'Sent {n} reminders.',
+  'act.confirmCancel': 'Cancel “{name}”?',
+  'act.confirmDelete': 'Delete “{name}” for good? No one is emailed. Use Cancel instead if people were told.',
+  'act.cancelReason': 'Reason (goes in the email)',
+
+  // detail
+  'detail.back': 'All downtimes',
+  'detail.plannedBy': 'planned by {name}',
+  'detail.purpose': 'Purpose',
+  'detail.meaning': 'What it means',
+  'detail.rollbackBy': 'roll back by {time}',
+  'detail.hours': 'Hours',
+  'detail.rollbackLabel': 'Rollback',
+  'detail.byTime': 'by {time}',
+  'detail.takes': 'takes {len}',
+  'detail.contact': 'Contact',
+  'detail.whatsAffected': "What's affected",
+  'detail.activity': 'Activity',
+  'detail.commentPh': 'Add a comment…',
+  'detail.post': 'Post',
+  'detail.approvals': 'Approvals',
+  'detail.more': 'Read more',
+  'detail.less': 'Show less',
+  'detail.servicesSearch': 'Search services',
+  'detail.approversSearch': 'Search approvers',
+  'detail.peopleSearch': 'Search people or groups',
+  'detail.range': '{start}–{end} of {total}',
+  'detail.noMatches': 'No matches',
+  'detail.prev': 'Previous page',
+  'detail.next': 'Next page',
+  'detail.older': 'Show older activity',
+  'detail.moreItems': 'Show {n} more',
+  'detail.fewer': 'Show fewer',
+  'detail.informed': 'Kept informed',
+  'detail.noApprovers': 'No approval needed.',
+  'detail.canGoAhead': 'Can this downtime go ahead?',
+  'detail.yourDecision': 'You answered: {answer}.',
+  'detail.changeAnswer': 'Change',
+  'detail.reasonPh': 'Why not? (optional, helps them reschedule)',
+  'detail.addReason': 'Add reason',
+  'detail.overlap': '{target} is also in “{name}” ({when}).',
+  'detail.attentionDeclined': 'An approver declined. Choose how to continue.',
+  'detail.attentionUnapproved': 'The start time passed without full approval, so it did not start.',
+  'detail.overridden': 'An admin chose to go ahead despite a decline.',
+  'detail.draftNote': 'This is a draft. No one has been emailed.',
+  'detail.groupExpand': '{group} · {n}',
+  'detail.asOfAdded': 'As of when added',
+  'pstate.pending': 'Waiting',
+  'pstate.approved': 'Approved',
+  'pstate.rejected': 'Declined',
+  'pvia.email': 'by email',
+  'pvia.app': 'in the app',
+  'pvia.manual': 'recorded by {name}',
+  'p.emailed': 'emailed {rel}',
+  'p.neverSignedIn': 'never signed in',
+
+  // activity types
+  'ev.created': '{actor} planned this downtime',
+  'ev.drafted': '{actor} saved this as a draft',
+  'ev.published': '{actor} published it and emailed everyone',
+  'ev.edited': '{actor} edited the downtime',
+  'ev.editedTime': '{actor} changed the time to {when}',
+  'ev.approved': '{subject} approved',
+  'ev.declined': '{subject} declined',
+  'ev.recorded': "{actor} recorded {subject}'s answer: {answer}",
+  'ev.recorded_how': 'How: {how}',
+  'ev.decline_reason': '{subject} gave a reason',
+  'ev.approved_all': 'Everyone approved',
+  'ev.reminded': '{actor} sent reminders',
+  'ev.postponed': '{actor} postponed it (date to be decided)',
+  'ev.rescheduled': '{actor} moved it to {when}. Approvals start over.',
+  'ev.cancelled': '{actor} cancelled it',
+  'ev.attention': 'Start time reached without full approval',
+  'ev.override': '{actor} chose to go ahead anyway',
+  'ev.started': 'Started',
+  'ev.finished': 'Finished',
+  'ev.participant_added': '{actor} added {subject}',
+  'ev.participant_removed': '{actor} removed {subject}',
+  'ev.comment': '{actor}',
+  'ev.system': 'The system',
+  'how.phone': 'Phone',
+  'how.in_person': 'In person',
+  'how.other': 'Other',
+
+  // record dialog
+  'rec.title': "Record {name}'s answer",
+  'rec.text': 'Use this when they answered by phone or in person. It shows as recorded by you.',
+  'rec.how': 'How did they tell you?',
+  'rec.note': 'Note',
+  'rec.notePh': 'e.g. Called at 14:10, OK if done by 22:00',
+  'rec.no': 'They declined',
+  'rec.yes': 'They approved',
+
+  // reschedule dialog
+  'rs.titlePostpone': 'Postpone “{name}”',
+  'rs.titleReschedule': 'Reschedule “{name}”',
+  'rs.text': 'Everyone listed gets an email with an updated calendar invite. Approvals start over.',
+  'rs.newDate': 'New date',
+  'rs.tbd': 'Date to be decided',
+  'rs.reason': 'Reason (goes in the email)',
+  'rs.reasonPh': 'e.g. Vendor patch pulled',
+  'rs.submit': 'Save & email everyone',
+
+  // swap dialog
+  'swap.title': 'Swap an approver',
+  'swap.text': '{name} will be removed (they get a calendar cancellation). The new approver gets an approval email.',
+  'swap.pick': 'New approver',
+  'swap.submit': 'Swap',
+
+  // form
+  'form.newTitle': 'Plan a downtime',
+  'form.editTitle': 'Edit downtime',
+  'form.copyTitle': 'Plan a copy',
+  'form.s1': '1. Details',
+  'form.s2': '2. Schedule',
+  'form.s3': "3. What's affected",
+  'form.s4': '4. Who needs to know',
+  'form.steps': 'Steps',
+  'form.stepDone': 'Done',
+  'form.stepCurrent': 'Current step',
+  'form.stepUpcoming': 'Not started',
+  'form.next': 'Next',
+  'form.prev': 'Back',
+  'form.doneStep': 'Done',
+  'form.editStep': 'Edit',
+  'form.editStepLabel': 'Edit {step}',
+  'form.noSystems': 'No systems listed.',
+  'form.noPeople': 'No one listed yet.',
+  'form.untitled': 'Untitled downtime',
+  'form.name': 'Name',
+  'form.namePh': 'e.g. Core DB cluster patching',
+  'form.starts': 'Starts',
+  'form.ends': 'Ends',
+  'form.length': 'Length: {len}',
+  'form.quick': 'Quick length:',
+  'form.allNight': 'All night',
+  'form.purpose': 'Purpose',
+  'form.purposePh': "Why it's needed and what's being done",
+  'form.meaning': 'What it means',
+  'form.meaningPh': "What people will notice and what won't work during the window",
+  'form.contact': 'Contact',
+  'form.contactHint': 'Who to ask about this downtime',
+  'form.contactPick': 'Choose contact',
+  'form.contactChange': 'Change',
+  'form.rollback': 'Rollback time',
+  'form.rollbackHint': 'How long it takes to undo the change if something goes wrong.',
+  'form.rollbackNone': 'None',
+  'form.minutes': 'min',
+  'form.rollbackCustom': 'Rollback minutes',
+  'form.rollbackBy': 'To finish by the end, start rolling back by {time}.',
+  'form.rollbackTooLong': 'The rollback takes longer than the downtime window.',
+  'form.tags': 'Tags',
+  'form.addTag': 'Add tag',
+  'form.affectedHint': 'Pick from systems used before, or type a new one.',
+  'form.systemPh': 'System or service',
+  'form.notePh': 'Note (optional), e.g. failover to secondary',
+  'form.addAnother': 'Add another',
+  'form.severityHint': 'Severity levels are edited by admins in Settings.',
+  'form.overlap': '{target} is already in “{name}”, {when}. You can still save.',
+  'form.peopleHint': 'Search Outlook, add a group, or paste an email address. People new to the app get an account automatically.',
+  'form.approvers': 'Needs to approve',
+  'form.informed': 'Keep informed',
+  'form.addPerson': 'Add person or group',
+  'form.suggest': 'Usually on {systems}:',
+  'form.suggestApprove': 'approve',
+  'form.suggestInform': 'inform',
+  'form.summary': '{total} will get an email and calendar invite: {approve} to approve ({fresh} new to the app), {inform} kept informed.',
+  'form.summaryEdit': 'People you add get an email now. Changing the time emails everyone an updated invite.',
+  'form.summaryNone': 'No one is listed yet. You can still save; no emails will be sent.',
+  'form.saveDraft': 'Save as draft (no emails)',
+  'form.submit': 'Plan downtime & send emails',
+  'form.submitEdit': 'Save changes',
+  'form.needTarget': 'Select a system for this note or clear the note.',
+  'form.saving': 'Saving downtime…',
+  'form.needName': 'Give it a name.',
+  'form.needTimes': 'The end must be after the start.',
+  'form.needSeverity': 'Pick a severity for every system.',
+  'form.created': 'Planned. Emails are on their way.',
+  'form.drafted': 'Saved as a draft. No one was emailed.',
+  'form.bothLists': 'Someone in both lists only needs to approve.',
+
+  // people picker
+  'pp.searchPh': 'Type a name or email…',
+  'pp.addByEmail': 'Add by email: {email}',
+  'pp.people': 'People',
+  'pp.fromOutlook': 'From Outlook',
+  'pp.notInApp': 'NOT IN APP YET',
+  'pp.groups': 'Groups — add everyone',
+  'pp.noOne': 'No one found.',
+  'pp.startTyping': 'Start typing to search Outlook.',
+  'pp.startTypingOrPaste': 'Search Outlook or paste an email address.',
+  'pp.group': '{name} · {n}',
+
+  // catalog pickers
+  'cat.searchPh': 'Search or type a new one…',
+  'cat.usedBefore': 'Used before',
+  'cat.addNew': 'Add “{name}”',
+  'cat.nothing': 'Nothing used before.',
+
+  // date picker
+  'dp.pick': 'Pick a date',
+
+  // approve page
+  'ap.hi': 'Hi {name},',
+  'ap.question': 'Can this downtime go ahead?',
+  'ap.askedBy': '{name} asked for your approval.',
+  'ap.noLogin': 'No sign-in needed on this page.',
+  'ap.thanks': 'Thanks, you approved it.',
+  'ap.thanksText': "We'll remind you before it starts.",
+  'ap.declined': 'Got it, you declined.',
+  'ap.declinedText': 'The admins were told already. You can close this page.',
+  'ap.reasonLabel': 'Why not?',
+  'ap.reasonHint': '(optional, helps them reschedule)',
+  'ap.reasonPh': 'e.g. Month-end billing run that night',
+  'ap.reasonSend': 'Add reason',
+  'ap.reasonSaved': 'Reason added. Thank you.',
+  'ap.changeMind': 'Changed your mind?',
+  'ap.informOnly': "You're on the inform list for this downtime. There's nothing to approve.",
+  'ap.closed': 'This downtime is {status}. Nothing to do.',
+  'ap.invalid': 'This link is invalid or has expired. A newer email may have replaced it.',
+  'ap.signIn': 'Sign in to see all your downtimes or change reminder times.',
+
+  // settings
+  'set.title': 'Settings',
+  'set.welcome': 'Welcome, {name}!',
+  'set.welcomeText': "Your account was set up for you. Choose a password if you'd like one, and pick when you want reminders.",
+  'set.password': 'Set a password',
+  'set.passwordText': 'Optional if you have a Windows account: you can always sign in with that instead. Use your email and this password to sign in.',
+  'set.passwordChange': 'Change password',
+  'set.newPassword': 'New password',
+  'set.repeat': 'Repeat',
+  'set.pwShort': 'At least 8 characters.',
+  'set.pwMismatch': "The passwords don't match.",
+  'set.pwSaved': 'Password saved.',
+  'set.reminderNav': 'Reminders',
+  'set.language': 'Language',
+  'set.languageText': 'Choosing a language here also sets the language of your downtime emails.',
+  'set.reminders': 'Remind me before a downtime starts',
+  'set.remindersText': "Applies to every downtime you're listed on.",
+  'set.usingDefaults': 'You are using the default times.',
+  'set.resetDefaults': 'Use default times',
+  'set.noReminders': 'No reminders',
+  'set.custom': 'Add custom',
+  'set.unit.minutes': 'minutes',
+  'set.unit.hours': 'hours',
+  'set.unit.days': 'days',
+  'set.prefStartFinish': 'Email me when a downtime starts and finishes',
+  'set.prefChanges': "Email me when a downtime I'm on is changed, postponed or cancelled",
+  'set.prefApproveOnly': 'Only remind me about downtimes I need to approve',
+  'set.saveReminders': 'Save reminders',
+  'set.appDefaults': 'App defaults',
+  'set.admins': '(admins)',
+  'set.defaultReminders': 'Default reminders',
+  'set.emailLanguage': 'Default email language',
+  'set.defaultLanguage': 'Default language',
+  'set.appUrl': 'App address (used in email links)',
+  'set.senderName': 'Email sender name',
+  'set.tzNote': "Times use the server's time zone.",
+  'set.serverNote': 'SMTP, LDAP and backups stay in the server config and the PocketBase dashboard.',
+  'set.smtpTitle': 'SMTP test',
+  'set.smtpText': 'Send a test email through the configured SMTP server to',
+  'set.smtpButton': 'Send test email',
+  'set.smtp.pending': 'Sending test email…',
+  'set.smtp.sent': 'The SMTP server accepted the test email. Check your inbox.',
+  'set.smtp.disabled': 'SMTP is disabled. Enable it in the PocketBase dashboard under Settings → Mail settings.',
+  'set.smtp.failed': 'Could not send the test email. Check the SMTP settings and relay permissions, then try again.',
+  'set.severities': 'Severity levels',
+  'set.sevNameEn': 'Name (English)',
+  'set.sevNameHe': 'Name (Hebrew)',
+  'set.sevColor': 'Color',
+  'set.addLevel': 'Add level',
+  'set.sevInUse': 'This level is used by downtimes and cannot be deleted.',
+  'set.sevOrder': 'Higher in the list = more severe.',
+
+  // groups
+  'grp.title': 'Groups',
+  'grp.subtitle': 'Add a whole team to a downtime in one click.',
+  'grp.new': 'New group',
+  'grp.link': 'Link an Outlook group…',
+  'grp.linked': 'linked to Outlook',
+  'grp.synced': 'Synced {rel}',
+  'grp.syncNow': 'Sync now',
+  'grp.linkedText': 'Members come from {email} and update every hour.',
+  'grp.name': 'Group name',
+  'grp.members': 'Members',
+  'grp.empty': 'No groups yet.',
+  'grp.confirmDelete': 'Delete the group “{name}”? Downtimes keep the people already added.',
+  'grp.searchOutlook': 'Search Outlook groups…',
+  'grp.linkTitle': 'Link an Outlook group',
+  'grp.linkText': 'Members are read from Outlook (AD) and kept up to date. You cannot edit them here.',
+  'grp.noGroups': 'No matching groups with an email address.',
+
+  // users
+  'usr.title': 'Users',
+  'usr.subtitle': 'People are added automatically when you list them on a downtime.',
+  'usr.searchPh': 'Search people',
+  'usr.allRoles': 'All roles',
+  'usr.person': 'Person',
+  'usr.role': 'Role',
+  'usr.lastSeen': 'Last seen',
+  'usr.never': 'Never signed in',
+  'usr.disable': 'Deactivate',
+  'usr.enable': 'Activate',
+  'usr.disabled': 'Deactivated',
+  'usr.youCant': "You can't change your own role.",
+  'grid.rowsPerPage': 'Rows per page',
+  'grid.info': '{from}–{to} of {count}',
+  'grid.prev': 'Previous page',
+  'grid.next': 'Next page',
+  'grid.page': 'Page {n}',
+  'grid.empty': 'No one found.',
+  'grid.asc': 'Ascending',
+  'grid.desc': 'Descending',
+
+  // calendar
+  'cal.title': 'Calendar',
+  'cal.week': 'Week of {from} – {to}',
+  'cal.today': 'Today',
+  'cal.system': 'System',
+  'cal.empty': 'Nothing planned this week.',
+  'cal.overlaps': 'Overlaps this week',
+  'cal.overlapLine': '{target}: “{a}” and “{b}”',
+  'cal.prev': 'Previous week',
+  'cal.next': 'Next week',
+  'cal.viewWeek': 'Week',
+  'cal.viewMonth': 'Month',
+  'cal.prevMonth': 'Previous month',
+  'cal.nextMonth': 'Next month',
+  'cal.emptyMonth': 'Nothing planned this month.',
+  'cal.emptyDay': 'Nothing planned this day.',
+  'cal.overlapsMonth': 'Overlaps this month',
+  'cal.overlapDay': 'Overlap',
+  'cal.more': '+{n} more',
+
+  // durations
+  'dur.m': '{n}m',
+  'dur.h': '{n}h',
+  'dur.hm': '{h}h {m}m',
+  'dur.d': '{n}d',
+  'lead.min_one': '{n} minute',
+  'lead.min_other': '{n} min',
+  'lead.hour_one': '{n} hour',
+  'lead.hour_other': '{n} hours',
+  'lead.day_one': '{n} day',
+  'lead.day_other': '{n} days',
+  'lead.week_one': '{n} week',
+  'lead.week_other': '{n} weeks',
+
+  // v4 margin redesign
+  'x.today': "Today",
+  'x.tomorrow': "Tomorrow",
+  'x.yesterday': "Yesterday",
+  'x.lightMode': "Light mode",
+  'x.darkMode': "Dark mode",
+  'x.attDeclined': "Declined",
+  'x.attLate': "Not approved in time",
+  'x.youDeclined': "You declined",
+  'x.undo': "Undo",
+  'x.askedYou': "{name} asked for your approval",
+  'x.whyPh': "Tell {name} why (optional)",
+  'x.details': "Details",
+  'x.needsYou': "Needs you",
+  'x.allClear': "Nothing needs you right now.",
+  'x.noMatch': "Nothing matches “{q}”.",
+  'x.clearSearch': "Clear search",
+  'x.clearFilters': "Clear filters",
+  'x.empty.upcoming': "Nothing coming up.",
+  'x.empty.started': "Nothing is in progress right now.",
+  'x.empty.past': "No past downtimes yet.",
+  'x.empty.drafts': "No drafts.",
+  'x.empty.all': "No downtimes yet.",
+  'x.searchAll': "{n} found across all downtimes, past ones included.",
+  'x.stat.started': "in progress",
+  'x.stat.attention': "need attention",
+  'x.stat.pending': "waiting for approval",
+  'x.notEmailed': "not emailed yet",
+  'x.groupProgress': "{ok} of {of} approved",
+  'x.d.goAhead': "Keep the plan. The decline stays on record.",
+  'x.d.startAnyway': "Run it without the missing approvals.",
+  'x.d.reschedule': "Pick a new time. Everyone is asked again.",
+  'x.d.swap': "Ask someone else instead of {name}.",
+  'x.d.remind': "Email everyone who hasn't answered.",
+  'x.d.cancel': "Call it off, with or without an email.",
+  'x.pickDate': "Set a new date",
+  'x.gone': "This downtime was deleted.",
+  'x.postponedNote': "Postponed. No date yet — set one when you know it. Everyone gets the new date by email.",
+  'x.pickSystemFirst': "Choose a system for every row, or remove the empty one.",
+  'x.newToApp': "new",
+  'x.toApprove': "Approve",
+  'x.toInform': "Inform",
+  'x.fixErrors': "Fix the highlighted fields to continue.",
+  'x.addSystem': "Add a system",
+  'x.min': "min",
+  'x.other': "Other",
+  'x.deleteGroup': "Delete group",
+  'x.addReminder': "Add a reminder",
+  'x.before': "before",
+  'x.emailsAbout': "Also email me",
+  'x.what': "What",
+  'x.when': "When",
+  'x.linkTitle': "This link doesn't work",
+  'x.nothingToDo': "Nothing to do",
+  'x.fyi': "For your information",
+  'x.whoAnswered': "Who answered?",
+  'x.newStart': "New start",
+  'x.keepsLength': "Same length as before: {len}.",
+  'x.keepIt': "Keep it",
+  'x.swapped': "{name} was asked instead.",
+  'x.added': "{name} added to {list}.",
+  'x.recorded': "Answer recorded.",
+  'x.goingAhead': "Going ahead as planned.",
+  'x.rescheduled': "New time saved. Everyone was emailed.",
+  'x.postponed': "Postponed. Everyone was told.",
+  'x.reasonNeeded': "Add a short reason — it goes in the email.",
+  'cx.withEmail': 'Cancel & email everyone',
+  'cx.noEmail': 'Cancel without emails',
+  'cx.quietHint': 'Without emails, no one is told and the event stays in their calendars.',
+  'cx.reason': 'Reason',
+  'x.cancelledQuiet': 'Downtime cancelled. No emails were sent.',
+  'ev.cancelledQuiet': '{actor} cancelled it without emailing anyone',
+  'done.approved': 'Approved',
+  'done.rejected': 'Declined',
+  'done.go': 'Going ahead',
+  'done.cancelled': 'Cancelled',
+  'done.moved': 'Rescheduled',
+  'done.swapped': 'Approver swapped',
+  'x.cancelled': "Downtime cancelled. Everyone was told.",
+  'x.deleted': "Deleted.",
+  'x.swapWho': "Who to replace",
+  'x.sentEmails': "Emails sent.",
+},{
+  app: 'השבתות',
+  'focus.next': 'המשך',
+  'focus.schedule': 'תזמון',
+  'focus.details': 'פרטים',
+  'form.needTarget': 'יש לבחור מערכת להערה זו או למחוק את ההערה.',
+  'form.saving': 'שומרים את ההשבתה…',
+  'grp.syncing': 'מסנכרנים את הקבוצה…',
+  'grp.syncComplete': 'הקבוצה סונכרנה',
+  'focus.draft': 'טיוטה',
+  'form.missingTimes': 'יש לבחור זמן התחלה וסיום.',
+  'form.severity': 'חומרה',
+  'form.earlier': '{label} 15 דקות קודם',
+  'form.later': '{label} 15 דקות מאוחר יותר',
+  'pp.invalidEmail': 'יש להזין כתובת מייל תקינה.',
+  'focus.impact': 'השפעה',
+  'focus.people': 'אנשים',
+  'pulse.next': 'ההשבתה הבאה',
+  'pulse.responded': 'השיבו',
+  'pulse.count': '{n} מתוך {total} השיבו',
+  'pulse.timeline': 'ציר הזמן',
+  'pulse.view': 'פרטי ההשבתה',
+  'stamp.plan': 'התוכנית פורסמה',
+  'stamp.review': 'התשובה נשמרה',
+  'ev.undone': '{subject} ביטל/ה את התשובה ({answer})',
+  'ev.undoneBy': '{actor} ביטל/ה את התשובה שנרשמה עבור {subject} ({answer})',
+  'ev.override_undone': '{actor} ביטל/ה את ההחלטה להמשיך בכל זאת',
+  'x.undone': 'בוטל. התשובה ממתינה שוב.',
+  'x.goAheadUndone': 'בוטל. נדרשת שוב החלטה.',
+  'x.undoRecorded': 'ביטול התשובה',
+  'nav.downtimes': 'השבתות',
+  'nav.calendar': 'לוח שנה',
+  'nav.groups': 'קבוצות',
+  'nav.users': 'משתמשים',
+  'nav.settings': 'הגדרות',
+  'nav.plan': 'תכנון השבתה',
+  'nav.logout': 'התנתקות',
+  'nav.theme': 'בהיר / כהה',
+  'nav.language': 'English',
+  'role.admin': 'מנהל/ת',
+  'role.viewer': 'צופה',
+  'role.user': 'משתמש/ת',
+  'role.viewerBadge': 'צופה · קריאה בלבד',
+
+  'status.draft': 'טיוטה',
+  'status.pending': 'ממתינה לאישור',
+  'status.approved': 'אושרה',
+  'status.attention': 'דורשת טיפול',
+  'status.started': 'בביצוע',
+  'status.finished': 'הסתיימה',
+  'status.postponed': 'נדחתה',
+  'status.cancelled': 'בוטלה',
+  'attention.declined': 'נדחתה ע״י מאשר',
+  'attention.unapproved': 'לא אושרה בזמן',
+
+  'deck.pos': '{n} מתוך {total}',
+  'deck.next': 'הבא',
+  'deck.prev': 'הקודם',
+  'deck.approve': 'אפשר להמשיך כמתוכנן.',
+  'deck.decline': 'לעצור. אפשר לכתוב למה בשלב הבא.',
+  'deck.skipReason': 'דילוג',
+  'load.failed': 'הטעינה נכשלה. ייתכן שהמידע השתנה, ולכן לא מוצג דבר.',
+  'load.schedule': 'טעינת ההשבתות נכשלה, ולכן לא ידוע אם משהו מחכה לך.',
+  'load.stale': 'הרענון נכשל. המידע נכון ל־{time}.',
+  'load.overlaps': 'בדיקת החפיפות עם השבתות אחרות נכשלה.',
+  'load.retry': 'ניסיון נוסף',
+  'form.badTime': 'יש להזין תאריך ושעה בתבנית 24 שעות, למשל 22:30.',
+  'attn.ended': 'חלון הזמן הסתיים עם {ok} מתוך {of} אישורים. ההשבתה לא התחילה.',
+  'attn.endedDeclined': 'חלון הזמן הסתיים לאחר דחייה. ההשבתה לא התחילה.',
+  'attn.endedShort': 'חלון הזמן הסתיים. ההשבתה לא התחילה.',
+  'attn.lateTitle': 'להתחיל עכשיו, {left} לפני סוף החלון?',
+  'attn.lateText': 'ההשבתה תתחיל בתוך דקה וכולם יקבלו מייל. אי אפשר לבטל את זה.',
+  'attn.lateGo': 'להתחיל עכשיו',
+  'attn.overriddenMissing': 'התקבלה החלטה להמשיך בלי כל האישורים.',
+  'ap.ended': 'חלון הזמן הסתיים, ואין עוד על מה לענות.',
+  'cal.continues': 'נמשכת מ{day}',
+  'cal.count_one': 'השבתה אחת',
+  'cal.count_other': '{n} השבתות',
+  'common.save': 'שמירה',
+  'common.cancel': 'ביטול',
+  'common.back': 'חזרה',
+  'common.close': 'סגירה',
+  'common.delete': 'מחיקה',
+  'common.edit': 'עריכה',
+  'common.add': 'הוספה',
+  'common.remove': 'הסרה',
+  'common.search': 'חיפוש',
+  'common.optional': '(לא חובה)',
+  'common.loading': 'טוען…',
+  'common.saved': 'נשמר',
+  'common.error': 'משהו השתבש',
+  'common.none': 'אין',
+  'common.new': 'חדש',
+  'common.you': 'את/ה',
+  'common.tbd': 'המועד ייקבע בהמשך',
+  'common.people_one': 'אדם אחד',
+  'common.people_other': '{n} אנשים',
+
+  'login.username': 'שם משתמש או מייל',
+  'login.usernameHint': 'jdoe או name@corp.com',
+  'login.signIn': 'התחברות',
+  'login.password': 'סיסמה',
+  'login.failed': 'שם המשתמש או הסיסמה שגויים.',
+  'login.tooMany': 'יותר מדי ניסיונות. נסו שוב בעוד כמה דקות.',
+
+  'dash.morning': 'בוקר טוב, {name}',
+  'dash.afternoon': 'צהריים טובים, {name}',
+  'dash.evening': 'ערב טוב, {name}',
+  'dash.summary': '{started} בביצוע · {attention} דורשות טיפול · {pending} ממתינות לאישור',
+  'dash.mySummary_one': 'השבתה אחת ממתינה לאישור שלך.',
+  'dash.mySummary_other': '{n} השבתות ממתינות לאישור שלך.',
+  'dash.myNone': 'אין שום דבר שממתין לך.',
+  'dash.stat.started': 'בביצוע עכשיו',
+  'dash.stat.waiting': 'מאשרים שלא ענו',
+  'dash.stat.attention': 'דורשות טיפול',
+  'dash.attentionTitle': 'ממתין להחלטה שלך',
+  'dash.declinedBy': '{who} דחה/תה',
+  'dash.unapprovedText': 'מועד ההתחלה עבר עם {ok} מתוך {of} אישורים. ההשבתה לא התחילה.',
+  'dash.yourApproval': 'ממתין לאישור שלך',
+  'dash.requestedBy': 'ביקש/ה {name}',
+  'dash.tab.upcoming': 'קרובות',
+  'dash.tab.started': 'בביצוע',
+  'dash.tab.past': 'עבר',
+  'dash.tab.drafts': 'טיוטות',
+  'dash.tab.all': 'הכול',
+  'dash.allSystems': 'כל המערכות',
+  'dash.allTags': 'כל התגיות',
+  'dash.searchPh': 'חיפוש לפי שם, מערכת או תגית',
+  'dash.empty': 'אין כאן השבתות.',
+  'dash.emptyHint': 'אפשר לתכנן אחת בכפתור למעלה.',
+  'dash.approvedCount': '{ok}/{of} אישרו',
+  'dash.declinedCount': '{n} דחו',
+  'dash.startsRel': 'מתחילה {rel}',
+  'dash.endsRel': 'מסתיימת {rel}',
+
+  'act.approve': 'אישור',
+  'act.decline': 'דחייה',
+  'act.goAhead': 'להמשיך בכל זאת',
+  'act.startAnyway': 'להתחיל בכל זאת',
+  'act.reschedule': 'מועד חדש…',
+  'act.postpone': 'דחייה למועד אחר…',
+  'act.swap': 'החלפת מאשר…',
+  'act.cancelDowntime': 'ביטול ההשבתה…',
+  'act.duplicate': 'שכפול',
+  'act.delete': 'מחיקה',
+  'act.publish': 'פרסום ושליחת מיילים',
+  'act.more': 'עוד',
+  'act.remindAll': 'תזכורת לכל הממתינים',
+  'act.sendAgain': 'שליחה חוזרת',
+  'act.record': 'רישום תשובה',
+  'act.approved': 'אושר, תודה!',
+  'act.declined': 'נדחה. המנהלים עודכנו.',
+  'act.remindSent_one': 'נשלחה תזכורת אחת.',
+  'act.remindSent_other': 'נשלחו {n} תזכורות.',
+  'act.confirmCancel': 'לבטל את “{name}”?',
+  'act.confirmDelete': 'למחוק את “{name}” לצמיתות? אף אחד לא יקבל מייל. אם אנשים כבר עודכנו, עדיף לבטל.',
+  'act.cancelReason': 'סיבה (תופיע במייל)',
+
+  'detail.back': 'כל ההשבתות',
+  'detail.plannedBy': 'תכנן/ה {name}',
+  'detail.purpose': 'מטרת ההשבתה',
+  'detail.meaning': 'משמעויות ההשבתה',
+  'detail.rollbackBy': 'חזרה לאחורה עד {time}',
+  'detail.hours': 'שעות',
+  'detail.rollbackLabel': 'חזרה לאחורה',
+  'detail.byTime': 'עד {time}',
+  'detail.takes': 'אורכת {len}',
+  'detail.contact': 'איש קשר',
+  'detail.whatsAffected': 'מה מושפע',
+  'detail.activity': 'פעילות',
+  'detail.commentPh': 'הוספת הערה…',
+  'detail.post': 'שליחה',
+  'detail.approvals': 'אישורים',
+  'detail.more': 'קריאה נוספת',
+  'detail.less': 'הצגת פחות',
+  'detail.servicesSearch': 'חיפוש שירותים',
+  'detail.approversSearch': 'חיפוש מאשרים',
+  'detail.peopleSearch': 'חיפוש אנשים או קבוצות',
+  'detail.range': '{start}–{end} מתוך {total}',
+  'detail.noMatches': 'לא נמצאו תוצאות',
+  'detail.prev': 'לעמוד הקודם',
+  'detail.next': 'לעמוד הבא',
+  'detail.older': 'הצגת פעילות קודמת',
+  'detail.moreItems': 'הצגת עוד {n}',
+  'detail.fewer': 'הצגת פחות',
+  'detail.informed': 'מעודכנים',
+  'detail.noApprovers': 'לא נדרש אישור.',
+  'detail.canGoAhead': 'האם ההשבתה יכולה להתקיים?',
+  'detail.yourDecision': 'ענית: {answer}.',
+  'detail.changeAnswer': 'שינוי',
+  'detail.reasonPh': 'למה לא? (לא חובה, עוזר לקבוע מועד חדש)',
+  'detail.addReason': 'הוספת סיבה',
+  'detail.overlap': '{target} נמצא/ת גם ב“{name}” ({when}).',
+  'detail.attentionDeclined': 'מאשר/ת דחה/תה. בחרו איך להמשיך.',
+  'detail.attentionUnapproved': 'מועד ההתחלה עבר בלי אישור מלא, ולכן ההשבתה לא התחילה.',
+  'detail.overridden': 'מנהל/ת בחר/ה להמשיך למרות דחייה.',
+  'detail.draftNote': 'זו טיוטה. אף אחד לא קיבל מייל.',
+  'detail.groupExpand': '{group} · {n}',
+  'detail.asOfAdded': 'כפי שהיו בזמן ההוספה',
+  'pstate.pending': 'ממתין/ה',
+  'pstate.approved': 'אישר/ה',
+  'pstate.rejected': 'דחה/תה',
+  'pvia.email': 'במייל',
+  'pvia.app': 'באפליקציה',
+  'pvia.manual': 'נרשם ע״י {name}',
+  'p.emailed': 'נשלח מייל {rel}',
+  'p.neverSignedIn': 'עוד לא התחבר/ה',
+
+  'ev.created': '{actor} תכנן/ה את ההשבתה',
+  'ev.drafted': '{actor} שמר/ה כטיוטה',
+  'ev.published': '{actor} פרסם/ה ושלח/ה מיילים לכולם',
+  'ev.edited': '{actor} ערך/ה את ההשבתה',
+  'ev.editedTime': '{actor} שינה/תה את המועד ל-{when}',
+  'ev.approved': '{subject} אישר/ה',
+  'ev.declined': '{subject} דחה/תה',
+  'ev.recorded': '{actor} רשם/ה את התשובה של {subject}: {answer}',
+  'ev.recorded_how': 'איך: {how}',
+  'ev.decline_reason': '{subject} נתן/ה סיבה',
+  'ev.approved_all': 'כולם אישרו',
+  'ev.reminded': '{actor} שלח/ה תזכורות',
+  'ev.postponed': '{actor} דחה/תה (מועד ייקבע בהמשך)',
+  'ev.rescheduled': '{actor} העביר/ה ל-{when}. האישורים מתחילים מחדש.',
+  'ev.cancelled': '{actor} ביטל/ה',
+  'ev.attention': 'מועד ההתחלה הגיע בלי אישור מלא',
+  'ev.override': '{actor} בחר/ה להמשיך בכל זאת',
+  'ev.started': 'התחילה',
+  'ev.finished': 'הסתיימה',
+  'ev.participant_added': '{actor} הוסיף/ה את {subject}',
+  'ev.participant_removed': '{actor} הסיר/ה את {subject}',
+  'ev.comment': '{actor}',
+  'ev.system': 'המערכת',
+  'how.phone': 'טלפון',
+  'how.in_person': 'פנים אל פנים',
+  'how.other': 'אחר',
+
+  'rec.title': 'רישום התשובה של {name}',
+  'rec.text': 'לשימוש כשענו בטלפון או פנים אל פנים. יופיע כנרשם על ידך.',
+  'rec.how': 'איך הם ענו?',
+  'rec.note': 'הערה',
+  'rec.notePh': 'למשל: דיברנו ב-14:10, בסדר אם מסיימים עד 22:00',
+  'rec.no': 'הם דחו',
+  'rec.yes': 'הם אישרו',
+
+  'rs.titlePostpone': 'דחיית “{name}”',
+  'rs.titleReschedule': 'מועד חדש ל“{name}”',
+  'rs.text': 'כל הרשומים יקבלו מייל עם הזמנה מעודכנת ללוח השנה. האישורים מתחילים מחדש.',
+  'rs.newDate': 'מועד חדש',
+  'rs.tbd': 'המועד ייקבע בהמשך',
+  'rs.reason': 'סיבה (תופיע במייל)',
+  'rs.reasonPh': 'למשל: עדכון הספק נמשך',
+  'rs.submit': 'שמירה ושליחה לכולם',
+
+  'swap.title': 'החלפת מאשר/ת',
+  'swap.text': '{name} יוסר/תוסר (ויקבל/תקבל ביטול ביומן). המאשר/ת החדש/ה יקבל/תקבל מייל לאישור.',
+  'swap.pick': 'מאשר/ת חדש/ה',
+  'swap.submit': 'החלפה',
+
+  'form.newTitle': 'תכנון השבתה',
+  'form.editTitle': 'עריכת השבתה',
+  'form.copyTitle': 'תכנון עותק',
+  'form.s1': '1. פרטים',
+  'form.s2': '2. מועד',
+  'form.s3': '3. מה מושפע',
+  'form.s4': '4. מי צריך לדעת',
+  'form.steps': 'שלבים',
+  'form.stepDone': 'הושלם',
+  'form.stepCurrent': 'השלב הנוכחי',
+  'form.stepUpcoming': 'טרם התחיל',
+  'form.next': 'הבא',
+  'form.prev': 'הקודם',
+  'form.doneStep': 'סיום',
+  'form.editStep': 'עריכה',
+  'form.editStepLabel': 'עריכת {step}',
+  'form.noSystems': 'לא צוינו מערכות.',
+  'form.noPeople': 'עדיין אין רשומים.',
+  'form.untitled': 'השבתה ללא שם',
+  'form.name': 'שם',
+  'form.namePh': 'למשל: עדכון אשכול מסדי הנתונים',
+  'form.starts': 'התחלה',
+  'form.ends': 'סיום',
+  'form.length': 'משך: {len}',
+  'form.quick': 'משך מהיר:',
+  'form.allNight': 'כל הלילה',
+  'form.purpose': 'מטרת ההשבתה',
+  'form.purposePh': 'למה נדרשת ההשבתה ומה מתבצע',
+  'form.meaning': 'משמעויות ההשבתה',
+  'form.meaningPh': 'מה ירגישו המשתמשים ומה לא יעבוד בזמן ההשבתה',
+  'form.contact': 'איש קשר',
+  'form.contactHint': 'למי לפנות בשאלות על ההשבתה',
+  'form.contactPick': 'בחירת איש קשר',
+  'form.contactChange': 'שינוי',
+  'form.rollback': 'זמן חזרה לאחורה',
+  'form.rollbackHint': 'כמה זמן לוקח לבטל את השינוי אם משהו משתבש.',
+  'form.rollbackNone': 'ללא',
+  'form.minutes': 'דקות',
+  'form.rollbackCustom': 'דקות חזרה לאחורה',
+  'form.rollbackBy': 'כדי לסיים עד סוף ההשבתה, יש להתחיל לחזור לאחור עד {time}.',
+  'form.rollbackTooLong': 'החזרה לאחורה ארוכה מחלון ההשבתה.',
+  'form.tags': 'תגיות',
+  'form.addTag': 'הוספת תגית',
+  'form.affectedHint': 'בחרו ממערכות שהיו בשימוש, או הקלידו חדשה.',
+  'form.systemPh': 'מערכת או שירות',
+  'form.notePh': 'הערה (לא חובה), למשל: מעבר לשרת משני',
+  'form.addAnother': 'הוספת עוד',
+  'form.severityHint': 'רמות החומרה נערכות ע״י מנהלים בהגדרות.',
+  'form.overlap': '{target} כבר נמצא/ת ב“{name}”, {when}. עדיין אפשר לשמור.',
+  'form.peopleHint': 'חפשו באאוטלוק, הוסיפו קבוצה או הדביקו כתובת מייל. למשתמשים חדשים ייווצר חשבון אוטומטית.',
+  'form.approvers': 'צריכים לאשר',
+  'form.informed': 'לעדכן',
+  'form.addPerson': 'הוספת אדם או קבוצה',
+  'form.suggest': 'בדרך כלל ב{systems}:',
+  'form.suggestApprove': 'אישור',
+  'form.suggestInform': 'עדכון',
+  'form.summary': '{total} יקבלו מייל והזמנה ללוח השנה: {approve} לאישור ({fresh} חדשים במערכת), {inform} לעדכון.',
+  'form.summaryEdit': 'מי שתוסיפו יקבל מייל עכשיו. שינוי מועד שולח לכולם הזמנה מעודכנת.',
+  'form.summaryNone': 'עדיין אין רשומים. אפשר לשמור; לא יישלחו מיילים.',
+  'form.saveDraft': 'שמירה כטיוטה (ללא מיילים)',
+  'form.submit': 'תכנון ושליחת מיילים',
+  'form.submitEdit': 'שמירת שינויים',
+  'form.needName': 'צריך לתת שם.',
+  'form.needTimes': 'הסיום צריך להיות אחרי ההתחלה.',
+  'form.needSeverity': 'בחרו חומרה לכל מערכת.',
+  'form.created': 'תוכנן. המיילים בדרך.',
+  'form.drafted': 'נשמר כטיוטה. לא נשלחו מיילים.',
+  'form.bothLists': 'מי שנמצא/ת בשתי הרשימות צריך/ה רק לאשר.',
+
+  'pp.searchPh': 'הקלידו שם או מייל…',
+  'pp.addByEmail': 'הוספה לפי מייל: {email}',
+  'pp.people': 'אנשים',
+  'pp.fromOutlook': 'מאאוטלוק',
+  'pp.notInApp': 'עוד לא במערכת',
+  'pp.groups': 'קבוצות — הוספת כולם',
+  'pp.noOne': 'לא נמצא אף אחד.',
+  'pp.startTyping': 'התחילו להקליד כדי לחפש באאוטלוק.',
+  'pp.startTypingOrPaste': 'חפשו באאוטלוק או הדביקו כתובת מייל.',
+  'pp.group': '{name} · {n}',
+
+  'cat.searchPh': 'חיפוש או הקלדת חדש…',
+  'cat.usedBefore': 'היו בשימוש',
+  'cat.addNew': 'הוספת “{name}”',
+  'cat.nothing': 'אין עדיין.',
+
+  'dp.pick': 'בחירת תאריך',
+
+  'ap.hi': 'שלום {name},',
+  'ap.question': 'האם ההשבתה יכולה להתקיים?',
+  'ap.askedBy': '{name} ביקש/ה את אישורך.',
+  'ap.noLogin': 'לא צריך להתחבר לעמוד הזה.',
+  'ap.thanks': 'תודה, אישרת.',
+  'ap.thanksText': 'נזכיר לך לפני שההשבתה מתחילה.',
+  'ap.declined': 'הבנו, דחית.',
+  'ap.declinedText': 'המנהלים כבר עודכנו. אפשר לסגור את העמוד.',
+  'ap.reasonLabel': 'למה לא?',
+  'ap.reasonHint': '(לא חובה, עוזר לקבוע מועד חדש)',
+  'ap.reasonPh': 'למשל: סגירת חודש באותו לילה',
+  'ap.reasonSend': 'הוספת סיבה',
+  'ap.reasonSaved': 'הסיבה נוספה. תודה.',
+  'ap.changeMind': 'שינית את דעתך?',
+  'ap.informOnly': 'את/ה ברשימת המעודכנים בהשבתה הזו. אין מה לאשר.',
+  'ap.closed': 'ההשבתה {status}. אין מה לעשות.',
+  'ap.invalid': 'הקישור לא תקין או שפג תוקפו. ייתכן שמייל חדש יותר החליף אותו.',
+  'ap.signIn': 'התחברו כדי לראות את כל ההשבתות שלכם או לשנות זמני תזכורת.',
+
+  'set.title': 'הגדרות',
+  'set.welcome': 'ברוך/ה הבא/ה, {name}!',
+  'set.welcomeText': 'החשבון שלך הוקם עבורך. אפשר לקבוע סיסמה אם רוצים, ולבחור מתי לקבל תזכורות.',
+  'set.password': 'קביעת סיסמה',
+  'set.passwordText': 'לא חובה אם יש לך חשבון Windows: תמיד אפשר להתחבר איתו. כדי להתחבר עם הסיסמה הזו, הזינו את המייל שלכם.',
+  'set.passwordChange': 'שינוי סיסמה',
+  'set.newPassword': 'סיסמה חדשה',
+  'set.repeat': 'שוב',
+  'set.pwShort': 'לפחות 8 תווים.',
+  'set.pwMismatch': 'הסיסמאות לא זהות.',
+  'set.pwSaved': 'הסיסמה נשמרה.',
+  'set.reminderNav': 'תזכורות',
+  'set.language': 'שפה',
+  'set.languageText': 'בחירת שפה כאן קובעת גם את שפת המיילים על השבתות.',
+  'set.reminders': 'להזכיר לי לפני שהשבתה מתחילה',
+  'set.remindersText': 'חל על כל ההשבתות שאת/ה רשום/ה אליהן.',
+  'set.usingDefaults': 'את/ה משתמש/ת בזמני ברירת המחדל.',
+  'set.resetDefaults': 'חזרה לברירת המחדל',
+  'set.noReminders': 'בלי תזכורות',
+  'set.custom': 'הוספה',
+  'set.unit.minutes': 'דקות',
+  'set.unit.hours': 'שעות',
+  'set.unit.days': 'ימים',
+  'set.prefStartFinish': 'לשלוח לי מייל כשהשבתה מתחילה ומסתיימת',
+  'set.prefChanges': 'לשלוח לי מייל כשהשבתה שאני רשום/ה אליה משתנה, נדחית או מבוטלת',
+  'set.prefApproveOnly': 'להזכיר לי רק על השבתות שאני צריך/ה לאשר',
+  'set.saveReminders': 'שמירת תזכורות',
+  'set.appDefaults': 'ברירות מחדל של המערכת',
+  'set.admins': '(מנהלים)',
+  'set.defaultReminders': 'תזכורות ברירת מחדל',
+  'set.emailLanguage': 'שפת ברירת המחדל למיילים',
+  'set.defaultLanguage': 'שפת ברירת מחדל',
+  'set.appUrl': 'כתובת המערכת (לקישורים במיילים)',
+  'set.senderName': 'שם השולח במיילים',
+  'set.tzNote': 'הזמנים לפי אזור הזמן של השרת.',
+  'set.serverNote': 'SMTP, LDAP וגיבויים נשארים בהגדרות השרת ובלוח הבקרה של PocketBase.',
+  'set.smtpTitle': 'בדיקת SMTP',
+  'set.smtpText': 'שליחת הודעת בדיקה דרך שרת ה-SMTP המוגדר אל',
+  'set.smtpButton': 'שליחת הודעת בדיקה',
+  'set.smtp.pending': 'הודעת הבדיקה נשלחת…',
+  'set.smtp.sent': 'שרת ה-SMTP קיבל את הודעת הבדיקה. בדקו את תיבת הדואר הנכנס.',
+  'set.smtp.disabled': 'SMTP כבוי. הפעילו אותו בלוח הבקרה של PocketBase תחת Settings → Mail settings.',
+  'set.smtp.failed': 'לא ניתן לשלוח את הודעת הבדיקה. בדקו את הגדרות ה-SMTP ואת הרשאות שרת הדואר ונסו שוב.',
+  'set.severities': 'רמות חומרה',
+  'set.sevNameEn': 'שם (אנגלית)',
+  'set.sevNameHe': 'שם (עברית)',
+  'set.sevColor': 'צבע',
+  'set.addLevel': 'הוספת רמה',
+  'set.sevInUse': 'הרמה הזו בשימוש בהשבתות ואי אפשר למחוק אותה.',
+  'set.sevOrder': 'גבוה יותר ברשימה = חמור יותר.',
+
+  'grp.title': 'קבוצות',
+  'grp.subtitle': 'הוספת צוות שלם להשבתה בלחיצה אחת.',
+  'grp.new': 'קבוצה חדשה',
+  'grp.link': 'קישור לקבוצת אאוטלוק…',
+  'grp.linked': 'מקושרת לאאוטלוק',
+  'grp.synced': 'סונכרנה {rel}',
+  'grp.syncNow': 'סנכרון עכשיו',
+  'grp.linkedText': 'החברים מגיעים מ-{email} ומתעדכנים כל שעה.',
+  'grp.name': 'שם הקבוצה',
+  'grp.members': 'חברים',
+  'grp.empty': 'אין עדיין קבוצות.',
+  'grp.confirmDelete': 'למחוק את הקבוצה “{name}”? ההשבתות שומרות את האנשים שכבר נוספו.',
+  'grp.searchOutlook': 'חיפוש קבוצות באאוטלוק…',
+  'grp.linkTitle': 'קישור לקבוצת אאוטלוק',
+  'grp.linkText': 'החברים נקראים מאאוטלוק (AD) ומתעדכנים. אי אפשר לערוך אותם כאן.',
+  'grp.noGroups': 'לא נמצאו קבוצות עם כתובת מייל.',
+
+  'usr.title': 'משתמשים',
+  'usr.subtitle': 'אנשים מתווספים אוטומטית כשמוסיפים אותם להשבתה.',
+  'usr.searchPh': 'חיפוש אנשים',
+  'usr.allRoles': 'כל התפקידים',
+  'usr.person': 'אדם',
+  'usr.role': 'תפקיד',
+  'usr.lastSeen': 'נראה/תה לאחרונה',
+  'usr.never': 'עוד לא התחבר/ה',
+  'usr.disable': 'השבתת חשבון',
+  'usr.enable': 'הפעלת חשבון',
+  'usr.disabled': 'מושבת',
+  'usr.youCant': 'אי אפשר לשנות את התפקיד של עצמך.',
+  'grid.rowsPerPage': 'שורות בעמוד',
+  'grid.info': '{from}–{to} מתוך {count}',
+  'grid.prev': 'עמוד קודם',
+  'grid.next': 'עמוד הבא',
+  'grid.page': 'עמוד {n}',
+  'grid.empty': 'לא נמצא אף אחד.',
+  'grid.asc': 'סדר עולה',
+  'grid.desc': 'סדר יורד',
+
+  'cal.title': 'לוח שנה',
+  'cal.week': 'שבוע {from} – {to}',
+  'cal.today': 'היום',
+  'cal.system': 'מערכת',
+  'cal.empty': 'אין השבתות מתוכננות השבוע.',
+  'cal.overlaps': 'חפיפות השבוע',
+  'cal.overlapLine': '{target}: “{a}” ו“{b}”',
+  'cal.prev': 'שבוע קודם',
+  'cal.next': 'שבוע הבא',
+  'cal.viewWeek': 'שבוע',
+  'cal.viewMonth': 'חודש',
+  'cal.prevMonth': 'חודש קודם',
+  'cal.nextMonth': 'חודש הבא',
+  'cal.emptyMonth': 'אין השבתות מתוכננות החודש.',
+  'cal.emptyDay': 'אין השבתות מתוכננות ביום זה.',
+  'cal.overlapsMonth': 'חפיפות החודש',
+  'cal.overlapDay': 'חפיפה',
+  'cal.more': '+{n} נוספות',
+
+  'dur.m': '{n} ד׳',
+  'dur.h': '{n} ש׳',
+  'dur.hm': '{h} ש׳ {m} ד׳',
+  'dur.d': '{n} ימים',
+  'lead.min_one': 'דקה',
+  'lead.min_other': '{n} דק׳',
+  'lead.hour_one': 'שעה',
+  'lead.hour_other': '{n} שעות',
+  'lead.day_one': 'יום',
+  'lead.day_other': '{n} ימים',
+  'lead.week_one': 'שבוע',
+  'lead.week_other': '{n} שבועות',
+
+  // v4 margin redesign
+  'x.today': "היום",
+  'x.tomorrow': "מחר",
+  'x.yesterday': "אתמול",
+  'x.lightMode': "מצב בהיר",
+  'x.darkMode': "מצב כהה",
+  'x.attDeclined': "נדחתה",
+  'x.attLate': "לא אושרה בזמן",
+  'x.youDeclined': "דחית",
+  'x.undo': "ביטול",
+  'x.askedYou': "{name} מבקש/ת את אישורך",
+  'x.whyPh': "אפשר לכתוב ל{name} למה (לא חובה)",
+  'x.details': "פרטים",
+  'x.needsYou': "מחכה לך",
+  'x.allClear': "אין כרגע משהו שמחכה לך.",
+  'x.noMatch': "אין תוצאות עבור „{q}”.",
+  'x.clearSearch': "ניקוי החיפוש",
+  'x.clearFilters': "ניקוי הסינון",
+  'x.empty.upcoming': "אין השבתות קרובות.",
+  'x.empty.started': "אין כרגע השבתות בביצוע.",
+  'x.empty.past': "עדיין אין השבתות קודמות.",
+  'x.empty.drafts': "אין טיוטות.",
+  'x.empty.all': "עדיין אין השבתות.",
+  'x.searchAll': "נמצאו {n} בכל ההשבתות, כולל קודמות.",
+  'x.stat.started': "בביצוע",
+  'x.stat.attention': "דורשות טיפול",
+  'x.stat.pending': "ממתינות לאישור",
+  'x.notEmailed': "עוד לא נשלח מייל",
+  'x.groupProgress': "{ok} מתוך {of} אישרו",
+  'x.d.goAhead': "ממשיכים כמתוכנן. הדחייה נשמרת בתיעוד.",
+  'x.d.startAnyway': "מבצעים בלי האישורים החסרים.",
+  'x.d.reschedule': "בוחרים מועד חדש. כולם מתבקשים לאשר שוב.",
+  'x.d.swap': "לבקש ממישהו אחר במקום {name}.",
+  'x.d.remind': "שליחת מייל לכל מי שעוד לא ענה.",
+  'x.d.cancel': "מבטלים, עם מייל או בלי.",
+  'x.pickDate': "קביעת מועד חדש",
+  'x.gone': "ההשבתה נמחקה.",
+  'x.postponedNote': "נדחתה. אין עדיין מועד — קבעו אותו כשיהיה ידוע. כולם יקבלו את המועד החדש במייל.",
+  'x.pickSystemFirst': "יש לבחור מערכת בכל שורה, או להסיר את השורה הריקה.",
+  'x.newToApp': "חדש/ה",
+  'x.toApprove': "לאישור",
+  'x.toInform': "לעדכון",
+  'x.fixErrors': "יש לתקן את השדות המסומנים כדי להמשיך.",
+  'x.addSystem': "הוספת מערכת",
+  'x.min': "דק׳",
+  'x.other': "אחר",
+  'x.deleteGroup': "מחיקת הקבוצה",
+  'x.addReminder': "הוספת תזכורת",
+  'x.before': "לפני",
+  'x.emailsAbout': "לשלוח לי מייל גם",
+  'x.what': "מה",
+  'x.when': "מתי",
+  'x.linkTitle': "הקישור לא עובד",
+  'x.nothingToDo': "אין מה לעשות",
+  'x.fyi': "לידיעתך",
+  'x.whoAnswered': "מי ענה?",
+  'x.newStart': "התחלה חדשה",
+  'x.keepsLength': "אותו משך כמו קודם: {len}.",
+  'x.keepIt': "להשאיר",
+  'x.swapped': "{name} התבקש/ה במקום.",
+  'x.added': "{name} נוסף/ה ל{list}.",
+  'x.recorded': "התשובה נרשמה.",
+  'x.goingAhead': "ממשיכים כמתוכנן.",
+  'x.rescheduled': "המועד החדש נשמר. כולם קיבלו מייל.",
+  'x.postponed': "נדחתה. כולם עודכנו.",
+  'x.reasonNeeded': "נא לכתוב סיבה קצרה — היא תופיע במייל.",
+  'cx.withEmail': 'ביטול ושליחת מיילים',
+  'cx.noEmail': 'ביטול בלי מיילים',
+  'cx.quietHint': 'בלי מיילים אף אחד לא יקבל הודעה, והאירוע יישאר בלוחות השנה.',
+  'cx.reason': 'סיבה',
+  'x.cancelledQuiet': 'ההשבתה בוטלה. לא נשלחו מיילים.',
+  'ev.cancelledQuiet': '{actor} ביטל/ה בלי לשלוח מיילים',
+  'done.approved': 'אושר',
+  'done.rejected': 'נדחה',
+  'done.go': 'ממשיכים',
+  'done.cancelled': 'בוטל',
+  'done.moved': 'נקבע מועד חדש',
+  'done.swapped': 'המאשר הוחלף',
+  'x.cancelled': "ההשבתה בוטלה. כולם עודכנו.",
+  'x.deleted': "נמחק.",
+  'x.swapWho': "את מי להחליף",
+  'x.sentEmails': "המיילים נשלחו.",
+}],icons={"approve": "<path d=\"m5 12.5 4.5 4.5L19 7.5\" />", "decline": "<path d=\"m7 7 10 10M17 7 7 17\" />", "go": "<path d=\"M8 5.5v13l10.5-6.5z\" />", "reschedule": "<rect x=\"4\" y=\"5.5\" width=\"16\" height=\"14.5\" rx=\"2.5\" /><path d=\"M4 10h16M8.5 3.5v4M15.5 3.5v4M10 15h5m-2-2 2 2-2 2\" />", "remind": "<path d=\"M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5h4\" />", "swap": "<path d=\"M4 8.5h14m-3.5-3.5L18 8.5 14.5 12M20 15.5H6M9.5 12 6 15.5 9.5 19\" />", "cancel": "<circle cx=\"12\" cy=\"12\" r=\"8\" /><path d=\"m6.5 6.5 11 11\" />", "edit": "<path d=\"m4.5 19.5 1-4.5L16 4.5l3.5 3.5L9 18.5zM13.5 7l3.5 3.5\" />", "copy": "<rect x=\"8.5\" y=\"8.5\" width=\"11\" height=\"11\" rx=\"2\" /><path d=\"M15.5 5.5v-1h-11v11h1\" />", "send": "<path d=\"M20 4 10.5 13.5M20 4l-6 16-3.5-6.5L4 10z\" />", "calendar": "<rect x=\"4\" y=\"5.5\" width=\"16\" height=\"14.5\" rx=\"2.5\" /><path d=\"M4 10h16M8.5 3.5v4M15.5 3.5v4\" />", "clock": "<circle cx=\"12\" cy=\"12\" r=\"8\" /><path d=\"M12 7.5V12l3 2\" />", "rollback": "<path d=\"M4.5 9.5H15a4.5 4.5 0 0 1 0 9H9M8 5.5l-4 4 4 4\" />", "person": "<circle cx=\"12\" cy=\"8\" r=\"3.5\" /><path d=\"M5 19.5c.6-3.6 3.4-5.5 7-5.5s6.4 1.9 7 5.5\" />", "group": "<circle cx=\"9\" cy=\"8.5\" r=\"3\" /><path d=\"M3.5 18.500c.5-3 2.6-4.5 5.5-4.500s5 1.5 5.5 4.500M15.5 5.800a3 3 0 0 1 0 5.400M17 14.300c2 .5 3.2 1.9 3.5 4.2\" />", "tag": "<path d=\"M4 4.500h7l9 9-6.5 6.5-9-9z\" /><circle cx=\"8\" cy=\"8.5\" r=\".8\" />", "purpose": "<circle cx=\"12\" cy=\"12\" r=\"8\" /><circle cx=\"12\" cy=\"12\" r=\"3.5\" />", "impact": "<path d=\"M3.5 12.500h4l2.5-7 4 13 2.5-6h4\" />", "systems": "<rect x=\"4\" y=\"4.5\" width=\"16\" height=\"6.5\" rx=\"1.8\" /><rect x=\"4\" y=\"13\" width=\"16\" height=\"6.5\" rx=\"1.8\" /><path d=\"M7.5 7.800h.01M7.5 16.300h.01\" />", "mail": "<path d=\"M5.5 5.500h13a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2zM3.5 8l8.5 5.800L20.5 8\" />", "mailOff": "<path d=\"M9 5.500h9.500a2 2 0 0 1 2 2v9M17 18.500H5.500a2 2 0 0 1-2-2v-9c0-.6.3-1.1.7-1.500M20.5 8l-6 4.100M3.5 8l8.5 5.800M3 3l18 18\" />", "app": "<rect x=\"3.5\" y=\"5\" width=\"17\" height=\"11.5\" rx=\"2\" /><path d=\"M9 20h6\" />", "comment": "<path d=\"M6 5h12a2 2 0 0 1 2 2v7.500a2 2 0 0 1-2 2h-6.500L7 20v-3.500H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z\" />", "warn": "<path d=\"M12 4.5 3.5 19h17zM12 10v4M12 16.500h.01\" />", "undo": "<path d=\"M8.5 5 4.5 9l4 4M4.5 9h9a5.5 5.5 0 0 1 0 11H9\" />", "plus": "<path d=\"M12 5v14M5 12h14\" />", "minus": "<path d=\"M5 12h14\" />"},$=s=>document.querySelector(s),params=new URLSearchParams(location.search)
+for(let el of document.querySelectorAll('footer select')){
+el.value=params.get(el.id)||el.options[0].value;if(el.selectedIndex<0)el.selectedIndex=0
+el.onchange=()=>{params.set(el.id,el.value);location.search=params}}
+const he=lang.value=='he',L=(a,b)=>he?b:a,t=(k,o={})=>dictionaries[+he][k].replace(/\{(\w+)\}/g,(_,x)=>o[x])
+document.documentElement.dir=L('ltr','rtl');document.documentElement.lang=lang.value;document.documentElement.classList.toggle('dark',theme.value=='dark')
+$('.shell-in').innerHTML=`<a class=shell-brand><span class=shell-logo style="display:inline-flex;align-items:center;gap:.45em"><svg viewBox="0 0 32 32" width="1.25em" height="1.25em" aria-hidden="true" style={{ flex: 'none' }}>
+      <rect x="7" y="8" width="18" height="16" rx="3.5" fill="none" stroke="currentColor" stroke-width="2.2" />
+      <rect x="12" y="12" width="2.6" height="8" rx="1" fill="currentColor" />
+      <rect x="17.4" y="12" width="2.6" height="8" rx="1" fill="var(--acc, #b4441f)" />
+    </svg>${t('app')}</span></a><nav class=switchboard>${['downtimes','calendar','groups','users','settings'].map((k,i)=>`<a ${i?'':'aria-current=page'}>${t('nav.'+k)}</a>`).join('')}</nav><div class=shell-account><a class=shell-plan><svg width=18 height=18 viewBox="0 0 24 24" stroke=currentColor stroke-width="1.7">${icons.plus}</svg><span>${t('nav.plan')}</span></a><button class=avatar>${L('NP','נפ')}</button></div>`
+onscroll=()=>$('.shell-bar').toggleAttribute('data-stuck',scrollY>0)
+$('h1').textContent=t('dash.morning',{name:L('Noa','נועה')});$('.list h2').textContent=t('nav.downtimes')
+let queue=state.value=='one'?[0]:state.value=='none'?[]:[0,1,3,5],pos=0,tab='upcoming'
+const data=[
+['Database failover drill','תרגול מעבר למסד נתונים חלופי','PostgreSQL','pending',0,'14:00–15:00','Production','Maya','Checkout may be unavailable for up to five minutes.','התשלום באתר עלול להיות מושבת למשך חמש דקות.'],
+['Core firewall firmware upgrade','עדכון קושחה בחומת האש','FortiGate','attention',0,'21:00–22:00','Network','Daniel'],
+['Renew gateway certificates','חידוש תעודות השער','API Gateway','approved',1,'08:00–08:30','Security','Noa'],
+['VPN gateway migration','העברת שער הגישה מרחוק','VPN','pending',1,'19:00–20:30','Network','Daniel','Remote users will need to reconnect.','משתמשים מרחוק יצטרכו להתחבר מחדש.'],
+['Storage controller replacement','החלפת בקר אחסון','FlashArray','approved',2,'12:00–14:00','Production','Maya'],
+['Rebuild search index','בנייה מחדש של אינדקס החיפוש','OpenSearch','pending',3,'17:00–18:00','Production','Amit','New products may appear in search results with a delay.','מוצרים חדשים עשויים להופיע באיחור בתוצאות החיפוש.'],
+['Payroll system patch','עדכון מערכת השכר','SAP ERP','postponed',4,'20:00–21:00','Security','Daniel'],
+['Rotate signing keys','החלפת מפתחות חתימה','Identity','approved',5,'10:00–11:00','Security','Noa'],
+['Replica maintenance','תחזוקת שרת גיבוי','PostgreSQL','started',0,'09:00–11:00','Production','Maya'],
+['Update DNS records','עדכון רשומות DNS','DNS','finished',-1,'14:00–15:00','Network','Daniel'],
+['Move reporting jobs','העברת משימות דיווח','SAP ERP','draft',7,'18:00–20:00','Production','Noa']]
+if(queue.length<2)data[1][3]='approved'
+const when=d=>new Date(2026,11,18+d[4]).toLocaleDateString(L('en-GB','he-IL'),{weekday:'short',day:'numeric',month:'short'})+' · <bdi dir=ltr>'+d[5]+'</bdi>',nameOf=d=>d[+he],by=d=>he?({Maya:'מאיה',Daniel:'דניאל',Amit:'עמית',Noa:'נועה'})[d[7]]:d[7]
+const field=$('input'),[sys,tag]=document.querySelectorAll('.fsel')
+field.placeholder=t('dash.searchPh');field.oninput=render
+for(let [el,i,k] of [[sys,2,'allSystems'],[tag,6,'allTags']]){
+el.add(new Option(t('dash.'+k),''));for(let v of [...new Set(data.map(d=>d[i]))].sort())el.add(new Option(v,v))
+el.onchange=()=>{el.classList.toggle('set',!!el.value);render()}}
+function choose(k){tab=k;field.value='';render()}
+function drawDeck(){
+let n=queue.length,d=data[queue[pos]],held=d?.[3]=='attention'
+$('.needs').innerHTML=!n?`<p class=allclear>${t('x.allClear')}</p>`:`<div class=deck-h><h2 class=sec-h>${t('x.needsYou')} <span class=count>${n}</span></h2>${n>1?`<div class=deck-nav><button class=icon aria-label="${t('deck.prev')}" onclick="step(-1)">‹</button><span class=num>${t('deck.pos',{n:pos+1,total:n})}</span><button class=icon aria-label="${t('deck.next')}" onclick="step(1)">›</button></div>`:''}</div>
+<ul class=deck style="padding-bottom:${Math.min(n-1,2)*10}px">${[2,1].filter(i=>i<n).map(i=>`<li class=need inert style="transform:translateY(${10*i}px) scale(${1-.035*i})"></li>`).join('')}
+<li class="need ${held?'attn-card':''}"><div class=need-txt><span class="need-k ${held?'acc':''}">${held?t('dash.attentionTitle'):t('x.askedYou',{name:by(d)})}</span><a class=need-name>${nameOf(d)}</a><span class=muted>${when(d)}${held?'':' · <bdi>'+d[2]+'</bdi>'}</span><span class=need-m>${held?t('dash.declinedBy',{who:L('Sarah Klein','שרה קליין')})+': '+L('“This overlaps the backup window.”','״זה חופף לחלון הגיבוי.״'):d[8+Number(he)]}</span></div>
+<div class=need-act>${(held?['go','reschedule','swap','cancel']:['approve','decline']).map((k,i)=>{
+let label=t('act.'+({go:'goAhead',cancel:'cancelDowntime'}[k]||k))
+return `<button class="act act-${i?i===(held?3:1)?'no':'':held?'main':'yes'}" title="${label+(held?'':' — '+t('deck.'+k))}" aria-label="${label}" onclick="answer('${k}')"><span class=act-i><svg viewBox="0 0 24 24">${icons[k]}</svg></span><span class=act-l>${label}</span></button>`}).join('')}</div></li></ul>`}
+function step(i){pos=(pos+i+queue.length)%queue.length;drawDeck()}
+async function answer(k){
+let card=$('.need:last-child');if(!card||card.inert)return;card.inert=true
+if(!matchMedia('(prefers-reduced-motion:reduce)').matches)await card.animate([{opacity:1},{opacity:0,transform:'translateY(-12px) scale(.98)'}],180).finished
+let id=queue.splice(pos,1)[0];data[id][3]=({go:'approved',approve:'approved',decline:'attention',swap:'pending',reschedule:'postponed',cancel:'cancelled'})[k];if(pos>=queue.length)pos=0;render()}
+function render(){
+let q=field.value.trim().toLowerCase()
+$('main').className='frame'+(!queue.length||q?' single':'')+(q?' searchmode':'')
+$('.summary').innerHTML=['started','attention','pending'].map(k=>{let n=data.filter(d=>d[3]==k).length;return `<button class="stat ${n?'':'zero'}" onclick="choose('${k=='started'?k:'upcoming'}');$('.list').scrollIntoView()"><b class=num>${n}</b> ${t('x.stat.'+k)}</button>`}).join('<span class=sep>·</span>')
+drawDeck()
+$('.tabs').innerHTML=['upcoming','started','past','drafts','all'].map(k=>`<button class=tab aria-selected="${!q&&tab==k}" onclick="choose('${k}')">${t('dash.tab.'+k)}</button>`).join('')
+let list=data.filter(d=>(q?[nameOf(d),by(d),d[2],d[6]].join(' ').toLowerCase().includes(q):tab=='all'||({started:'started',finished:'past',cancelled:'past',draft:'draft'}[d[3]]||'upcoming')==tab)&&(!sys.value||sys.value==d[2])&&(!tag.value||tag.value==d[6])).sort((a,b)=>(a[4]-b[4]||a[5].localeCompare(b[5]))*(tab=='past'&&!q?-1:1))
+$('#results').innerHTML=(q?`<p class=searching>${t('x.searchAll',{n:list.length})} <button class=link onclick="choose(tab)">${t('x.clearSearch')}</button></p>`:'')+(list.length?'<ol class=rows>'+list.map(d=>{
+let s=d[3],meta=[],r=new Intl.RelativeTimeFormat(L('en','he'))
+if(!['draft','finished','cancelled'].includes(s))meta.push(t('dash.approvedCount',{ok:['approved','started'].includes(s)?2:1,of:2}))
+if(s=='attention')meta.push('<span class=neg>'+t('dash.declinedCount',{n:1})+'</span>')
+if(s=='started')meta.push(t('dash.endsRel',{rel:r.format(1,'hour')}))
+else if(meta.length)meta.push(t('dash.startsRel',{rel:d[4]?r.format(d[4],'day'):r.format(parseInt(d[5])-10,'hour')}))
+return `<li><a class="row st-${s}"><span class=r-main><b class=r-name>${nameOf(d)}</b><span class=r-when>${when(d)} <span class=sep>·</span> <bdi>${d[2]}</bdi></span></span><span class=r-side><span class="st st-${s}" data-status="${s}"><i class=sdot></i>${t(s=='attention'?'attention.declined':'status.'+s)}</span><span class=r-meta>${meta.join(' · ')}</span></span></a></li>`}).join('')+'</ol>':`<div class=empty>${t('dash.empty')}<button class=link onclick="sys.value=tag.value='';choose(tab)">${t('x.clearFilters')}</button></div>`)}
+render()
+</script>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 140" width="400" height="140">
+<!-- Off-hours: A crescent for the quiet hours when maintenance happens, with a small terracotta point marking the planned moment. -->
+<style>@font-face{font-family:Assistant;src:url(assistant-latin-wght-normal.woff2)}text{font-family:Assistant,system-ui,sans-serif;font-weight:600}</style>
+<g><svg x="8" y="8" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="64" height="64"><rect width="32" height="32" rx="7.5" fill="#1b1b19"/><path d="M20.5 7.6A9 9 0 1 0 24.4 19.4 7.2 7.2 0 0 1 20.5 7.6Z" fill="#fafaf8"/><circle cx="23" cy="10" r="2" fill="#e58a63"/></svg></g>
+<svg x="100" y="8" width="64" height="64" viewBox="0 0 32 32"><path d="M20.5 7.6A9 9 0 1 0 24.4 19.4 7.2 7.2 0 0 1 20.5 7.6Z" fill="#1b1b19"/><circle cx="23" cy="10" r="2" fill="#b4441f"/></svg>
+<text x="172" y="52" font-size="30" fill="#1b1b19" letter-spacing="-.3">Downtime</text>
+<svg x="100" y="84" width="40" height="40" viewBox="0 0 32 32"><path d="M20.5 7.6A9 9 0 1 0 24.4 19.4 7.2 7.2 0 0 1 20.5 7.6Z" fill="#1b1b19"/><circle cx="23" cy="10" r="2" fill="#1b1b19"/></svg>
+<text x="146" y="112" font-size="20" fill="#1b1b19">Downtime</text>
+</svg>

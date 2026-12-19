@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Downtime · Control Room</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Barlow+Semi+Condensed:wght@400;500;600;700&family=Heebo:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0f1311; --panel:#151a17; --panel2:#1b211d; --line:#26302a; --line2:#323e36;
+  --ink:#d4dccf; --mute:#7c887f; --faint:#4b564e;
+  --live:#ff5b2e;            /* the one accent: live now */
+  --ok:#9fb8a0; --wait:#c9c2a3; --bad:#d4a373;
+  --mono:'IBM Plex Mono','Heebo',monospace; --cond:'Barlow Semi Condensed','Heebo',sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--cond);font-size:14px;-webkit-font-smoothing:antialiased;
+  background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:100% 32px,32px 100%;background-position:-1px -1px;background-attachment:fixed}
+body::before{content:"";position:fixed;inset:0;background:radial-gradient(ellipse at 50% 0,transparent 30%,var(--bg) 85%);pointer-events:none}
+[dir=rtl] body{font-family:'Heebo',sans-serif}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.shell{position:relative;display:grid;grid-template-columns:200px 1fr;min-height:100vh}
+aside.rail{border-inline-end:1px solid var(--line2);background:var(--panel);padding:14px 0;display:flex;flex-direction:column}
+.brand{padding:0 16px 16px;border-bottom:1px solid var(--line);font-weight:700;font-size:16px;letter-spacing:.06em;text-transform:uppercase;display:flex;gap:8px;align-items:center}
+[dir=rtl] .brand{letter-spacing:0}
+.brand .led{width:8px;height:8px;border-radius:50%;background:var(--live);box-shadow:0 0 8px var(--live);animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35;box-shadow:none}}
+.rail nav{padding:10px 8px;display:flex;flex-direction:column;gap:1px}
+.rail nav button{text-align:start;padding:7px 10px;color:var(--mute);font-size:13px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;display:flex;justify-content:space-between;border-inline-start:2px solid transparent}
+[dir=rtl] .rail nav button{letter-spacing:0;font-size:14px}
+.rail nav button[aria-current=true]{color:var(--ink);background:var(--panel2);border-color:var(--ink)}
+.rail nav button:hover{color:var(--ink)}
+.rail nav .n{font-family:var(--mono);font-size:11px}
+.rail .foot{margin-top:auto;padding:12px 16px;border-top:1px solid var(--line);font-size:12px;color:var(--mute);display:flex;flex-direction:column;gap:8px}
+.lang{border:1px solid var(--line2);padding:5px 8px;font-family:var(--mono);font-size:11px;text-align:center}
+.lang:hover{border-color:var(--ink)}
+main{padding:14px 18px 40px;display:grid;gap:12px;grid-template-columns:repeat(12,1fr);align-content:start}
+.p{background:var(--panel);border:1px solid var(--line2);position:relative}
+.ph{display:flex;align-items:center;justify-content:space-between;height:30px;padding:0 12px;border-bottom:1px solid var(--line);font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+[dir=rtl] .ph{letter-spacing:0;font-size:13px}
+.ph .mono{letter-spacing:0;font-weight:400}
+.pb{padding:12px}
+/* corner ticks */
+.p::before,.p::after{content:"";position:absolute;width:6px;height:6px;border:1px solid var(--mute)}
+.p::before{top:-1px;inset-inline-start:-1px;border-right:0;border-bottom:0}
+.p::after{bottom:-1px;inset-inline-end:-1px;border-left:0;border-top:0}
+[dir=rtl] .p::before{border-right:1px solid var(--mute);border-left:0}
+[dir=rtl] .p::after{border-left:1px solid var(--mute);border-right:0}
+
+/* top strip */
+.strip{grid-column:1/-1;display:grid;grid-template-columns:2fr repeat(4,1fr) auto;gap:0}
+.strip>div{padding:10px 14px;border-inline-end:1px solid var(--line)}
+.strip small{display:block;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);font-weight:600}
+[dir=rtl] .strip small{letter-spacing:0;font-size:12px}
+.strip b{font-family:var(--mono);font-size:26px;font-weight:500}
+.strip .livebox{border-inline-start:3px solid var(--live);background:linear-gradient(90deg,rgba(255,91,46,.10),transparent)}
+[dir=rtl] .strip .livebox{background:linear-gradient(270deg,rgba(255,91,46,.10),transparent)}
+.livebox .ttl{font-size:18px;font-weight:600;margin:2px 0}
+.livebox small{color:var(--live)}
+.prog{height:4px;background:var(--line2);margin-top:6px;position:relative;overflow:hidden}
+.prog i{position:absolute;inset-block:0;inset-inline-start:0;width:38%;background:var(--live)}
+.strip .actions{display:flex;align-items:center;gap:8px;border:0}
+.btn{border:1px solid var(--line2);padding:7px 12px;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;transition:background .12s,transform .1s}
+[dir=rtl] .btn{letter-spacing:0;font-size:13px}
+.btn:hover{background:var(--panel2)}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+
+/* timeline */
+.tl{grid-column:1/-1}
+.tlgrid{position:relative;display:grid;grid-template-columns:160px 1fr}
+.lanes{display:contents}
+.lane-l{height:34px;display:flex;align-items:center;padding-inline:12px;border-bottom:1px solid var(--line);font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden}
+.lane-r{height:34px;border-bottom:1px solid var(--line);position:relative}
+.hours{display:flex;height:22px;border-bottom:1px solid var(--line2);direction:ltr}
+[dir=rtl] .hours{direction:rtl}
+.hours span{flex:1;font-family:var(--mono);font-size:10px;color:var(--faint);padding-inline-start:3px;border-inline-start:1px solid var(--line)}
+.bar{position:absolute;top:7px;height:20px;padding:0 6px;font-family:var(--mono);font-size:11px;display:flex;align-items:center;white-space:nowrap;overflow:hidden;cursor:pointer;transition:filter .15s}
+.bar:hover{filter:brightness(1.2)}
+.bar.approved{background:#2a3a2e;border:1px solid var(--ok);color:var(--ok)}
+.bar.pending{background:repeating-linear-gradient(135deg,#2b2a22 0 5px,#222219 5px 10px);border:1px solid var(--wait);color:var(--wait)}
+.bar.attention{background:#3a2c20;border:1px dashed var(--bad);color:var(--bad)}
+.bar.draft{border:1px dotted var(--faint);color:var(--mute)}
+.bar.started{background:var(--live);color:#1a0d07;font-weight:600}
+.now{position:absolute;top:22px;bottom:0;width:0;border-inline-start:1px solid var(--live);z-index:2;pointer-events:none}
+.now::before{content:attr(data-l);position:absolute;top:-22px;inset-inline-start:-1px;background:var(--live);color:#1a0d07;font-family:var(--mono);font-size:10px;padding:2px 5px;font-weight:600}
+
+/* table */
+.list{grid-column:1/9}
+table{width:100%;border-collapse:collapse}
+th{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);font-weight:600;text-align:start;padding:7px 10px;border-bottom:1px solid var(--line2)}
+[dir=rtl] th{letter-spacing:0;font-size:12px}
+td{padding:8px 10px;border-bottom:1px solid var(--line);font-size:13px;vertical-align:middle}
+tr{cursor:pointer;transition:background .12s}
+tbody tr:hover{background:var(--panel2)}
+tr.sel{background:var(--panel2);box-shadow:inset 2px 0 0 var(--ink)}
+[dir=rtl] tr.sel{box-shadow:inset -2px 0 0 var(--ink)}
+td.id{font-family:var(--mono);color:var(--mute);font-size:12px}
+td.t{font-family:var(--mono);font-size:12px;white-space:nowrap}
+.tag{font-family:var(--mono);font-size:11px;padding:2px 6px;border:1px solid currentColor;white-space:nowrap}
+.tag.approved{color:var(--ok)} .tag.pending{color:var(--wait);border-style:dashed} .tag.attention{color:var(--bad)} .tag.draft{color:var(--faint);border-style:dotted}
+.tag.started{color:#1a0d07;background:var(--live);border-color:var(--live)}
+.meter{display:flex;gap:2px}
+.meter i{width:8px;height:12px;background:var(--line2)}
+.meter i.y{background:var(--ok)} .meter i.n{background:var(--bad)}
+
+/* detail */
+.det{grid-column:9/-1}
+.det h3{font-size:20px;font-weight:600;line-height:1.2;margin-bottom:10px}
+.kv{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line)}
+.kv div{padding:8px 0;border-bottom:1px solid var(--line)}
+.kv small{display:block;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);font-weight:600}
+[dir=rtl] .kv small{letter-spacing:0;font-size:12px}
+.kv b{font-family:var(--mono);font-weight:500;font-size:14px}
+.ring{display:flex;align-items:center;gap:12px;margin:12px 0}
+.ring svg{transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:5}
+.ring .arc{stroke:var(--wait);stroke-dasharray:0 200;transition:stroke-dasharray .8s cubic-bezier(.2,.8,.2,1)}
+.ppl div{display:flex;justify-content:space-between;font-size:13px;padding:5px 0;border-bottom:1px dashed var(--line)}
+.decide{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:12px}
+.decide .ok{background:var(--ok);color:var(--bg);border-color:var(--ok)}
+.reason{display:none;margin-top:8px}
+.reason.on{display:block;animation:in .2s ease-out}
+.reason textarea{width:100%;background:var(--bg);border:1px solid var(--bad);color:var(--ink);font:inherit;padding:8px;min-height:60px}
+@keyframes in{from{opacity:0;transform:translateY(-4px)}}
+.log{grid-column:1/-1;font-family:var(--mono);font-size:12px}
+.log .pb div{padding:3px 0;color:var(--mute)}
+.log .pb b{color:var(--ink);font-weight:400}
+.log .pb .hot{color:var(--live)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside class="rail">
+    <div class="brand"><span class="led"></span><span data-t="app"></span></div>
+    <nav>
+      <button aria-current="true"><span data-t="nav.ops"></span><span class="n">6</span></button>
+      <button><span data-t="nav.calendar"></span></button>
+      <button><span data-t="nav.groups"></span><span class="n">12</span></button>
+      <button><span data-t="nav.users"></span></button>
+      <button><span data-t="nav.settings"></span></button>
+    </nav>
+    <div class="foot">
+      <span>N. Peretz · <span data-t="role.admin"></span></span>
+      <span class="mono">TLV · UTC+02</span>
+      <button class="lang" id="lang">עברית</button>
+    </div>
+  </aside>
+  <main>
+    <section class="p strip">
+      <div class="livebox"><small data-t="live.now"></small><div class="ttl" id="liveT"></div>
+        <div class="mono" style="font-size:12px;color:var(--mute)">DT-0409 · 19:30–23:30 · <span id="elapsed">01:31:12</span></div><div class="prog"><i></i></div></div>
+      <div><small data-t="k.next"></small><b>22:00</b><div class="mono" style="font-size:11px;color:var(--mute)" data-t="k.nextd"></div></div>
+      <div><small data-t="k.wait"></small><b>2</b></div>
+      <div><small data-t="k.att"></small><b style="color:var(--bad)">1</b></div>
+      <div><small data-t="k.local"></small><b id="clock">20:01</b></div>
+      <div class="actions"><button class="btn primary" data-t="nav.plan"></button></div>
+    </section>
+
+    <section class="p tl">
+      <div class="ph"><span data-t="tl.head"></span><span class="mono">17.12 18:00 → 18.12 06:00</span></div>
+      <div class="tlgrid" id="tl"></div>
+    </section>
+
+    <section class="p list">
+      <div class="ph"><span data-t="list.head"></span><span class="mono" data-t="list.filter"></span></div>
+      <table><thead><tr><th>ID</th><th data-t="col.window"></th><th data-t="col.when"></th><th data-t="col.resp"></th><th data-t="col.status"></th></tr></thead><tbody id="tb"></tbody></table>
+    </section>
+
+    <section class="p det">
+      <div class="ph"><span data-t="det.head"></span><span class="mono" id="detId"></span></div>
+      <div class="pb">
+        <h3 id="detT"></h3>
+        <div class="kv" id="kv"></div>
+        <div class="ring"><svg width="54" height="54"><circle cx="27" cy="27" r="22" stroke="var(--line2)"/><circle class="arc" id="arc" cx="27" cy="27" r="22"/></svg>
+          <div><b class="mono" style="font-size:20px" id="ringN"></b><div style="font-size:12px;color:var(--mute)" data-t="col.resp"></div></div></div>
+        <div class="ppl" id="ppl"></div>
+        <div class="decide"><button class="btn ok" data-t="ap.yes"></button><button class="btn" id="no" data-t="ap.no"></button></div>
+        <div class="reason" id="reason"><textarea data-tp="ap.reason"></textarea></div>
+      </div>
+    </section>
+
+    <section class="p log">
+      <div class="ph"><span data-t="log.head"></span><span class="mono">tail -f</span></div>
+      <div class="pb" id="log"></div>
+    </section>
+  </main>
+</div>
+<script>
+const T={
+en:{app:'Downtime','nav.ops':'Operations','nav.calendar':'Calendar','nav.groups':'Groups','nav.users':'Users','nav.settings':'Settings','nav.plan':'Plan a downtime','role.admin':'Admin',
+'live.now':'● Live now','k.next':'Next start','k.nextd':'Thu · firewall','k.wait':'Waiting for approval','k.att':'Needs attention','k.local':'Local time',
+'tl.head':'Shift timeline · tonight','list.head':'Downtimes','list.filter':'upcoming · 6','col.window':'Window','col.when':'Local time','col.resp':'Responded','col.status':'Status',
+'det.head':'Selected window','ap.yes':'Approve','ap.no':'Decline','ap.reason':'Reason for declining (shared with the owner)…','log.head':'Activity',
+'k.owner':'Owner','k.sev':'Severity','k.start':'Start','k.end':'End','k.sys':'Affected','k.inf':'Keep informed',
+st:{approved:'Approved',pending:'Waiting',attention:'Declined',started:'In progress',draft:'Draft'}},
+he:{app:'השבתות','nav.ops':'תפעול','nav.calendar':'לוח שנה','nav.groups':'קבוצות','nav.users':'משתמשים','nav.settings':'הגדרות','nav.plan':'תכנון השבתה','role.admin':'מנהל/ת',
+'live.now':'● בביצוע עכשיו','k.next':'ההתחלה הבאה','k.nextd':'ה׳ · חומת אש','k.wait':'ממתינות לאישור','k.att':'דורשות טיפול','k.local':'שעון מקומי',
+'tl.head':'ציר הזמן · הלילה','list.head':'השבתות','list.filter':'קרובות · 6','col.window':'השבתה','col.when':'מועד','col.resp':'השיבו','col.status':'סטטוס',
+'det.head':'השבתה נבחרת','ap.yes':'אישור','ap.no':'דחייה','ap.reason':'סיבת הדחייה (תישלח לאחראי)…','log.head':'פעילות',
+'k.owner':'אחראי','k.sev':'חומרה','k.start':'התחלה','k.end':'סיום','k.sys':'מושפעות','k.inf':'לידיעה',
+st:{approved:'אושרה',pending:'ממתינה',attention:'נדחתה',started:'בביצוע',draft:'טיוטה'}}};
+const D=[
+ {id:'DT-0409',st:'started',when:'17.12 19:30–23:30',y:5,n:0,tot:5,owner:'R. Azoulay',sev:'MED',s:3,e:11,lane:0,en:['Exchange 2019 CU15 rollout','Mail · OWA'],he:['התקנת CU15 לשרתי Exchange','דואר · OWA']},
+ {id:'DT-0412',st:'approved',when:'18.12 22:00–02:00',y:5,n:0,tot:5,owner:'N. Peretz',sev:'HIGH',s:-1,e:-1,lane:4,en:['Core firewall firmware upgrade','VPN · egress'],he:['שדרוג קושחה לחומת האש המרכזית','VPN · יציאה']},
+ {id:'DT-0415',st:'pending',when:'20.12 06:00–10:00',y:3,n:0,tot:6,owner:'Y. Mizrahi',sev:'HIGH',s:-1,e:-1,lane:2,en:['SAP HANA patch and restart','SAP ERP · payroll'],he:['עדכון SAP HANA והפעלה מחדש','SAP ERP · שכר']},
+ {id:'DT-0417',st:'attention',when:'22.12 21:00–01:00',y:2,n:1,tot:4,owner:'N. Peretz',sev:'HIGH',s:-1,e:-1,lane:3,en:['Storage array controller swap','File shares · VMs'],he:['החלפת בקר במערך האחסון','שיתופים · שרתים']},
+ {id:'DT-0420',st:'draft',when:'24.12 20:00–23:00',y:0,n:0,tot:3,owner:'T. Ben-David',sev:'LOW',s:-1,e:-1,lane:4,en:['Wi-Fi controller migration, HQ','Wi-Fi fl. 3–9'],he:['הגירת בקר Wi-Fi, מטה','Wi-Fi קומות 3–9']},
+ {id:'DT-0418',st:'pending',when:'17.12 23:00–01:30',y:1,n:0,tot:3,owner:'Y. Mizrahi',sev:'LOW',s:10,e:15,lane:5,en:['Backup proxy reboot','Veeam jobs'],he:['אתחול שרת גיבוי','משימות Veeam']},
+];
+const LANES={en:['Messaging','ERP','Storage','Wireless','Network','Backup'],he:['דואר','ERP','אחסון','אלחוט','רשת','גיבוי']};
+let lang='en',sel=2;
+function render(){
+ const t=T[lang],H=document.documentElement;H.lang=lang;H.dir=lang==='he'?'rtl':'ltr';
+ document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t[e.dataset.t]);
+ document.querySelectorAll('[data-tp]').forEach(e=>e.placeholder=t[e.dataset.tp]);
+ document.getElementById('lang').textContent=lang==='en'?'עברית':'English';
+ document.getElementById('liveT').textContent=D[0][lang][0];
+ // timeline: 24 half-hour cols from 18:00
+ let h='<div class="lane-l"></div><div class="hours">'+Array.from({length:12},(_,i)=>`<span>${String((18+i)%24).padStart(2,'0')}</span>`).join('')+'</div>';
+ LANES[lang].forEach((ln,i)=>{
+   const d=D.find(x=>x.s>=0&&x.lane===i);
+   h+=`<div class="lane-l">${ln}</div><div class="lane-r">`+(d?`<div class="bar ${d.st}" style="inset-inline-start:${d.s/24*100}%;width:${(d.e-d.s)/24*100}%">${d.id} ${d[lang][0]}</div>`:'')+'</div>';
+ });
+ h+=`<div class="now" style="inset-inline-start:calc(160px + (100% - 160px) * ${4.03/24})" data-l="20:01"></div>`;
+ document.getElementById('tl').innerHTML=h;
+ document.getElementById('tb').innerHTML=D.map((d,i)=>`<tr class="${i===sel?'sel':''}" data-i="${i}"><td class="id">${d.id}</td><td>${d[lang][0]}<div style="font-size:12px;color:var(--mute)">${d[lang][1]}</div></td><td class="t">${d.when}</td>
+   <td><div class="meter">${Array.from({length:d.tot},(_,k)=>`<i class="${k<d.y?'y':k<d.y+d.n?'n':''}"></i>`).join('')}</div></td><td><span class="tag ${d.st}">${t.st[d.st]}</span></td></tr>`).join('');
+ document.querySelectorAll('#tb tr').forEach(r=>r.onclick=()=>{sel=+r.dataset.i;render()});
+ const d=D[sel];
+ document.getElementById('detId').textContent=d.id;document.getElementById('detT').textContent=d[lang][0];
+ document.getElementById('kv').innerHTML=[[t['k.owner'],d.owner],[t['k.sev'],d.sev],[t['k.start'],d.when.split('–')[0]],[t['k.end'],d.when.split('–')[1]],[t['k.sys'],d[lang][1]],[t['k.inf'],'IT-Infra, Finance']]
+  .map(([k,v])=>`<div><small>${k}</small><b>${v}</b></div>`).join('');
+ document.getElementById('ringN').textContent=`${d.y+d.n}/${d.tot}`;
+ requestAnimationFrame(()=>document.getElementById('arc').style.strokeDasharray=`${(d.y+d.n)/d.tot*138} 200`);
+ const names=['Dana Levi','Omer Katz','Shira Golan','Avi Cohen','Finance on-call','Maya Shalev'];
+ document.getElementById('ppl').innerHTML=names.slice(0,d.tot).map((n,k)=>`<div><span>${n}</span><span class="tag ${k<d.y?'approved':k<d.y+d.n?'attention':'pending'}">${t.st[k<d.y?'approved':k<d.y+d.n?'attention':'pending']}</span></div>`).join('');
+ const L=lang==='en'?[['20:01:07','<b>DT-0409</b> step 3/5 · mailbox DB failover complete',1],['19:58:40','Omer Katz <b>approved</b> DT-0415'],['19:30:00','<b>DT-0409</b> started on schedule',1],['18:12:22','Dana Levi <b>declined</b> DT-0417 · "Quarter-close batch that night"'],['17:05:10','N. Peretz published <b>DT-0412</b> · 5 approvers, 2 groups informed']]
+  :[['20:01:07','<b>DT-0409</b> שלב 3/5 · מעבר מסד דואר הושלם',1],['19:58:40','עומר כץ <b>אישר</b> את DT-0415'],['19:30:00','<b>DT-0409</b> התחילה בזמן',1],['18:12:22','דנה לוי <b>דחתה</b> את DT-0417 · ״סגירת רבעון באותו לילה״'],['17:05:10','נ. פרץ פרסם את <b>DT-0412</b> · 5 מאשרים, 2 קבוצות לידיעה']];
+ document.getElementById('log').innerHTML=L.map(([a,b,hot])=>`<div><span class="${hot?'hot':''}">${a}</span>  ${b}</div>`).join('');
+}
+document.getElementById('lang').onclick=()=>{lang=lang==='en'?'he':'en';render()};
+document.getElementById('no').onclick=()=>document.getElementById('reason').classList.toggle('on');
+let el=91*60+12;setInterval(()=>{el++;const f=x=>String(x).padStart(2,'0');document.getElementById('elapsed').textContent=`${f(el/3600|0)}:${f((el%3600)/60|0)}:${f(el%60)}`},1000);
+render();
+</script>
+</body>
+</html>

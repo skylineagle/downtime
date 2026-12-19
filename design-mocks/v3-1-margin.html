@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Downtime — v3·1 Margin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Sans+Hebrew:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);-webkit-font-smoothing:antialiased;transition:background .25s,color .25s}
+h1,h2,h3,p,ol,ul,dl,dd{margin:0}
+ol,ul{list-style:none;padding:0}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;width:100%;transition:border-color .15s}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--ink)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-radius:4px}
+input[type=checkbox]{width:auto}
+textarea{resize:vertical}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.muted,small{color:var(--mute)}
+small{font-size:13px}
+.hint{color:var(--mute);font-size:14px;margin-top:6px}
+.acc{color:var(--acc)}
+.eyebrow{font:500 12px/1.4 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:0 0 12px}
+:lang(he) .eyebrow{letter-spacing:0;font-size:13px}
+.eyebrow small{letter-spacing:0;margin-inline-start:6px}
+.eyebrow.acc{color:var(--acc)}
+bdi{font-variant-numeric:tabular-nums}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:8px 18px;border-radius:var(--pill);border:1px solid var(--line);background:var(--bg);font-size:15px;white-space:nowrap;transition:transform .12s cubic-bezier(.2,.8,.2,1),background .15s,border-color .15s,color .15s}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:var(--btn);color:var(--btn-ink);border-color:var(--btn)}
+.btn.ghost{border-color:transparent;color:var(--mute)}
+.btn.danger-btn{background:var(--danger);border-color:var(--danger);color:#fff}
+.btn.wide{width:100%;justify-content:center;min-height:46px}
+@media(hover:hover){.btn:hover{border-color:var(--ink)}.btn.primary:hover{filter:brightness(1.08)}.btn.ghost:hover{color:var(--ink);border-color:transparent}}
+.link{color:var(--mute);text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:4px;transition:color .15s}
+.link:hover{color:var(--ink)}
+.link.sm{font-size:13px}
+.link.danger,.danger{color:var(--danger)}
+.icon{min-width:32px;height:32px;border-radius:8px;color:var(--mute);display:inline-grid;place-items:center;transition:background .15s,color .15s}
+.icon:hover:not(:disabled){background:var(--soft);color:var(--ink)}
+.icon:disabled{opacity:.35;cursor:default}
+[dir=rtl] .flip{display:inline-block;transform:scaleX(-1)}
+.btns{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px}
+.pill{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:var(--pill);padding:4px 12px;font-size:14px;margin-inline-end:6px;margin-block:3px;transition:background .15s,border-color .15s}
+.pill.on,.seg button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--pill);padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{padding:5px 14px;border-radius:var(--pill);font-size:14px;color:var(--mute);display:inline-flex;align-items:center;gap:6px;transition:background .18s,color .18s}
+.seg.big button{padding:8px 22px;font-size:16px}
+.badge{font-size:12px;color:var(--mute);border:1px solid var(--line);border-radius:var(--pill);padding:3px 10px;white-space:nowrap}
+
+/* menu */
+.acct{position:relative;display:inline-block}
+.avatar{width:36px;height:36px;border-radius:50%;background:var(--soft);font-size:13px;font-weight:500;letter-spacing:.02em}
+.menu{position:absolute;inset-inline-end:0;top:calc(100% + 8px);min-width:220px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 12px 32px -12px rgba(0,0,0,.25);z-index:30;opacity:0;transform:scale(.97) translateY(-4px);transform-origin:top right;pointer-events:none;transition:opacity .14s,transform .16s cubic-bezier(.2,.8,.2,1)}
+[dir=rtl] .menu{transform-origin:top left}
+.menu.open{opacity:1;transform:none;pointer-events:auto}
+.menu button{display:block;width:100%;text-align:start;padding:9px 12px;border-radius:8px;font-size:15px}
+.menu button:hover{background:var(--soft)}
+.menu-h{padding:8px 12px 10px;border-bottom:1px solid var(--line);margin-bottom:4px;font-weight:500}
+.menu-h small{display:block;font-weight:400}
+
+/* status dots */
+.sdot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none;background:var(--mute);opacity:.55}
+.s-attention,.s-pending{background:var(--acc);opacity:1}
+.s-pending{background:none;box-shadow:inset 0 0 0 1.5px var(--acc)}
+.s-started{background:var(--ink);opacity:1;animation:pulse 2.4s ease-in-out infinite}
+.s-approved{background:var(--ink);opacity:.8}
+.s-draft{background:none;box-shadow:inset 0 0 0 1.5px var(--mute);opacity:1}
+.s-cancelled,.s-finished,.s-postponed{opacity:.35}
+@keyframes pulse{50%{opacity:.35}}
+.sev{width:9px;height:9px;border-radius:2px;background:var(--c);display:inline-block;flex:none}
+
+/* home */
+.greet h1{font:var(--h1);letter-spacing:var(--h1ls);text-wrap:balance}
+.summary{color:var(--mute);margin-top:12px}
+.mine{margin-top:4px}
+.needs{margin-top:48px}
+.cards{display:grid;gap:0}
+.need{display:grid;grid-template-columns:1fr auto;gap:2px 20px;padding:16px 0;border-top:1px solid var(--line);transition:padding .2s cubic-bezier(.2,.8,.2,1)}
+.cards li:last-child .need{border-bottom:1px solid var(--line)}
+.need b{font-weight:500;font-size:17px}
+.need span{color:var(--mute);font-size:14px;grid-column:1}
+.need .when{grid-column:2;grid-row:1 / span 2;align-self:center;text-align:end;white-space:nowrap}
+@media(hover:hover){.need:hover{padding-inline-start:8px}}
+.list{margin-top:56px}
+.tabs{display:flex;gap:22px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.tab{padding:10px 0;color:var(--mute);border-bottom:1.5px solid transparent;margin-bottom:-1px;white-space:nowrap;transition:color .15s,border-color .2s}
+.tab.on{color:var(--ink);border-color:var(--ink)}
+.tools{display:flex;gap:16px;align-items:center;margin:16px 0 4px}
+.search{flex:1}
+.search input{border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;padding-inline:0}
+.ftoggle.on{color:var(--acc);text-decoration-color:var(--acc)}
+.filters{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-height:0;overflow:hidden;opacity:0;transition:max-height .25s ease,opacity .2s,margin .2s}
+.filters.open{max-height:80px;opacity:1;margin-top:10px}
+.rows li .row{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:baseline;padding:16px 0;border-bottom:1px solid var(--line);transition:background .15s}
+.rows .sdot{transform:translateY(-2px)}
+.r-main{display:flex;flex-direction:column;min-width:0}
+.r-name{font-weight:500;overflow-wrap:anywhere}
+.r-when{color:var(--mute);font-size:14px}
+.r-side{text-align:end;display:flex;flex-direction:column;font-size:14px}
+.r-status{color:var(--ink)}
+.st-attention .r-status,.st-pending .r-status{color:var(--acc)}
+.st-cancelled .r-name{text-decoration:line-through;text-decoration-color:var(--mute);color:var(--mute)}
+.r-meta{color:var(--mute);font-size:13px}
+.neg{color:var(--danger)}
+@media(hover:hover){.rows .row:hover .r-name{text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--line)}}
+.empty{padding:48px 0;color:var(--mute);text-align:center}
+
+/* detail */
+.back{display:inline-block;color:var(--mute);font-size:14px;margin-bottom:40px}
+.back:hover{color:var(--ink)}
+.d-status{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:14px}
+.d-title{font:var(--h1);letter-spacing:var(--h1ls);margin-top:10px;text-wrap:balance}
+.d-when{margin-top:12px;font-size:17px}
+.d-by{margin-top:2px;font-size:14px}
+.detail>section,.detail>.facts,.detail>details{margin-top:44px}
+.adminbar{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}
+.note{margin-top:24px;padding:12px 16px;background:var(--soft);border-radius:var(--r);font-size:15px}
+.attn{border-inline-start:2px solid var(--acc);padding-inline-start:20px}
+.attn h2{font:500 18px/1.4 var(--sans);margin-bottom:16px}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.choice{text-align:start;padding:14px 16px;border:1px solid var(--line);border-radius:var(--r);transition:border-color .15s,transform .12s}
+.choice b{font-weight:500}
+.choice:hover{border-color:var(--ink)}
+.choice:active{transform:scale(.98)}
+.choice.danger b{color:var(--danger)}
+.decide{padding:24px;border-radius:calc(var(--r) * 2);background:var(--soft)}
+.decide h2{font:var(--h2)}
+.decide.done{padding:16px 20px}
+.reason{display:flex;gap:8px;margin-top:12px}
+.prose p{max-width:58ch;margin-bottom:24px;font-size:17px}
+.facts{display:grid;gap:12px}
+.facts div{display:grid;grid-template-columns:9em 1fr;gap:16px}
+.facts dt{color:var(--mute)}
+.tag{display:inline-block;font-size:13px;border:1px solid var(--line);border-radius:var(--pill);padding:1px 10px;color:var(--mute)}
+.systems li{display:flex;gap:12px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--line)}
+.systems li b{font-weight:500}
+.ovl{display:block;font-style:normal;font-size:14px;color:var(--acc);margin-top:4px}
+.ovl::before{content:"↔ ";}
+.people>li{border-bottom:1px solid var(--line)}
+.person{display:grid;grid-template-columns:32px 1fr auto auto;gap:12px;align-items:center;padding:10px 0}
+.av{width:32px;height:32px;border-radius:50%;background:var(--soft);display:grid;place-items:center;font-size:12px;font-weight:500;color:var(--mute)}
+.pm{display:flex;flex-direction:column;min-width:0}
+.pm b{font-weight:500}
+.pm q{font-size:14px;color:var(--ink);margin-top:2px}
+.pst{font-size:13px;color:var(--mute)}
+.ps-approved{color:var(--ink)}
+.ps-rejected{color:var(--danger)}
+.warn{color:var(--acc)}
+.grp details summary{padding:12px 0;cursor:pointer;list-style:none;display:flex;gap:10px;align-items:baseline}
+.grp details summary::before{content:"›";color:var(--mute);transition:transform .2s;display:inline-block}
+[dir=rtl] .grp details summary::before{content:"‹"}
+.grp details[open] summary::before{transform:rotate(90deg)}
+[dir=rtl] .grp details[open] summary::before{transform:rotate(-90deg)}
+.grp .people{padding-inline-start:22px}
+.disc>summary{cursor:pointer;list-style:none}
+.disc>summary::-webkit-details-marker{display:none}
+.disc>summary .eyebrow::after{content:" +";}
+.disc[open]>summary .eyebrow::after{content:" −"}
+.disc.sm summary{font-size:14px;color:var(--mute);margin-top:12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 6px 4px 12px;border:1px solid var(--line);border-radius:var(--pill);font-size:14px}
+[dir=rtl] .chip{padding:4px 12px 4px 6px}
+.chip .x{width:22px;height:22px;border-radius:50%;color:var(--mute)}
+.chip .x:hover{background:var(--soft)}
+.new{color:var(--acc);font-size:11px;letter-spacing:.06em;font-weight:500}
+.comment{display:flex;gap:8px;margin-bottom:16px}
+.feed li{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+.a-t small{display:block;font-size:14px}
+.feed time{color:var(--mute);font-size:13px;white-space:nowrap}
+.handoff p{max-width:58ch}
+.handoff textarea{margin:8px 0}
+
+/* calendar */
+.pagehead h1{font:var(--h1);letter-spacing:var(--h1ls)}
+.pagehead .muted{margin-top:8px}
+.pagehead{margin-bottom:32px}
+.calbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-top:20px}
+.mnav{display:flex;align-items:center;gap:6px}
+.mnav b{font-weight:500;min-width:9em;text-align:center}
+.month .wd,.month .grid{display:grid;grid-template-columns:repeat(7,1fr)}
+.wd span{font-size:12px;color:var(--mute);padding:6px 8px}
+.grid{border-top:1px solid var(--line);border-inline-start:1px solid var(--line)}
+.cell{min-height:104px;border-bottom:1px solid var(--line);border-inline-end:1px solid var(--line);padding:6px;display:flex;flex-direction:column;gap:3px;min-width:0}
+.cell.blank{background:var(--soft);opacity:.5}
+.dn{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.cell.today .dn{color:var(--bg);background:var(--acc);border-radius:50%;width:24px;height:24px;display:grid;place-items:center}
+.ev{display:block;font-size:12px;line-height:1.35;padding:3px 6px;border-radius:4px;background:var(--soft);border-inline-start:3px solid var(--c);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:background .15s}
+.ev:hover{background:var(--line)}
+.ev.st-draft{background:none;outline:1px dashed var(--line);outline-offset:-1px}
+.ev.st-cancelled{text-decoration:line-through;opacity:.5}
+.ev.st-finished{opacity:.6}
+.ev.st-attention{color:var(--acc)}
+.week li{display:grid;grid-template-columns:11em 1fr;gap:16px;padding:14px 0;border-bottom:1px solid var(--line)}
+.week li.today .wdl{color:var(--acc)}
+.week .ev{font-size:14px;padding:6px 10px;margin-bottom:4px;white-space:normal}
+.legend{display:flex;flex-wrap:wrap;gap:16px;margin-top:20px;font-size:13px;color:var(--mute)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.lg-d::before{content:"";width:14px;height:10px;outline:1px dashed var(--mute);border-radius:2px}
+.lg-c{text-decoration:line-through}
+.ovls{margin-top:32px}
+
+/* form */
+.steps{display:flex;gap:20px;margin-bottom:8px;font-size:14px;color:var(--mute);position:sticky;top:0;background:var(--bg);padding:10px 0;z-index:5;border-bottom:1px solid var(--line);overflow-x:auto}
+.steps a{white-space:nowrap}
+.steps a:hover{color:var(--ink)}
+.fsec{padding:40px 0 16px;scroll-margin-top:50px}
+.fsec>h2{font:var(--h2);margin-bottom:20px}
+.f{display:flex;flex-direction:column;gap:6px;margin-bottom:22px}
+.f>span{font-weight:500;font-size:15px}
+.f .hint{margin-top:-4px}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.nudge{display:flex;gap:4px;align-items:center}
+.nudge .icon{font-size:12px;min-width:38px;border:1px solid var(--line);height:42px}
+.inline{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.mini{width:7em}
+.sysrow{display:grid;gap:10px;padding:16px 0;border-bottom:1px solid var(--line)}
+.sysrow .ovl{margin:0}
+.combo{position:relative}
+.field{width:100%;text-align:start;border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;background:var(--field)}
+.pop{position:absolute;inset-inline:0;top:calc(100% + 6px);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px;z-index:20;display:none;box-shadow:0 12px 32px -12px rgba(0,0,0,.25)}
+.pop.open{display:grid;gap:2px;animation:pop .16s cubic-bezier(.2,.8,.2,1)}
+.pop button{text-align:start;padding:7px 10px;border-radius:8px}
+.pop button:hover{background:var(--soft)}
+.pop .eyebrow{margin:8px 10px 2px}
+@keyframes pop{from{opacity:0;transform:scale(.98) translateY(-3px)}}
+.sev-seg{border:0;padding:0;gap:6px}
+.sev-seg button{border:1px solid var(--line)}
+.sugg{background:var(--soft);border-radius:var(--r);padding:12px 14px;font-size:14px;margin-bottom:22px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.formfoot{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:16px 0 20px;margin-top:20px}
+.formfoot .summary{margin:0;font-size:14px}
+.formfoot .btns{margin-top:12px}
+
+/* settings */
+.setgrid{display:grid;grid-template-columns:200px 1fr;gap:48px}
+.subnav{display:flex;flex-direction:column;gap:2px}
+.subnav button{text-align:start;padding:8px 12px;border-radius:8px;color:var(--mute)}
+.subnav button.on{color:var(--ink);background:var(--soft)}
+.setbody{max-width:520px}
+.setbody h2{font:var(--h2);margin-bottom:8px}
+.setbody>.muted{margin-bottom:24px}
+.setbody .f:first-of-type{margin-top:16px}
+.checks{display:grid;gap:12px;margin:24px 0}
+.check{display:flex;gap:10px;align-items:flex-start}
+.check input{margin-top:5px;accent-color:var(--acc)}
+.sevs li{display:grid;grid-template-columns:auto auto 1fr 1fr auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.ord{display:flex}
+.swatch{width:32px;height:32px;border-radius:8px;background:var(--c);position:relative;overflow:hidden;cursor:pointer}
+.swatch input{opacity:0;position:absolute;inset:0;cursor:pointer}
+
+/* users */
+.tbl{border-top:1px solid var(--line)}
+.th,.tr{display:grid;grid-template-columns:2.2fr 1fr 1fr 1fr auto;gap:16px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.th{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+.tr select{padding:5px 8px;width:auto}
+.tr.off{opacity:.55}
+.tr .person{padding:0}
+.tfoot{display:flex;justify-content:space-between;align-items:center;padding:12px 0;font-size:14px}
+.users .tools{margin-bottom:16px}
+.users .tools select{width:auto}
+.danger-zone{margin-top:40px}
+
+/* solo pages */
+.solo{min-height:100vh;display:grid;place-items:center;padding:48px 24px}
+.solo-in{width:min(440px,100%)}
+.wordmark{font:var(--word);margin-bottom:48px;color:var(--ink)}
+.solo h1{font:var(--h1);letter-spacing:var(--h1ls);margin-bottom:24px}
+.solo h1.done-h{margin-top:8px}
+.lform{margin-top:24px}
+.solo form.f{margin-top:24px}
+.lform .link{display:block;margin-top:16px}
+.code{font-size:24px;letter-spacing:.4em;text-align:center}
+.err{color:var(--danger);margin-bottom:16px}
+.solo .tabs{margin-bottom:8px}
+.apfacts{margin:28px 0;padding:20px 0;border-block:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
+.apfacts b{font-weight:500;font-size:18px}
+.apfacts p{margin-top:8px}
+.big{font:var(--h2);margin:24px 0}
+.foot{margin-top:48px}
+.apcase{position:fixed;top:16px;inset-inline-start:50%;transform:translateX(-50%);display:flex;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:var(--pill);padding:3px;font-size:12px}
+[dir=rtl] .apcase{transform:translateX(50%)}
+.apcase button{padding:4px 10px;border-radius:var(--pill);color:var(--mute)}
+.apcase button.on{background:var(--soft);color:var(--ink)}
+
+/* sheet */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.28);z-index:40;animation:fade .2s}
+.sheet{position:fixed;z-index:41;background:var(--panel);inset-inline:0;bottom:0;margin:auto;width:min(520px,100%);max-height:88vh;overflow:auto;padding:28px 28px 32px;border-radius:18px 18px 0 0;animation:up .32s cubic-bezier(.2,.8,.2,1);box-shadow:0 -20px 60px -20px rgba(0,0,0,.3)}
+@media(min-width:700px){.sheet{top:0;bottom:0;height:fit-content;border-radius:18px;animation:pop .2s cubic-bezier(.2,.8,.2,1)}}
+.sheet h2{font:var(--h2);margin-bottom:12px}
+.sheet .muted{margin-bottom:18px}
+.sheet .f{margin-top:8px}
+.pplist button{display:flex;flex-direction:column;width:100%;text-align:start;padding:8px 10px;border-radius:8px}
+.pplist button:hover{background:var(--soft)}
+.ppq{margin-bottom:16px}
+.sheet .eyebrow{margin:14px 0 4px}
+@keyframes fade{from{opacity:0}}
+@keyframes up{from{transform:translateY(100%)}}
+
+.toast{position:fixed;bottom:24px;inset-inline-start:24px;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-size:15px;z-index:50;opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .2s,transform .25s cubic-bezier(.2,.8,.2,1);max-width:calc(100vw - 48px)}
+.toast.on{opacity:1;transform:none}
+
+/* prototype bar */
+.proto{position:fixed;bottom:16px;right:16px;z-index:60;font:12px/1.3 system-ui,sans-serif;color:#222}
+.proto-t{background:#222;color:#fff;border-radius:999px;padding:7px 14px;font-size:12px;opacity:.85}
+.proto-b{display:none;position:absolute;bottom:40px;right:0;background:#fff;border:1px solid #ddd;border-radius:12px;padding:12px;width:240px;box-shadow:0 12px 40px -10px rgba(0,0,0,.3);gap:8px;flex-direction:column}
+.proto.open .proto-b{display:flex}
+.proto label{display:flex;flex-direction:column;gap:3px;color:#666}
+.proto select{padding:5px;font-size:13px;color:#222;background:#fff;border-color:#ddd;border-radius:6px}
+.pseg{display:flex;border:1px solid #ddd;border-radius:8px;overflow:hidden}
+.pseg button{flex:1;padding:6px;color:#444}
+.pseg button.on{background:#222;color:#fff}
+
+/* motion */
+.view.enter{animation:enter .32s cubic-bezier(.2,.8,.2,1)}
+@keyframes enter{from{opacity:0;transform:translateY(6px)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* mobile */
+@media(max-width:700px){
+  .rows li .row{grid-template-columns:auto 1fr;row-gap:2px}
+  .r-side{grid-column:2;text-align:start}
+  .need{grid-template-columns:1fr}
+  .need .when{grid-column:1;grid-row:auto;text-align:start}
+  .choices,.f2,.filters{grid-template-columns:1fr}
+  .facts div{grid-template-columns:1fr;gap:0}
+  .setgrid{grid-template-columns:1fr;gap:20px}
+  .subnav{flex-direction:row;overflow-x:auto;scrollbar-width:none}
+  .subnav button{white-space:nowrap}
+  .cell{min-height:64px;padding:3px}
+  .cell .ev{font-size:0;padding:0;height:6px;border-inline-start:0;background:var(--c)}
+  .cell .ev bdi{display:none}
+  .week li{grid-template-columns:1fr;gap:6px}
+  .th{display:none}
+  .tr{grid-template-columns:1fr auto;row-gap:4px}
+  .tr>span:nth-child(3),.tr>span:nth-child(4){font-size:13px}
+  .sevs li{grid-template-columns:auto auto 1fr;}
+  .sevs li input:nth-of-type(3){grid-column:3}
+  .person{grid-template-columns:32px 1fr auto}
+  .person .link.sm{grid-column:2}
+  .feed li{flex-direction:column;gap:2px}
+  .apcase{position:static;transform:none!important;margin:0 auto 24px;width:max-content;max-width:100%;order:-1}.solo{display:flex;flex-direction:column;align-items:center}
+  .toast{inset-inline:16px;bottom:16px}
+}
+
+
+:root{--bg:#fbfaf7;--panel:#fff;--field:#fff;--soft:#f1efe9;--ink:#1c1b19;--mute:#86827a;--line:#e6e2da;--acc:#b4441f;--danger:#a3341c;--btn:#1c1b19;--btn-ink:#fbfaf7;
+ --r:8px;--pill:999px;--serif:"Frank Ruhl Libre",Georgia,serif;--sans:"IBM Plex Sans","IBM Plex Sans Hebrew",system-ui,sans-serif;
+ --h1:400 clamp(32px,4.4vw,44px)/1.18 var(--serif);--h1ls:-.012em;--h2:400 24px/1.3 var(--serif);--word:500 18px/1 var(--serif)}
+[dir=rtl]{--sans:"IBM Plex Sans Hebrew","IBM Plex Sans",system-ui,sans-serif}
+[data-theme=dark]{--bg:#161513;--panel:#1f1d1a;--field:#1b1a17;--soft:#25231f;--ink:#ece8df;--mute:#8f8a80;--line:#2f2c27;--acc:#e07a52;--danger:#e0694f;--btn:#ece8df;--btn-ink:#161513}
+.frame{max-width:760px;margin:0 auto;padding:0 28px 120px}
+.top{display:flex;align-items:center;gap:28px;padding:28px 0;margin-bottom:9vh}
+.word{font:var(--word)}
+.mainnav{display:flex;gap:22px;flex:1}
+.nav{color:var(--mute);font-size:15px;position:relative;transition:color .15s;white-space:nowrap}
+.nav:hover{color:var(--ink)}
+.nav.on{color:var(--ink)}
+.nav.on::after{content:"";position:absolute;inset-inline:0;bottom:-6px;height:1px;background:var(--ink)}
+.right{display:flex;align-items:center;gap:12px}
+.plan .plus{font-size:18px;line-height:1}
+.greet h1{max-width:18ch}
+.mine.acc{font-family:var(--serif);font-size:20px;margin-top:10px}
+.detail-page,.home{max-width:680px}
+.settings .setgrid{grid-template-columns:170px 1fr}
+@media(max-width:760px){
+ .frame{padding:0 20px 100px}
+ .top{flex-wrap:wrap;gap:12px 16px;padding:18px 0;margin-bottom:40px}
+ .word{flex:1}
+ .mainnav{order:3;flex-basis:100%;overflow-x:auto;scrollbar-width:none;gap:18px;padding-bottom:6px}
+ .plan .pl{display:none}.plan{padding:8px 13px}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const MSG = {"en":{"app":"Downtime","focus.next":"Continue","focus.schedule":"Schedule","focus.details":"Details","grp.syncing":"Syncing group…","grp.syncComplete":"Group synced","focus.draft":"Draft","form.missingTimes":"Choose a start and end time.","form.severity":"Severity","form.earlier":"{label} 15 minutes earlier","form.later":"{label} 15 minutes later","pp.invalidEmail":"Enter a valid email address.","focus.impact":"Impact","focus.people":"People","pulse.next":"Next window","pulse.responded":"Responded","pulse.count":"{n} of {total} responded","pulse.timeline":"Shift timeline","pulse.view":"View window","stamp.plan":"Plan published","stamp.review":"Review recorded","stamp.handoff":"Clean handoff","handoff.title":"Handoff note","handoff.hint":"Record the outcome and any follow-up for everyone on this window.","handoff.save":"Save handoff","ev.handoff":"{actor} saved the handoff","nav.downtimes":"Downtimes","nav.calendar":"Calendar","nav.groups":"Groups","nav.users":"Users","nav.settings":"Settings","nav.plan":"Plan a downtime","nav.logout":"Sign out","nav.theme":"Light / dark","nav.language":"עברית","role.admin":"Admin","role.viewer":"Viewer","role.user":"User","role.viewerBadge":"Viewer · read only","status.draft":"Draft","status.pending":"Waiting for approval","status.approved":"Approved","status.attention":"Needs attention","status.started":"In progress","status.finished":"Finished","status.postponed":"Postponed","status.cancelled":"Cancelled","attention.declined":"Declined","attention.unapproved":"Not approved in time","common.save":"Save","common.cancel":"Cancel","common.back":"Back","common.close":"Close","common.delete":"Delete","common.edit":"Edit","common.add":"Add","common.remove":"Remove","common.search":"Search","common.optional":"(optional)","common.loading":"Loading…","common.saved":"Saved","common.error":"Something went wrong","common.none":"None","common.new":"NEW","common.you":"you","common.tbd":"Date to be decided","common.people_one":"{n} person","common.people_other":"{n} people","login.retry":"Retry sign-in options","login.tab.ad":"Work account","login.tab.code":"Email code","login.tab.password":"App password","login.username":"Username","login.usernameHint":"jdoe or CORP\\jdoe","login.winPassword":"Windows password","login.signIn":"Sign in","login.email":"Work email","login.sendCode":"Email me a code","login.code":"6-digit code","login.verify":"Verify","login.codeSent":"We emailed you a code. It works for 10 minutes.","login.password":"Password","login.failed":"Wrong username or password.","login.codeFailed":"That code did not work. Ask for a new one.","login.adOff":"Windows sign-in is not set up on this server.","dash.morning":"Good morning, {name}","dash.afternoon":"Good afternoon, {name}","dash.evening":"Good evening, {name}","dash.summary":"{started} in progress · {attention} need attention · {pending} waiting for approval","dash.mySummary_one":"{n} downtime is waiting for your approval.","dash.mySummary_other":"{n} downtimes are waiting for your approval.","dash.myNone":"Nothing is waiting for you.","dash.stat.started":"In progress now","dash.stat.waiting":"Approvers not answered","dash.stat.attention":"Need attention","dash.attentionTitle":"Needs your decision","dash.declinedBy":"{who} declined","dash.unapprovedText":"Start time passed with {ok} of {of} approvals. It has not started.","dash.yourApproval":"Waiting for your approval","dash.requestedBy":"requested by {name}","dash.tab.upcoming":"Upcoming","dash.tab.started":"In progress","dash.tab.past":"Past","dash.tab.drafts":"Drafts","dash.tab.all":"All","dash.allSystems":"All systems","dash.allTags":"All tags","dash.searchPh":"Search name, system or tag","dash.empty":"No downtimes here.","dash.emptyHint":"Plan one with the button at the top.","dash.approvedCount":"{ok}/{of} approved","dash.declinedCount":"{n} declined","dash.startsRel":"starts {rel}","dash.endsRel":"ends {rel}","act.approve":"Approve","act.decline":"Decline","act.goAhead":"Go ahead anyway","act.startAnyway":"Start anyway","act.reschedule":"Reschedule…","act.postpone":"Postpone…","act.swap":"Swap approver…","act.cancelDowntime":"Cancel downtime…","act.duplicate":"Duplicate","act.delete":"Delete","act.publish":"Publish & send emails","act.more":"More","act.remindAll":"Remind all waiting","act.sendAgain":"Send again","act.record":"Record answer","act.approved":"Approved, thank you!","act.declined":"Declined. The admins were told.","act.remindSent_one":"Sent {n} reminder.","act.remindSent_other":"Sent {n} reminders.","act.confirmCancel":"Cancel “{name}”? Everyone listed gets a cancellation and the calendar entry is removed.","act.confirmDelete":"Delete “{name}” for good? No one is emailed. Use Cancel instead if people were told.","act.cancelReason":"Reason (goes in the email)","detail.back":"All downtimes","detail.plannedBy":"planned by {name}","detail.purpose":"Purpose","detail.meaning":"What it means","detail.rollback":"Rollback {len}","detail.rollbackBy":"roll back by {time}","detail.contact":"Contact","detail.whatsAffected":"What's affected","detail.activity":"Activity","detail.commentPh":"Add a comment…","detail.post":"Post","detail.approvals":"Approvals","detail.more":"Read more","detail.less":"Show less","detail.servicesSearch":"Search services","detail.approversSearch":"Search approvers","detail.peopleSearch":"Search people or groups","detail.range":"{start}–{end} of {total}","detail.noMatches":"No matches","detail.prev":"Previous page","detail.next":"Next page","detail.older":"Show older activity","detail.moreItems":"Show {n} more","detail.fewer":"Show fewer","detail.informed":"Kept informed","detail.noApprovers":"No approval needed.","detail.canGoAhead":"Can this downtime go ahead?","detail.yourDecision":"You answered: {answer}.","detail.changeAnswer":"Change","detail.reasonPh":"Why not? (optional, helps them reschedule)","detail.addReason":"Add reason","detail.overlap":"{target} is also in “{name}” ({when}).","detail.attentionDeclined":"An approver declined. Choose how to continue.","detail.attentionUnapproved":"The start time passed without full approval, so it did not start.","detail.overridden":"An admin chose to go ahead despite a decline.","detail.draftNote":"This is a draft. No one has been emailed.","detail.groupExpand":"{group} · {n}","detail.asOfAdded":"As of when added","pstate.pending":"Waiting","pstate.approved":"Approved","pstate.rejected":"Declined","pvia.email":"by email","pvia.app":"in the app","pvia.manual":"recorded by {name}","p.emailed":"emailed {rel}","p.neverSignedIn":"never signed in","ev.created":"{actor} planned this downtime","ev.drafted":"{actor} saved this as a draft","ev.published":"{actor} published it and emailed everyone","ev.edited":"{actor} edited the downtime","ev.editedTime":"{actor} changed the time to {when}","ev.approved":"{subject} approved","ev.declined":"{subject} declined","ev.recorded":"{actor} recorded {subject}'s answer: {answer}","ev.recorded_how":"How: {how}","ev.decline_reason":"{subject} gave a reason","ev.approved_all":"Everyone approved","ev.reminded":"{actor} sent reminders","ev.postponed":"{actor} postponed it (date to be decided)","ev.rescheduled":"{actor} moved it to {when}. Approvals start over.","ev.cancelled":"{actor} cancelled it","ev.attention":"Start time reached without full approval","ev.override":"{actor} chose to go ahead anyway","ev.started":"Started","ev.finished":"Finished","ev.participant_added":"{actor} added {subject}","ev.participant_removed":"{actor} removed {subject}","ev.comment":"{actor}","ev.system":"The system","how.phone":"Phone","how.in_person":"In person","how.other":"Other","rec.title":"Record {name}'s answer","rec.text":"Use this when they answered by phone or in person. It shows as recorded by you.","rec.how":"How did they tell you?","rec.note":"Note","rec.notePh":"e.g. Called at 14:10, OK if done by 22:00","rec.no":"They declined","rec.yes":"They approved","rs.titlePostpone":"Postpone “{name}”","rs.titleReschedule":"Reschedule “{name}”","rs.text":"Everyone listed gets an email with an updated calendar invite. Approvals start over.","rs.newDate":"New date","rs.tbd":"Date to be decided","rs.reason":"Reason (goes in the email)","rs.reasonPh":"e.g. Vendor patch pulled","rs.submit":"Save & email everyone","swap.title":"Swap an approver","swap.text":"{name} will be removed (they get a calendar cancellation). The new approver gets an approval email.","swap.pick":"New approver","swap.submit":"Swap","form.newTitle":"Plan a downtime","form.editTitle":"Edit downtime","form.copyTitle":"Plan a copy","form.subtitle":"Approvers get an email with an approve button. Everyone listed gets a calendar invite and reminders.","form.s1":"1. Details","form.s2":"2. What's affected","form.s3":"3. Who needs to know","form.name":"Name","form.namePh":"e.g. Core DB cluster patching","form.starts":"Starts","form.ends":"Ends","form.length":"Length: {len}","form.quick":"Quick length:","form.allNight":"All night","form.purpose":"Purpose","form.purposePh":"Why it's needed and what's being done","form.meaning":"What it means","form.meaningPh":"What people will notice and what won't work during the window","form.contact":"Contact","form.contactHint":"Who to ask about this downtime","form.contactPick":"Choose contact","form.contactChange":"Change","form.rollback":"Rollback time","form.rollbackHint":"How long it takes to undo the change if something goes wrong.","form.rollbackNone":"None","form.minutes":"min","form.rollbackCustom":"Rollback minutes","form.rollbackBy":"To finish by the end, start rolling back by {time}.","form.rollbackTooLong":"The rollback takes longer than the downtime window.","form.tags":"Tags","form.addTag":"Add tag","form.affectedHint":"Pick from systems used before, or type a new one.","form.systemPh":"System or service","form.notePh":"Note (optional), e.g. failover to secondary","form.addAnother":"Add another","form.severityHint":"Severity levels are edited by admins in Settings.","form.overlap":"{target} is already in “{name}”, {when}. You can still save.","form.peopleHint":"Search Outlook, add a group, or paste an email address. People new to the app get an account automatically.","form.approvers":"Needs to approve","form.informed":"Keep informed","form.addPerson":"Add person or group","form.suggest":"Usually on {systems}:","form.suggestApprove":"approve","form.suggestInform":"inform","form.summary":"{total} will get an email and calendar invite: {approve} to approve ({fresh} new to the app), {inform} kept informed.","form.summaryEdit":"People you add get an email now. Changing the time emails everyone an updated invite.","form.summaryNone":"No one is listed yet. You can still save; no emails will be sent.","form.saveDraft":"Save as draft (no emails)","form.submit":"Plan downtime & send emails","form.submitEdit":"Save changes","form.needTarget":"Select a system for this note or clear the note.","form.saving":"Saving downtime…","form.needName":"Give it a name.","form.needTimes":"The end must be after the start.","form.needSeverity":"Pick a severity for every system.","form.created":"Planned. Emails are on their way.","form.drafted":"Saved as a draft. No one was emailed.","form.bothLists":"Someone in both lists only needs to approve.","pp.searchPh":"Type a name or email…","pp.addByEmail":"Add by email: {email}","pp.people":"People","pp.fromOutlook":"From Outlook","pp.notInApp":"NOT IN APP YET","pp.groups":"Groups — add everyone","pp.noOne":"No one found.","pp.startTyping":"Start typing to search Outlook.","pp.startTypingOrPaste":"Search Outlook or paste an email address.","pp.group":"{name} · {n}","cat.searchPh":"Search or type a new one…","cat.usedBefore":"Used before","cat.addNew":"Add “{name}”","cat.nothing":"Nothing used before.","dp.pick":"Pick a date","ap.hi":"Hi {name},","ap.question":"Can this downtime go ahead?","ap.askedBy":"{name} asked for your approval.","ap.noLogin":"No sign-in needed on this page.","ap.thanks":"Thanks, you approved it.","ap.thanksText":"We'll remind you before it starts.","ap.declined":"Got it, you declined.","ap.declinedText":"The admins were told already. You can close this page.","ap.reasonLabel":"Why not?","ap.reasonHint":"(optional, helps them reschedule)","ap.reasonPh":"e.g. Month-end billing run that night","ap.reasonSend":"Add reason","ap.reasonSaved":"Reason added. Thank you.","ap.changeMind":"Changed your mind?","ap.informOnly":"You're on the inform list for this downtime. There's nothing to approve.","ap.closed":"This downtime is {status}. Nothing to do.","ap.invalid":"This link is invalid or has expired. A newer email may have replaced it.","ap.signIn":"Sign in to see all your downtimes or change reminder times.","set.title":"Settings","set.welcome":"Welcome, {name}!","set.welcomeText":"Your account was set up for you. Choose a password if you'd like one, and pick when you want reminders.","set.password":"Set a password","set.passwordText":"Optional. You can always sign in with your Windows account or an emailed code instead.","set.passwordChange":"Change password","set.newPassword":"New password","set.repeat":"Repeat","set.pwShort":"At least 8 characters.","set.pwMismatch":"The passwords don't match.","set.pwSaved":"Password saved.","set.reminderNav":"Reminders","set.language":"Language","set.languageText":"Choosing a language here also sets the language of your downtime emails.","set.reminders":"Remind me before a downtime starts","set.remindersText":"Applies to every downtime you're listed on.","set.usingDefaults":"You are using the default times.","set.resetDefaults":"Use default times","set.noReminders":"No reminders","set.custom":"Add custom","set.unit.minutes":"minutes","set.unit.hours":"hours","set.unit.days":"days","set.prefStartFinish":"Email me when a downtime starts and finishes","set.prefChanges":"Email me when a downtime I'm on is changed, postponed or cancelled","set.prefApproveOnly":"Only remind me about downtimes I need to approve","set.saveReminders":"Save reminders","set.appDefaults":"App defaults","set.admins":"(admins)","set.defaultReminders":"Default reminders","set.emailLanguage":"Default email language","set.defaultLanguage":"Default language","set.appUrl":"App address (used in email links)","set.senderName":"Email sender name","set.tzNote":"Times use the server's time zone.","set.serverNote":"SMTP, LDAP and backups stay in the server config and the PocketBase dashboard.","set.smtpTitle":"SMTP test","set.smtpText":"Send a test email through the configured SMTP server to","set.smtpButton":"Send test email","set.smtp.pending":"Sending test email…","set.smtp.sent":"The SMTP server accepted the test email. Check your inbox.","set.smtp.disabled":"SMTP is disabled. Enable it in the PocketBase dashboard under Settings → Mail settings.","set.smtp.failed":"Could not send the test email. Check the SMTP settings and relay permissions, then try again.","set.severities":"Severity levels","set.sevNameEn":"Name (English)","set.sevNameHe":"Name (Hebrew)","set.sevColor":"Color","set.addLevel":"Add level","set.sevInUse":"This level is used by downtimes and cannot be deleted.","set.sevOrder":"Higher in the list = more severe.","grp.title":"Groups","grp.subtitle":"Add a whole team to a downtime in one click.","grp.new":"New group","grp.link":"Link an Outlook group…","grp.linked":"linked to Outlook","grp.synced":"Synced {rel}","grp.syncNow":"Sync now","grp.linkedText":"Members come from {email} and update every hour.","grp.name":"Group name","grp.members":"Members","grp.empty":"No groups yet.","grp.confirmDelete":"Delete the group “{name}”? Downtimes keep the people already added.","grp.searchOutlook":"Search Outlook groups…","grp.linkTitle":"Link an Outlook group","grp.linkText":"Members are read from Outlook (AD) and kept up to date. You cannot edit them here.","grp.noGroups":"No matching groups with an email address.","usr.title":"Users","usr.subtitle":"People are added automatically when you list them on a downtime.","usr.searchPh":"Search people","usr.allRoles":"All roles","usr.person":"Person","usr.role":"Role","usr.signIn":"Signs in with","usr.lastSeen":"Last seen","usr.never":"Never signed in","usr.src.ad":"Windows","usr.src.directory":"Email code","usr.src.local":"Password","usr.disable":"Deactivate","usr.enable":"Activate","usr.disabled":"Deactivated","usr.youCant":"You can't change your own role.","grid.rowsPerPage":"Rows per page","grid.info":"{from}–{to} of {count}","grid.prev":"Previous page","grid.next":"Next page","grid.page":"Page {n}","grid.empty":"No one found.","grid.asc":"Ascending","grid.desc":"Descending","cal.title":"Calendar","cal.week":"Week of {from} – {to}","cal.today":"Today","cal.system":"System","cal.empty":"Nothing planned this week.","cal.overlaps":"Overlaps this week","cal.overlapLine":"{target}: “{a}” and “{b}”","cal.prev":"Previous week","cal.next":"Next week","cal.viewWeek":"Week","cal.viewMonth":"Month","cal.prevMonth":"Previous month","cal.nextMonth":"Next month","cal.emptyMonth":"Nothing planned this month.","cal.emptyDay":"Nothing planned this day.","cal.overlapsMonth":"Overlaps this month","cal.overlapDay":"Overlap","cal.more":"+{n} more","dur.m":"{n}m","dur.h":"{n}h","dur.hm":"{h}h {m}m","dur.d":"{n}d","lead.min_one":"{n} minute","lead.min_other":"{n} min","lead.hour_one":"{n} hour","lead.hour_other":"{n} hours","lead.day_one":"{n} day","lead.day_other":"{n} days","lead.week_one":"{n} week","lead.week_other":"{n} weeks"},"he":{"app":"השבתות","focus.next":"המשך","focus.schedule":"תזמון","focus.details":"פרטים","form.needTarget":"יש לבחור מערכת להערה זו או למחוק את ההערה.","form.saving":"שומרים את ההשבתה…","grp.syncing":"מסנכרנים את הקבוצה…","grp.syncComplete":"הקבוצה סונכרנה","focus.draft":"טיוטה","form.missingTimes":"יש לבחור זמן התחלה וסיום.","form.severity":"חומרה","form.earlier":"{label} 15 דקות קודם","form.later":"{label} 15 דקות מאוחר יותר","pp.invalidEmail":"יש להזין כתובת מייל תקינה.","focus.impact":"השפעה","focus.people":"אנשים","pulse.next":"ההשבתה הבאה","pulse.responded":"השיבו","pulse.count":"{n} מתוך {total} השיבו","pulse.timeline":"ציר הזמן","pulse.view":"פרטי ההשבתה","stamp.plan":"התוכנית פורסמה","stamp.review":"התשובה נשמרה","stamp.handoff":"העברת משמרת הושלמה","handoff.title":"סיכום להעברת משמרת","handoff.hint":"כתבו מה בוצע ומה נשאר להמשך. הסיכום גלוי לכל המשתתפים.","handoff.save":"שמירת סיכום","ev.handoff":"{actor} שמר/ה סיכום להעברת משמרת","nav.downtimes":"השבתות","nav.calendar":"לוח שנה","nav.groups":"קבוצות","nav.users":"משתמשים","nav.settings":"הגדרות","nav.plan":"תכנון השבתה","nav.logout":"התנתקות","nav.theme":"בהיר / כהה","nav.language":"English","role.admin":"מנהל/ת","role.viewer":"צופה","role.user":"משתמש/ת","role.viewerBadge":"צופה · קריאה בלבד","status.draft":"טיוטה","status.pending":"ממתינה לאישור","status.approved":"אושרה","status.attention":"דורשת טיפול","status.started":"בביצוע","status.finished":"הסתיימה","status.postponed":"נדחתה","status.cancelled":"בוטלה","attention.declined":"נדחתה ע״י מאשר","attention.unapproved":"לא אושרה בזמן","common.save":"שמירה","common.cancel":"ביטול","common.back":"חזרה","common.close":"סגירה","common.delete":"מחיקה","common.edit":"עריכה","common.add":"הוספה","common.remove":"הסרה","common.search":"חיפוש","common.optional":"(לא חובה)","common.loading":"טוען…","common.saved":"נשמר","common.error":"משהו השתבש","common.none":"אין","common.new":"חדש","common.you":"את/ה","common.tbd":"המועד ייקבע בהמשך","common.people_one":"אדם אחד","common.people_other":"{n} אנשים","login.retry":"טעינת אפשרויות הכניסה מחדש","login.tab.ad":"חשבון ארגוני","login.tab.code":"קוד במייל","login.tab.password":"סיסמת האתר","login.username":"שם משתמש","login.usernameHint":"jdoe או CORP\\jdoe","login.winPassword":"סיסמת Windows","login.signIn":"התחברות","login.email":"מייל בעבודה","login.sendCode":"שלחו לי קוד","login.code":"קוד בן 6 ספרות","login.verify":"אימות","login.codeSent":"שלחנו לך קוד במייל. הוא בתוקף ל-10 דקות.","login.password":"סיסמה","login.failed":"שם המשתמש או הסיסמה שגויים.","login.codeFailed":"הקוד לא עבד. בקשו קוד חדש.","login.adOff":"התחברות Windows לא מוגדרת בשרת הזה.","dash.morning":"בוקר טוב, {name}","dash.afternoon":"צהריים טובים, {name}","dash.evening":"ערב טוב, {name}","dash.summary":"{started} בביצוע · {attention} דורשות טיפול · {pending} ממתינות לאישור","dash.mySummary_one":"השבתה אחת ממתינה לאישור שלך.","dash.mySummary_other":"{n} השבתות ממתינות לאישור שלך.","dash.myNone":"אין שום דבר שממתין לך.","dash.stat.started":"בביצוע עכשיו","dash.stat.waiting":"מאשרים שלא ענו","dash.stat.attention":"דורשות טיפול","dash.attentionTitle":"ממתין להחלטה שלך","dash.declinedBy":"{who} דחה/תה","dash.unapprovedText":"מועד ההתחלה עבר עם {ok} מתוך {of} אישורים. ההשבתה לא התחילה.","dash.yourApproval":"ממתין לאישור שלך","dash.requestedBy":"ביקש/ה {name}","dash.tab.upcoming":"קרובות","dash.tab.started":"בביצוע","dash.tab.past":"עבר","dash.tab.drafts":"טיוטות","dash.tab.all":"הכול","dash.allSystems":"כל המערכות","dash.allTags":"כל התגיות","dash.searchPh":"חיפוש לפי שם, מערכת או תגית","dash.empty":"אין כאן השבתות.","dash.emptyHint":"אפשר לתכנן אחת בכפתור למעלה.","dash.approvedCount":"{ok}/{of} אישרו","dash.declinedCount":"{n} דחו","dash.startsRel":"מתחילה {rel}","dash.endsRel":"מסתיימת {rel}","act.approve":"אישור","act.decline":"דחייה","act.goAhead":"להמשיך בכל זאת","act.startAnyway":"להתחיל בכל זאת","act.reschedule":"מועד חדש…","act.postpone":"דחייה למועד אחר…","act.swap":"החלפת מאשר…","act.cancelDowntime":"ביטול ההשבתה…","act.duplicate":"שכפול","act.delete":"מחיקה","act.publish":"פרסום ושליחת מיילים","act.more":"עוד","act.remindAll":"תזכורת לכל הממתינים","act.sendAgain":"שליחה חוזרת","act.record":"רישום תשובה","act.approved":"אושר, תודה!","act.declined":"נדחה. המנהלים עודכנו.","act.remindSent_one":"נשלחה תזכורת אחת.","act.remindSent_other":"נשלחו {n} תזכורות.","act.confirmCancel":"לבטל את “{name}”? כל הרשומים יקבלו הודעת ביטול והאירוע יוסר מלוח השנה.","act.confirmDelete":"למחוק את “{name}” לצמיתות? אף אחד לא יקבל מייל. אם אנשים כבר עודכנו, עדיף לבטל.","act.cancelReason":"סיבה (תופיע במייל)","detail.back":"כל ההשבתות","detail.plannedBy":"תכנן/ה {name}","detail.purpose":"מטרת ההשבתה","detail.meaning":"משמעויות ההשבתה","detail.rollback":"חזרה לאחורה: {len}","detail.rollbackBy":"חזרה לאחורה עד {time}","detail.contact":"איש קשר","detail.whatsAffected":"מה מושפע","detail.activity":"פעילות","detail.commentPh":"הוספת הערה…","detail.post":"שליחה","detail.approvals":"אישורים","detail.more":"קריאה נוספת","detail.less":"הצגת פחות","detail.servicesSearch":"חיפוש שירותים","detail.approversSearch":"חיפוש מאשרים","detail.peopleSearch":"חיפוש אנשים או קבוצות","detail.range":"{start}–{end} מתוך {total}","detail.noMatches":"לא נמצאו תוצאות","detail.prev":"לעמוד הקודם","detail.next":"לעמוד הבא","detail.older":"הצגת פעילות קודמת","detail.moreItems":"הצגת עוד {n}","detail.fewer":"הצגת פחות","detail.informed":"מעודכנים","detail.noApprovers":"לא נדרש אישור.","detail.canGoAhead":"האם ההשבתה יכולה להתקיים?","detail.yourDecision":"ענית: {answer}.","detail.changeAnswer":"שינוי","detail.reasonPh":"למה לא? (לא חובה, עוזר לקבוע מועד חדש)","detail.addReason":"הוספת סיבה","detail.overlap":"{target} נמצא/ת גם ב“{name}” ({when}).","detail.attentionDeclined":"מאשר/ת דחה/תה. בחרו איך להמשיך.","detail.attentionUnapproved":"מועד ההתחלה עבר בלי אישור מלא, ולכן ההשבתה לא התחילה.","detail.overridden":"מנהל/ת בחר/ה להמשיך למרות דחייה.","detail.draftNote":"זו טיוטה. אף אחד לא קיבל מייל.","detail.groupExpand":"{group} · {n}","detail.asOfAdded":"כפי שהיו בזמן ההוספה","pstate.pending":"ממתין/ה","pstate.approved":"אישר/ה","pstate.rejected":"דחה/תה","pvia.email":"במייל","pvia.app":"באפליקציה","pvia.manual":"נרשם ע״י {name}","p.emailed":"נשלח מייל {rel}","p.neverSignedIn":"עוד לא התחבר/ה","ev.created":"{actor} תכנן/ה את ההשבתה","ev.drafted":"{actor} שמר/ה כטיוטה","ev.published":"{actor} פרסם/ה ושלח/ה מיילים לכולם","ev.edited":"{actor} ערך/ה את ההשבתה","ev.editedTime":"{actor} שינה/תה את המועד ל-{when}","ev.approved":"{subject} אישר/ה","ev.declined":"{subject} דחה/תה","ev.recorded":"{actor} רשם/ה את התשובה של {subject}: {answer}","ev.recorded_how":"איך: {how}","ev.decline_reason":"{subject} נתן/ה סיבה","ev.approved_all":"כולם אישרו","ev.reminded":"{actor} שלח/ה תזכורות","ev.postponed":"{actor} דחה/תה (מועד ייקבע בהמשך)","ev.rescheduled":"{actor} העביר/ה ל-{when}. האישורים מתחילים מחדש.","ev.cancelled":"{actor} ביטל/ה","ev.attention":"מועד ההתחלה הגיע בלי אישור מלא","ev.override":"{actor} בחר/ה להמשיך בכל זאת","ev.started":"התחילה","ev.finished":"הסתיימה","ev.participant_added":"{actor} הוסיף/ה את {subject}","ev.participant_removed":"{actor} הסיר/ה את {subject}","ev.comment":"{actor}","ev.system":"המערכת","how.phone":"טלפון","how.in_person":"פנים אל פנים","how.other":"אחר","rec.title":"רישום התשובה של {name}","rec.text":"לשימוש כשענו בטלפון או פנים אל פנים. יופיע כנרשם על ידך.","rec.how":"איך הם ענו?","rec.note":"הערה","rec.notePh":"למשל: דיברנו ב-14:10, בסדר אם מסיימים עד 22:00","rec.no":"הם דחו","rec.yes":"הם אישרו","rs.titlePostpone":"דחיית “{name}”","rs.titleReschedule":"מועד חדש ל“{name}”","rs.text":"כל הרשומים יקבלו מייל עם הזמנה מעודכנת ללוח השנה. האישורים מתחילים מחדש.","rs.newDate":"מועד חדש","rs.tbd":"המועד ייקבע בהמשך","rs.reason":"סיבה (תופיע במייל)","rs.reasonPh":"למשל: עדכון הספק נמשך","rs.submit":"שמירה ושליחה לכולם","swap.title":"החלפת מאשר/ת","swap.text":"{name} יוסר/תוסר (ויקבל/תקבל ביטול ביומן). המאשר/ת החדש/ה יקבל/תקבל מייל לאישור.","swap.pick":"מאשר/ת חדש/ה","swap.submit":"החלפה","form.newTitle":"תכנון השבתה","form.editTitle":"עריכת השבתה","form.copyTitle":"תכנון עותק","form.subtitle":"המאשרים יקבלו מייל עם כפתור אישור. כל הרשומים יקבלו הזמנה ללוח השנה ותזכורות.","form.s1":"1. פרטים","form.s2":"2. מה מושפע","form.s3":"3. מי צריך לדעת","form.name":"שם","form.namePh":"למשל: עדכון אשכול מסדי הנתונים","form.starts":"התחלה","form.ends":"סיום","form.length":"משך: {len}","form.quick":"משך מהיר:","form.allNight":"כל הלילה","form.purpose":"מטרת ההשבתה","form.purposePh":"למה נדרשת ההשבתה ומה מתבצע","form.meaning":"משמעויות ההשבתה","form.meaningPh":"מה ירגישו המשתמשים ומה לא יעבוד בזמן ההשבתה","form.contact":"איש קשר","form.contactHint":"למי לפנות בשאלות על ההשבתה","form.contactPick":"בחירת איש קשר","form.contactChange":"שינוי","form.rollback":"זמן חזרה לאחורה","form.rollbackHint":"כמה זמן לוקח לבטל את השינוי אם משהו משתבש.","form.rollbackNone":"ללא","form.minutes":"דקות","form.rollbackCustom":"דקות חזרה לאחורה","form.rollbackBy":"כדי לסיים עד סוף ההשבתה, יש להתחיל לחזור לאחור עד {time}.","form.rollbackTooLong":"החזרה לאחורה ארוכה מחלון ההשבתה.","form.tags":"תגיות","form.addTag":"הוספת תגית","form.affectedHint":"בחרו ממערכות שהיו בשימוש, או הקלידו חדשה.","form.systemPh":"מערכת או שירות","form.notePh":"הערה (לא חובה), למשל: מעבר לשרת משני","form.addAnother":"הוספת עוד","form.severityHint":"רמות החומרה נערכות ע״י מנהלים בהגדרות.","form.overlap":"{target} כבר נמצא/ת ב“{name}”, {when}. עדיין אפשר לשמור.","form.peopleHint":"חפשו באאוטלוק, הוסיפו קבוצה או הדביקו כתובת מייל. למשתמשים חדשים ייווצר חשבון אוטומטית.","form.approvers":"צריכים לאשר","form.informed":"לעדכן","form.addPerson":"הוספת אדם או קבוצה","form.suggest":"בדרך כלל ב{systems}:","form.suggestApprove":"אישור","form.suggestInform":"עדכון","form.summary":"{total} יקבלו מייל והזמנה ללוח השנה: {approve} לאישור ({fresh} חדשים במערכת), {inform} לעדכון.","form.summaryEdit":"מי שתוסיפו יקבל מייל עכשיו. שינוי מועד שולח לכולם הזמנה מעודכנת.","form.summaryNone":"עדיין אין רשומים. אפשר לשמור; לא יישלחו מיילים.","form.saveDraft":"שמירה כטיוטה (ללא מיילים)","form.submit":"תכנון ושליחת מיילים","form.submitEdit":"שמירת שינויים","form.needName":"צריך לתת שם.","form.needTimes":"הסיום צריך להיות אחרי ההתחלה.","form.needSeverity":"בחרו חומרה לכל מערכת.","form.created":"תוכנן. המיילים בדרך.","form.drafted":"נשמר כטיוטה. לא נשלחו מיילים.","form.bothLists":"מי שנמצא/ת בשתי הרשימות צריך/ה רק לאשר.","pp.searchPh":"הקלידו שם או מייל…","pp.addByEmail":"הוספה לפי מייל: {email}","pp.people":"אנשים","pp.fromOutlook":"מאאוטלוק","pp.notInApp":"עוד לא במערכת","pp.groups":"קבוצות — הוספת כולם","pp.noOne":"לא נמצא אף אחד.","pp.startTyping":"התחילו להקליד כדי לחפש באאוטלוק.","pp.startTypingOrPaste":"חפשו באאוטלוק או הדביקו כתובת מייל.","pp.group":"{name} · {n}","cat.searchPh":"חיפוש או הקלדת חדש…","cat.usedBefore":"היו בשימוש","cat.addNew":"הוספת “{name}”","cat.nothing":"אין עדיין.","dp.pick":"בחירת תאריך","ap.hi":"שלום {name},","ap.question":"האם ההשבתה יכולה להתקיים?","ap.askedBy":"{name} ביקש/ה את אישורך.","ap.noLogin":"לא צריך להתחבר לעמוד הזה.","ap.thanks":"תודה, אישרת.","ap.thanksText":"נזכיר לך לפני שההשבתה מתחילה.","ap.declined":"הבנו, דחית.","ap.declinedText":"המנהלים כבר עודכנו. אפשר לסגור את העמוד.","ap.reasonLabel":"למה לא?","ap.reasonHint":"(לא חובה, עוזר לקבוע מועד חדש)","ap.reasonPh":"למשל: סגירת חודש באותו לילה","ap.reasonSend":"הוספת סיבה","ap.reasonSaved":"הסיבה נוספה. תודה.","ap.changeMind":"שינית את דעתך?","ap.informOnly":"את/ה ברשימת המעודכנים בהשבתה הזו. אין מה לאשר.","ap.closed":"ההשבתה {status}. אין מה לעשות.","ap.invalid":"הקישור לא תקין או שפג תוקפו. ייתכן שמייל חדש יותר החליף אותו.","ap.signIn":"התחברו כדי לראות את כל ההשבתות שלכם או לשנות זמני תזכורת.","set.title":"הגדרות","set.welcome":"ברוך/ה הבא/ה, {name}!","set.welcomeText":"החשבון שלך הוקם עבורך. אפשר לקבוע סיסמה אם רוצים, ולבחור מתי לקבל תזכורות.","set.password":"קביעת סיסמה","set.passwordText":"לא חובה. תמיד אפשר להתחבר עם חשבון Windows או עם קוד במייל.","set.passwordChange":"שינוי סיסמה","set.newPassword":"סיסמה חדשה","set.repeat":"שוב","set.pwShort":"לפחות 8 תווים.","set.pwMismatch":"הסיסמאות לא זהות.","set.pwSaved":"הסיסמה נשמרה.","set.reminderNav":"תזכורות","set.language":"שפה","set.languageText":"בחירת שפה כאן קובעת גם את שפת המיילים על השבתות.","set.reminders":"להזכיר לי לפני שהשבתה מתחילה","set.remindersText":"חל על כל ההשבתות שאת/ה רשום/ה אליהן.","set.usingDefaults":"את/ה משתמש/ת בזמני ברירת המחדל.","set.resetDefaults":"חזרה לברירת המחדל","set.noReminders":"בלי תזכורות","set.custom":"הוספה","set.unit.minutes":"דקות","set.unit.hours":"שעות","set.unit.days":"ימים","set.prefStartFinish":"לשלוח לי מייל כשהשבתה מתחילה ומסתיימת","set.prefChanges":"לשלוח לי מייל כשהשבתה שאני רשום/ה אליה משתנה, נדחית או מבוטלת","set.prefApproveOnly":"להזכיר לי רק על השבתות שאני צריך/ה לאשר","set.saveReminders":"שמירת תזכורות","set.appDefaults":"ברירות מחדל של המערכת","set.admins":"(מנהלים)","set.defaultReminders":"תזכורות ברירת מחדל","set.emailLanguage":"שפת ברירת המחדל למיילים","set.defaultLanguage":"שפת ברירת מחדל","set.appUrl":"כתובת המערכת (לקישורים במיילים)","set.senderName":"שם השולח במיילים","set.tzNote":"הזמנים לפי אזור הזמן של השרת.","set.serverNote":"SMTP, LDAP וגיבויים נשארים בהגדרות השרת ובלוח הבקרה של PocketBase.","set.smtpTitle":"בדיקת SMTP","set.smtpText":"שליחת הודעת בדיקה דרך שרת ה-SMTP המוגדר אל","set.smtpButton":"שליחת הודעת בדיקה","set.smtp.pending":"הודעת הבדיקה נשלחת…","set.smtp.sent":"שרת ה-SMTP קיבל את הודעת הבדיקה. בדקו את תיבת הדואר הנכנס.","set.smtp.disabled":"SMTP כבוי. הפעילו אותו בלוח הבקרה של PocketBase תחת Settings → Mail settings.","set.smtp.failed":"לא ניתן לשלוח את הודעת הבדיקה. בדקו את הגדרות ה-SMTP ואת הרשאות שרת הדואר ונסו שוב.","set.severities":"רמות חומרה","set.sevNameEn":"שם (אנגלית)","set.sevNameHe":"שם (עברית)","set.sevColor":"צבע","set.addLevel":"הוספת רמה","set.sevInUse":"הרמה הזו בשימוש בהשבתות ואי אפשר למחוק אותה.","set.sevOrder":"גבוה יותר ברשימה = חמור יותר.","grp.title":"קבוצות","grp.subtitle":"הוספת צוות שלם להשבתה בלחיצה אחת.","grp.new":"קבוצה חדשה","grp.link":"קישור לקבוצת אאוטלוק…","grp.linked":"מקושרת לאאוטלוק","grp.synced":"סונכרנה {rel}","grp.syncNow":"סנכרון עכשיו","grp.linkedText":"החברים מגיעים מ-{email} ומתעדכנים כל שעה.","grp.name":"שם הקבוצה","grp.members":"חברים","grp.empty":"אין עדיין קבוצות.","grp.confirmDelete":"למחוק את הקבוצה “{name}”? ההשבתות שומרות את האנשים שכבר נוספו.","grp.searchOutlook":"חיפוש קבוצות באאוטלוק…","grp.linkTitle":"קישור לקבוצת אאוטלוק","grp.linkText":"החברים נקראים מאאוטלוק (AD) ומתעדכנים. אי אפשר לערוך אותם כאן.","grp.noGroups":"לא נמצאו קבוצות עם כתובת מייל.","usr.title":"משתמשים","usr.subtitle":"אנשים מתווספים אוטומטית כשמוסיפים אותם להשבתה.","usr.searchPh":"חיפוש אנשים","usr.allRoles":"כל התפקידים","usr.person":"אדם","usr.role":"תפקיד","usr.signIn":"מתחבר/ת עם","usr.lastSeen":"נראה/תה לאחרונה","usr.never":"עוד לא התחבר/ה","usr.src.ad":"Windows","usr.src.directory":"קוד במייל","usr.src.local":"סיסמה","usr.disable":"השבתת חשבון","usr.enable":"הפעלת חשבון","usr.disabled":"מושבת","usr.youCant":"אי אפשר לשנות את התפקיד של עצמך.","grid.rowsPerPage":"שורות בעמוד","grid.info":"{from}–{to} מתוך {count}","grid.prev":"עמוד קודם","grid.next":"עמוד הבא","grid.page":"עמוד {n}","grid.empty":"לא נמצא אף אחד.","grid.asc":"סדר עולה","grid.desc":"סדר יורד","cal.title":"לוח שנה","cal.week":"שבוע {from} – {to}","cal.today":"היום","cal.system":"מערכת","cal.empty":"אין השבתות מתוכננות השבוע.","cal.overlaps":"חפיפות השבוע","cal.overlapLine":"{target}: “{a}” ו“{b}”","cal.prev":"שבוע קודם","cal.next":"שבוע הבא","cal.viewWeek":"שבוע","cal.viewMonth":"חודש","cal.prevMonth":"חודש קודם","cal.nextMonth":"חודש הבא","cal.emptyMonth":"אין השבתות מתוכננות החודש.","cal.emptyDay":"אין השבתות מתוכננות ביום זה.","cal.overlapsMonth":"חפיפות החודש","cal.overlapDay":"חפיפה","cal.more":"+{n} נוספות","dur.m":"{n} ד׳","dur.h":"{n} ש׳","dur.hm":"{h} ש׳ {m} ד׳","dur.d":"{n} ימים","lead.min_one":"דקה","lead.min_other":"{n} דק׳","lead.hour_one":"שעה","lead.hour_other":"{n} שעות","lead.day_one":"יום","lead.day_other":"{n} ימים","lead.week_one":"שבוע","lead.week_other":"{n} שבועות"}}
+const V = {theme:'light',split:false,shell:({nav,plan,badge,avatar,inner})=>`<div class="frame"><header class="top"><a href="#" class="word" data-go="home">${t('app')}</a><nav class="mainnav">${nav}</nav><div class="right">${badge}${plan}${avatar}</div></header><main class="view">${inner}</main></div>`}
+/* Shared prototype engine for Downtime v3 mocks. MSG + V are injected by build. */
+const S = {
+  screen: 'home', role: 'admin', lang: 'en', theme: V.theme, id: 'd1', tab: 'upcoming', q: '', sys: '', tag: '',
+  cal: 'month', calMonth: 11, sheet: null, login: 'ad', loginStep: 1, loginErr: '', ap: 'ask', apCase: 'approver',
+  apReason: false, set: 'password', grp: null, formMode: 'new', menu: null, decided: {}, toast: '', filters: false,
+}
+const ROOT = document.getElementById('app')
+const NOW = new Date(2026, 11, 17, 9, 40)
+const D = (m, d, h, mi = 0) => new Date(2026, m, d, h, mi)
+
+/* ---------------- i18n ---------------- */
+function t(k, v = {}) {
+  let s = (MSG[S.lang] && MSG[S.lang][k]) ?? MSG.en[k] ?? k
+  return s.replace(/\{(\w+)\}/g, (_, x) => (v[x] ?? ''))
+}
+const tn = (b, n, v = {}) => t(b + (n === 1 ? '_one' : '_other'), { n, ...v })
+const L = (p) => (Array.isArray(p) ? p[S.lang === 'he' ? 1 : 0] : p)
+const loc = () => (S.lang === 'he' ? 'he-IL' : 'en-GB')
+const fd = (d, o) => d.toLocaleDateString(loc(), o)
+const hm = (d) => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+const dayLabel = (d) => {
+  const diff = Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date(NOW).setHours(0, 0, 0, 0)) / 864e5)
+  if (diff === 0) return S.lang === 'he' ? 'היום' : 'Today'
+  if (diff === 1) return S.lang === 'he' ? 'מחר' : 'Tomorrow'
+  if (diff === -1) return S.lang === 'he' ? 'אתמול' : 'Yesterday'
+  return fd(d, { weekday: 'short', day: 'numeric', month: 'short' })
+}
+function dur(min) {
+  const h = Math.floor(min / 60), m = min % 60
+  if (min >= 1440 && min % 1440 === 0) return t('dur.d', { n: min / 1440 })
+  if (!h) return t('dur.m', { n: m })
+  return m ? t('dur.hm', { h, m }) : t('dur.h', { n: h })
+}
+function rel(d) {
+  const ms = d - NOW, past = ms < 0, a = Math.abs(ms) / 6e4
+  let n, u
+  if (a < 60) { n = Math.round(a); u = S.lang === 'he' ? 'דקות' : (n === 1 ? 'minute' : 'minutes') }
+  else if (a < 1440) { n = Math.round(a / 60); u = S.lang === 'he' ? (n === 1 ? 'שעה' : 'שעות') : (n === 1 ? 'hour' : 'hours') }
+  else { n = Math.round(a / 1440); u = S.lang === 'he' ? (n === 1 ? 'יום' : 'ימים') : (n === 1 ? 'day' : 'days') }
+  if (S.lang === 'he') return past ? `לפני ${n} ${u}` : `בעוד ${n} ${u}`
+  return past ? `${n} ${u} ago` : `in ${n} ${u}`
+}
+const range = (d) => d.start
+  ? `${dayLabel(d.start)} · <bdi dir="ltr">${hm(d.start)}–${hm(d.end)}</bdi>`
+  : t('common.tbd')
+
+/* ---------------- data ---------------- */
+const P = {
+  noa: ['Noa Cohen', 'נועה כהן', 'noa.cohen@corp.local', 'ad', '2h'],
+  avi: ['Avi Mizrahi', 'אבי מזרחי', 'avi.mizrahi@corp.local', 'ad', '1d'],
+  dana: ['Dana Levi', 'דנה לוי', 'dana.levi@corp.local', 'ad', '5m'],
+  yossi: ['Yossi Peretz', 'יוסי פרץ', 'yossi.peretz@corp.local', 'directory', '3d'],
+  maya: ['Maya Friedman', 'מאיה פרידמן', 'maya.f@corp.local', 'local', '6h'],
+  eli: ['Eli Ben-David', 'אלי בן דוד', 'eli.bd@corp.local', 'ad', null],
+  rina: ['Rina Katz', 'רינה כץ', 'rina.katz@corp.local', 'directory', '12d'],
+  tom: ['Tom Shapiro', 'תום שפירא', 'tom.shapiro@vendor.io', 'directory', null],
+}
+const ROLES = { noa: 'admin', dana: 'admin', avi: 'user', yossi: 'user', maya: 'viewer', eli: 'user', rina: 'user', tom: 'user' }
+const ME = 'noa'
+const pn = (id) => L(P[id])
+const first = (id) => pn(id).split(' ')[0]
+const GROUPS = [
+  { id: 'dba', n: ['DBA team', 'צוות DBA'], members: ['avi', 'eli', 'rina'], outlook: null },
+  { id: 'net', n: ['Network ops', 'תפעול רשת'], members: ['yossi', 'tom', 'avi', 'noa'], outlook: 'netops@corp.local', synced: D(11, 17, 9, 0) },
+  { id: 'help', n: ['Helpdesk', 'מוקד תמיכה'], members: ['maya', 'rina'], outlook: null },
+]
+let SEV = [
+  { en: 'Critical', he: 'קריטי', c: '#b23a3a', used: true },
+  { en: 'High', he: 'גבוה', c: '#c76a2b', used: true },
+  { en: 'Medium', he: 'בינוני', c: '#b8952e', used: true },
+  { en: 'Low', he: 'נמוך', c: '#6f8a5a', used: false },
+]
+const sevName = (i) => (S.lang === 'he' ? SEV[i].he : SEV[i].en)
+const SYSTEMS = [['Core DB cluster', 'אשכול מסד נתונים ראשי'], ['Billing API', 'API חיובים'], ['Mail relay', 'שרת דואר יוצא'], ['VPN', 'VPN'], ['Office Wi-Fi', 'Wi‑Fi משרדי'], ['SAN storage', 'אחסון SAN'], ['HR portal', 'פורטל משאבי אנוש'], ['Print server', 'שרת הדפסות'], ['Backup', 'גיבוי'], ['Intranet search', 'חיפוש באינטראנט']]
+const TAGS = ['patching', 'network', 'db', 'vendor', 'security']
+
+const A = (p, st, via, extra = {}) => ({ p, st, via, emailed: extra.emailed || '2d', ...extra })
+const DT = [
+  { id: 'd1', status: 'pending', n: ['Core DB cluster patching', 'עדכון אשכול מסד הנתונים הראשי'], start: D(11, 19, 22), end: D(11, 20, 2), by: 'dana', contact: 'avi', rollback: 45, tags: ['patching', 'db'],
+    purpose: ['Apply the December security patches to all four database nodes, one at a time, and restart the cluster manager.', 'התקנת עדכוני האבטחה של דצמבר על ארבעת שרתי מסד הנתונים, אחד אחרי השני, והפעלה מחדש של מנהל האשכול.'],
+    meaning: ['Billing and the customer portal will be read-only. Logins keep working. Nightly reports start an hour late.', 'החיובים ופורטל הלקוחות יהיו לקריאה בלבד. ההתחברות ממשיכה לעבוד. הדוחות הליליים יתחילו באיחור של שעה.'],
+    systems: [{ s: 0, sev: 0, note: ['failover to secondary', 'מעבר לשרת המשני'] }, { s: 1, sev: 1, note: ['read-only', 'קריאה בלבד'], overlap: 'd4' }],
+    approvers: [A('noa', 'pending', null), A('avi', 'approved', 'email'), A('yossi', 'approved', 'manual', { by: 'dana', how: 'phone' }), { group: 'dba', items: [A('eli', 'pending', null, { never: true }), A('rina', 'pending', null)] }],
+    informed: ['maya', 'tom', { group: 'help' }],
+    act: [['ev.created', { actor: 'dana' }, D(11, 15, 11, 2)], ['ev.approved', { subject: 'avi' }, D(11, 15, 13, 40)], ['ev.recorded', { actor: 'dana', subject: 'yossi', answer: 'pstate.approved' }, D(11, 16, 9, 5), ['ev.recorded_how', { how: 'how.phone' }]], ['ev.comment', { actor: 'avi' }, D(11, 16, 16, 20), ['“Node 3 first, it has the oldest kernel.”', '"קודם שרת 3, יש לו את הקרנל הכי ישן."']], ['ev.reminded', { actor: 'dana' }, D(11, 17, 8, 0)]] },
+  { id: 'd2', status: 'attention', att: 'declined', n: ['Mail relay certificate renewal', 'חידוש תעודה לשרת הדואר היוצא'], start: D(11, 22, 20), end: D(11, 22, 21), by: 'noa', contact: 'yossi', rollback: 15, tags: ['security'],
+    purpose: ['Replace the expiring TLS certificate on both mail relays.', 'החלפת תעודת ה‑TLS שעומדת לפוג בשני שרתי הדואר.'],
+    meaning: ['Outgoing mail is queued for up to an hour, then sent.', 'דואר יוצא ימתין בתור עד שעה ואז יישלח.'],
+    systems: [{ s: 2, sev: 2, note: ['mail queued', 'הדואר ממתין בתור'] }],
+    approvers: [A('avi', 'rejected', 'email', { reason: ['Month-end billing run that night', 'ריצת חיובי סוף חודש באותו לילה'] }), A('eli', 'approved', 'app')],
+    informed: ['rina'],
+    act: [['ev.created', { actor: 'noa' }, D(11, 14, 10)], ['ev.approved', { subject: 'eli' }, D(11, 14, 15)], ['ev.declined', { subject: 'avi' }, D(11, 16, 18, 2)], ['ev.decline_reason', { subject: 'avi' }, D(11, 16, 18, 3), ['“Month-end billing run that night”', '"ריצת חיובי סוף חודש באותו לילה"']]] },
+  { id: 'd3', status: 'attention', att: 'unapproved', n: ['VPN concentrator firmware', 'קושחה לרכז ה‑VPN'], start: D(11, 17, 6), end: D(11, 17, 7, 30), by: 'dana', contact: 'tom', rollback: 30, tags: ['network', 'vendor'],
+    purpose: ['Vendor firmware 9.4 fixes the session drop bug.', 'קושחה 9.4 של היצרן מתקנת את באג ניתוק החיבורים.'],
+    meaning: ['Remote users are disconnected twice for about five minutes.', 'משתמשים מרוחקים ינותקו פעמיים לכחמש דקות.'],
+    systems: [{ s: 3, sev: 1, note: ['' , ''] }],
+    approvers: [A('yossi', 'approved', 'email'), A('tom', 'pending', null, { never: true, emailed: '4d' }), A('rina', 'pending', null)],
+    informed: [{ group: 'net' }],
+    act: [['ev.created', { actor: 'dana' }, D(11, 12, 9)], ['ev.approved', { subject: 'yossi' }, D(11, 13, 8)], ['ev.attention', {}, D(11, 17, 6)]] },
+  { id: 'd4', status: 'approved', n: ['Billing API release 4.2', 'גרסת API חיובים 4.2'], start: D(11, 20, 1), end: D(11, 20, 3), by: 'noa', contact: 'noa', rollback: 20, tags: ['db'],
+    purpose: ['Release 4.2 with the new invoice numbering.', 'הפצת גרסה 4.2 עם מספור החשבוניות החדש.'],
+    meaning: ['Invoices can’t be created for two hours.', 'לא ניתן להפיק חשבוניות במשך שעתיים.'],
+    systems: [{ s: 1, sev: 1, note: ['', ''], overlap: 'd1' }],
+    approvers: [A('avi', 'approved', 'email'), A('dana', 'approved', 'app'), A('eli', 'approved', 'manual', { by: 'noa', how: 'in_person' })],
+    informed: ['maya'],
+    act: [['ev.created', { actor: 'noa' }, D(11, 10, 12)], ['ev.approved_all', {}, D(11, 12, 17)]] },
+  { id: 'd5', status: 'started', n: ['Office Wi‑Fi controller upgrade', 'שדרוג בקר ה‑Wi‑Fi המשרדי'], start: D(11, 17, 8, 30), end: D(11, 17, 11), by: 'dana', contact: 'yossi', rollback: 30, tags: ['network'],
+    purpose: ['Move both controllers to the supported release.', 'העברת שני הבקרים לגרסה הנתמכת.'],
+    meaning: ['Wi‑Fi on floors 2–4 drops for a few minutes at a time. Wired desks are fine.', 'ה‑Wi‑Fi בקומות 2–4 ינותק לכמה דקות בכל פעם. עמדות קוויות לא מושפעות.'],
+    systems: [{ s: 4, sev: 2, note: ['floors 2–4', 'קומות 2–4'] }],
+    approvers: [A('noa', 'approved', 'app'), A('yossi', 'approved', 'email')],
+    informed: [{ group: 'help' }],
+    act: [['ev.created', { actor: 'dana' }, D(11, 11, 9)], ['ev.approved_all', {}, D(11, 12, 10)], ['ev.started', {}, D(11, 17, 8, 30)]] },
+  { id: 'd6', status: 'finished', n: ['SAN storage firmware', 'קושחה לאחסון SAN'], start: D(11, 14, 23), end: D(11, 15, 3), by: 'noa', contact: 'eli', rollback: 60, tags: ['vendor'],
+    purpose: ['Controller firmware update recommended by the vendor.', 'עדכון קושחת בקר לפי המלצת היצרן.'],
+    meaning: ['Virtual machines pause for up to 30 seconds per controller.', 'מכונות וירטואליות ייעצרו עד 30 שניות לכל בקר.'],
+    systems: [{ s: 5, sev: 0, note: ['one controller at a time', 'בקר אחד בכל פעם'] }],
+    approvers: [A('avi', 'approved', 'email'), A('noa', 'approved', 'app')], informed: ['dana'],
+    handoff: ['Both controllers on 7.1.3. Path failover took 12 s. Vendor ticket #4471 closed. No follow-up.', 'שני הבקרים על 7.1.3. מעבר הנתיבים לקח 12 שניות. קריאה 4471 ליצרן נסגרה. אין משימות המשך.'],
+    act: [['ev.created', { actor: 'noa' }, D(11, 8, 9)], ['ev.started', {}, D(11, 14, 23)], ['ev.finished', {}, D(11, 15, 2, 50)], ['ev.handoff', { actor: 'noa' }, D(11, 15, 8)]] },
+  { id: 'd7', status: 'postponed', n: ['HR portal migration', 'העברת פורטל משאבי אנוש'], start: null, end: null, by: 'dana', contact: 'rina', rollback: 120, tags: ['vendor'],
+    purpose: ['Move the HR portal to the new hosting.', 'העברת פורטל משאבי האנוש לאירוח החדש.'], meaning: ['Payslips are unavailable for one evening.', 'תלושי שכר לא יהיו זמינים לערב אחד.'],
+    systems: [{ s: 6, sev: 2, note: ['', ''] }], approvers: [A('rina', 'pending', null), A('avi', 'pending', null)], informed: [],
+    act: [['ev.created', { actor: 'dana' }, D(11, 2, 9)], ['ev.postponed', { actor: 'dana' }, D(11, 9, 14)]] },
+  { id: 'd8', status: 'cancelled', n: ['Print server decommission', 'השבתת שרת ההדפסות'], start: D(11, 18, 18), end: D(11, 18, 19), by: 'noa', contact: 'maya', rollback: 0, tags: [],
+    purpose: ['Retire the old print server.', 'הוצאת שרת ההדפסות הישן משימוש.'], meaning: ['Floor 1 printers move to the new queue.', 'מדפסות קומה 1 יעברו לתור החדש.'],
+    systems: [{ s: 7, sev: 3, note: ['', ''] }], approvers: [A('maya', 'approved', 'email')], informed: [],
+    act: [['ev.created', { actor: 'noa' }, D(11, 5, 9)], ['ev.cancelled', { actor: 'noa' }, D(11, 16, 10)]] },
+  { id: 'd9', status: 'draft', n: ['Backup window change', 'שינוי חלון הגיבוי'], start: D(0 + 12, 5, 21), end: D(12, 5, 23), by: 'noa', contact: 'eli', rollback: 0, tags: [],
+    purpose: ['Move nightly backups an hour earlier.', 'הקדמת הגיבויים הליליים בשעה.'], meaning: ['Nothing visible to users.', 'אין השפעה גלויה למשתמשים.'],
+    systems: [{ s: 8, sev: 3, note: ['', ''] }], approvers: [A('eli', 'pending', null, { emailed: null })], informed: [], act: [['ev.drafted', { actor: 'noa' }, D(11, 17, 9, 12)]] },
+  { id: 'd10', status: 'pending', n: ['Intranet search reindex', 'בנייה מחדש של אינדקס החיפוש באינטראנט'], start: D(11, 28, 6), end: D(11, 28, 7, 30), by: 'dana', contact: 'dana', rollback: 0, tags: [],
+    purpose: ['Rebuild the search index after the schema change.', 'בנייה מחדש של האינדקס אחרי שינוי הסכמה.'], meaning: ['New pages won’t show in search until it finishes.', 'דפים חדשים לא יופיעו בחיפוש עד הסיום.'],
+    systems: [{ s: 9, sev: 3, note: ['', ''] }], approvers: [A('eli', 'approved', 'app'), A('avi', 'pending', null)], informed: ['noa'],
+    act: [['ev.created', { actor: 'dana' }, D(11, 16, 12)], ['ev.approved', { subject: 'eli' }, D(11, 16, 15)]] },
+]
+DT.find((d) => d.id === 'd9').start = D(12, 5, 21); DT.find((d) => d.id === 'd9').end = D(12, 5, 23)
+DT.find((d) => d.id === 'd8').cancelReason = ['Replaced by the new print service rollout', 'הוחלף בפריסת שירות ההדפסה החדש']
+const byId = (id) => DT.find((d) => d.id === id)
+const flatApprovers = (d) => d.approvers.flatMap((a) => (a.group ? a.items : [a]))
+const counts = (d) => { const f = flatApprovers(d); return { ok: f.filter((a) => a.st === 'approved').length, of: f.length, no: f.filter((a) => a.st === 'rejected').length } }
+const myApproval = (d) => flatApprovers(d).find((a) => a.p === ME)
+const involved = (d) => d.by === ME || flatApprovers(d).some((a) => a.p === ME) || d.informed.some((x) => x === ME || (x.group && GROUPS.find((g) => g.id === x.group).members.includes(ME)))
+const visible = () => DT.filter((d) => (S.role === 'user' ? involved(d) && d.status !== 'draft' : S.role === 'viewer' ? d.status !== 'draft' : true))
+const admin = () => S.role === 'admin'
+const statusLabel = (d) => (d.status === 'attention' ? `${t('status.attention')} · ${t(d.att === 'declined' ? 'attention.declined' : 'attention.unapproved')}` : t('status.' + d.status))
+const waitingMe = () => visible().filter((d) => ['pending', 'attention'].includes(d.status) && myApproval(d)?.st === 'pending' && S.role !== 'viewer')
+
+/* ---------------- helpers ---------------- */
+const esc = (s) => String(s)
+const go = (screen, extra = {}) => { Object.assign(S, { screen, menu: null, sheet: null }, extra); render(true); if (!extra.keepScroll) window.scrollTo({ top: 0 }) }
+const dot = (d) => `<i class="sdot s-${d.status}" aria-hidden="true"></i>`
+const sevDot = (i) => `<i class="sev" style="--c:${SEV[i].c}" aria-hidden="true"></i>`
+function toast(msg) { S.toast = msg; const el = document.getElementById('toast'); if (el) { el.textContent = msg; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2600) } }
+
+/* ---------------- shell ---------------- */
+function navItems() {
+  return [['home', 'nav.downtimes'], ['calendar', 'nav.calendar'], ...(admin() ? [['groups', 'nav.groups'], ['users', 'nav.users']] : [])]
+}
+function accountMenu() {
+  return `<div class="menu ${S.menu === 'acct' ? 'open' : ''}" role="menu">
+    <div class="menu-h">${pn(ME)}<small>${P[ME][2]}</small></div>
+    <button role="menuitem" data-go="settings">${t('nav.settings')}</button>
+    <button role="menuitem" data-act="theme">${t('nav.theme')}</button>
+    <button role="menuitem" data-act="lang">${S.lang === 'he' ? 'English' : 'עברית'}</button>
+    <button role="menuitem" data-go="login">${t('nav.logout')}</button></div>`
+}
+function shell(inner) {
+  const nav = navItems().map(([s, k]) => `<a href="#" class="nav ${S.screen === s || (s === 'home' && S.screen === 'detail') ? 'on' : ''}" data-go="${s}">${t(k)}</a>`).join('')
+  const plan = admin() ? `<button class="btn primary plan" data-act="plan"><span class="plus" aria-hidden="true">+</span><span class="pl">${t('nav.plan')}</span></button>` : ''
+  const badge = S.role === 'viewer' ? `<span class="badge">${t('role.viewerBadge')}</span>` : ''
+  const avatar = `<div class="acct"><button class="avatar" data-act="acct" aria-haspopup="menu" aria-label="${t('nav.settings')}">${initials(ME)}</button>${accountMenu()}</div>`
+  return V.shell({ nav, plan, badge, avatar, inner })
+}
+const initials = (id) => pn(id).split(' ').map((w) => w[0]).join('').slice(0, 2)
+
+/* ---------------- screens ---------------- */
+function greeting() { const h = NOW.getHours(); return t(h < 12 ? 'dash.morning' : h < 18 ? 'dash.afternoon' : 'dash.evening', { name: first(ME) }) }
+
+function rowHTML(d, opts = {}) {
+  const c = counts(d)
+  const meta = []
+  if (c.of && !['draft', 'cancelled'].includes(d.status)) meta.push(t('dash.approvedCount', { ok: c.ok, of: c.of }))
+  if (c.no) meta.push(`<span class="neg">${t('dash.declinedCount', { n: c.no })}</span>`)
+  const relTxt = d.status === 'started' ? t('dash.endsRel', { rel: rel(d.end) }) : d.start && d.start > NOW && !['cancelled'].includes(d.status) ? t('dash.startsRel', { rel: rel(d.start) }) : ''
+  const sel = V.split && S.id === d.id && S.screen === 'home' ? ' sel' : ''
+  return `<li><a href="#" class="row st-${d.status}${sel}" data-open="${d.id}">
+    ${dot(d)}<span class="r-main"><b class="r-name">${L(d.n)}</b>
+    <span class="r-when">${range(d)}</span></span>
+    <span class="r-side"><span class="r-status">${statusLabel(d)}</span><span class="r-meta">${[...meta, relTxt].filter(Boolean).join(' · ')}</span></span></a></li>`
+}
+
+function listFiltered() {
+  let l = visible()
+  const tb = S.tab
+  if (tb === 'upcoming') l = l.filter((d) => ['pending', 'approved', 'attention', 'postponed'].includes(d.status))
+  if (tb === 'started') l = l.filter((d) => d.status === 'started')
+  if (tb === 'past') l = l.filter((d) => ['finished', 'cancelled'].includes(d.status))
+  if (tb === 'drafts') l = l.filter((d) => d.status === 'draft')
+  if (S.sys) l = l.filter((d) => d.systems.some((s) => String(s.s) === S.sys))
+  if (S.tag) l = l.filter((d) => d.tags.includes(S.tag))
+  if (S.q) { const q = S.q.toLowerCase(); l = l.filter((d) => (L(d.n) + d.systems.map((s) => L(SYSTEMS[s.s])).join(' ') + d.tags.join(' ')).toLowerCase().includes(q)) }
+  return l.sort((a, b) => (a.start || 9e15) - (b.start || 9e15))
+}
+
+function needsYou() {
+  const out = []
+  if (admin()) {
+    const att = visible().filter((d) => d.status === 'attention')
+    if (att.length) out.push(`<section class="needs"><h2 class="eyebrow acc">${t('dash.attentionTitle')}</h2><ul class="cards">${att.map((d) => {
+      const c = counts(d), who = flatApprovers(d).filter((a) => a.st === 'rejected').map((a) => pn(a.p)).join(', ')
+      return `<li><a href="#" class="need" data-open="${d.id}"><b>${L(d.n)}</b><span>${d.att === 'declined' ? t('dash.declinedBy', { who }) : t('dash.unapprovedText', { ok: c.ok, of: c.of })}</span><span class="when">${range(d)}</span></a></li>`
+    }).join('')}</ul></section>`)
+  }
+  const mine = waitingMe()
+  if (mine.length) out.push(`<section class="needs"><h2 class="eyebrow">${t('dash.yourApproval')}</h2><ul class="cards">${mine.map((d) => `<li><a href="#" class="need mine" data-open="${d.id}"><b>${L(d.n)}</b><span>${t('dash.requestedBy', { name: pn(d.by) })}</span><span class="when">${range(d)}</span></a></li>`).join('')}</ul></section>`)
+  return out.join('')
+}
+
+function listBlock() {
+  const tabs = (admin() ? ['upcoming', 'started', 'past', 'drafts', 'all'] : ['upcoming', 'started', 'past', 'all'])
+    .map((k) => `<button role="tab" aria-selected="${S.tab === k}" class="tab ${S.tab === k ? 'on' : ''}" data-tab="${k}">${t('dash.tab.' + k)}</button>`).join('')
+  const usedSys = [...new Set(visible().flatMap((d) => d.systems.map((s) => s.s)))]
+  const l = listFiltered()
+  const active = (S.sys ? 1 : 0) + (S.tag ? 1 : 0)
+  return `<section class="list">
+    <div class="tabs" role="tablist">${tabs}</div>
+    <div class="tools">
+      <label class="search"><span class="sr">${t('common.search')}</span><input id="q" type="search" value="${S.q}" placeholder="${t('dash.searchPh')}"></label>
+      <button class="link ftoggle ${active ? 'on' : ''}" data-act="filters" aria-expanded="${S.filters}">${S.lang === 'he' ? 'סינון' : 'Filter'}${active ? ` · ${active}` : ''}</button>
+    </div>
+    <div class="filters ${S.filters ? 'open' : ''}">
+      <select id="fsys"><option value="">${t('dash.allSystems')}</option>${usedSys.map((s) => `<option value="${s}" ${S.sys === String(s) ? 'selected' : ''}>${L(SYSTEMS[s])}</option>`).join('')}</select>
+      <select id="ftag"><option value="">${t('dash.allTags')}</option>${TAGS.map((s) => `<option ${S.tag === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
+    </div>
+    ${l.length ? `<ol class="rows">${l.map((d) => rowHTML(d)).join('')}</ol>` : `<div class="empty"><p>${t('dash.empty')}</p>${admin() ? `<small>${t('dash.emptyHint')}</small>` : ''}</div>`}
+  </section>`
+}
+
+function home() {
+  const v = visible()
+  const n = (s) => v.filter((d) => d.status === s).length
+  const mine = waitingMe().length
+  const head = `<header class="greet"><h1>${greeting()}</h1>
+    <p class="summary">${t('dash.summary', { started: n('started'), attention: n('attention'), pending: n('pending') })}</p>
+    <p class="mine ${mine ? 'acc' : ''}">${mine ? tn('dash.mySummary', mine) : t('dash.myNone')}</p></header>`
+  if (V.split) {
+    if (!visible().find((d) => d.id === S.id)) S.id = (waitingMe()[0] || listFiltered()[0] || {}).id
+    return `<div class="split"><div class="pane-a">${head}${needsYou()}${listBlock()}</div><div class="pane-b" aria-live="polite">${S.id ? detailBody(byId(S.id), true) : ''}</div></div>`
+  }
+  return `<div class="page home">${head}${needsYou()}${listBlock()}</div>`
+}
+
+/* ---- detail ---- */
+function personRow(a) {
+  const stK = { pending: 'pstate.pending', approved: 'pstate.approved', rejected: 'pstate.rejected' }[a.st]
+  const via = a.st !== 'pending' ? (a.via === 'manual' ? t('pvia.manual', { name: pn(a.by) }) + (a.how ? ` · ${t('how.' + a.how)}` : '') : t('pvia.' + a.via)) : (a.emailed ? t('p.emailed', { rel: rel(new Date(NOW - parseInt(a.emailed) * 864e5)) }) : '')
+  const extra = [via, a.never ? `<span class="warn">${t('p.neverSignedIn')}</span>` : ''].filter(Boolean).join(' · ')
+  const rec = admin() && a.st === 'pending' ? `<button class="link sm" data-sheet="record" data-p="${a.p}">${t('act.record')}</button>` : ''
+  return `<li class="person"><span class="av">${initials(a.p)}</span><span class="pm"><b>${pn(a.p)}${a.p === ME ? ` <small>(${t('common.you')})</small>` : ''}</b><small>${extra}</small>${a.reason ? `<q>${L(a.reason)}</q>` : ''}</span><span class="pst ps-${a.st}">${t(stK)}</span>${rec}</li>`
+}
+function approvalsBlock(d) {
+  if (!d.approvers.length) return `<p class="muted">${t('detail.noApprovers')}</p>`
+  return `<ul class="people">${d.approvers.map((a) => a.group ? `<li class="grp"><details><summary>${t('detail.groupExpand', { group: L(GROUPS.find((g) => g.id === a.group).n), n: a.items.length })} <small>${t('detail.asOfAdded')}</small></summary><ul class="people">${a.items.map(personRow).join('')}</ul></details></li>` : personRow(a)).join('')}</ul>`
+}
+function informedBlock(d) {
+  if (!d.informed.length) return `<p class="muted">${t('common.none')}</p>`
+  return `<ul class="chips">${d.informed.map((x) => x.group ? `<li class="chip">${t('pp.group', { name: L(GROUPS.find((g) => g.id === x.group).n), n: GROUPS.find((g) => g.id === x.group).members.length })}</li>` : `<li class="chip">${pn(x)}</li>`).join('')}</ul>`
+}
+function activityBlock(d) {
+  const items = d.act.slice().reverse().map(([k, v, at, extra]) => {
+    const vv = {}; for (const [a, b] of Object.entries(v)) vv[a] = (a === 'answer' || a === 'how') ? t(b) : P[b] ? pn(b) : b
+    let txt = t(k, vv); let sub = ''
+    if (k === 'ev.comment') { txt = `<b>${vv.actor}</b>`; sub = L(extra) }
+    else if (Array.isArray(extra) && typeof extra[1] === 'object') sub = t(extra[0], { how: t(extra[1].how) })
+    else if (extra) sub = L(extra)
+    return `<li><span class="a-t">${txt}${sub ? `<small>${sub}</small>` : ''}</span><time>${dayLabel(at)} <bdi dir="ltr">${hm(at)}</bdi></time></li>`
+  }).join('')
+  const box = S.role !== 'viewer' ? `<form class="comment" data-form="comment"><input placeholder="${t('detail.commentPh')}" aria-label="${t('detail.commentPh')}"><button class="btn">${t('detail.post')}</button></form>` : ''
+  return `${box}<ol class="feed">${items}</ol>`
+}
+function decisionBox(d) {
+  const me = myApproval(d)
+  if (!me || S.role === 'viewer' || !['pending', 'attention', 'approved'].includes(d.status)) return ''
+  const st = S.decided[d.id] ?? (me.st === 'pending' ? null : me.st)
+  if (!st) return `<section class="decide"><h2>${t('detail.canGoAhead')}</h2><p class="muted">${t('dash.requestedBy', { name: pn(d.by) })}</p>
+    <div class="btns"><button class="btn primary" data-decide="approved">${t('act.approve')}</button><button class="btn" data-decide="rejected">${t('act.decline')}</button></div></section>`
+  return `<section class="decide done"><p>${t('detail.yourDecision', { answer: t(st === 'approved' ? 'pstate.approved' : 'pstate.rejected') })} <button class="link" data-decide="">${t('detail.changeAnswer')}</button></p>
+    ${st === 'rejected' ? `<form class="reason" data-form="reason"><input placeholder="${t('detail.reasonPh')}" aria-label="${t('detail.reasonPh')}"><button class="btn">${t('detail.addReason')}</button></form>` : ''}</section>`
+}
+function attentionPanel(d) {
+  if (d.status !== 'attention' || !admin()) return ''
+  if (d.att === 'declined') return `<section class="attn"><h2>${t('detail.attentionDeclined')}</h2><div class="choices">
+    <button class="choice" data-act="goahead"><b>${t('act.goAhead')}</b></button>
+    <button class="choice" data-sheet="reschedule"><b>${t('act.reschedule')}</b></button>
+    <button class="choice" data-sheet="swap"><b>${t('act.swap')}</b></button>
+    <button class="choice danger" data-sheet="cancel"><b>${t('act.cancelDowntime')}</b></button></div></section>`
+  return `<section class="attn"><h2>${t('detail.attentionUnapproved')}</h2><div class="choices">
+    <button class="choice" data-act="goahead"><b>${t('act.startAnyway')}</b></button>
+    <button class="choice" data-sheet="reschedule"><b>${t('act.reschedule')}</b></button>
+    <button class="choice" data-sheet="remind"><b>${t('act.remindAll')}</b></button>
+    <button class="choice danger" data-sheet="cancel"><b>${t('act.cancelDowntime')}</b></button></div></section>`
+}
+function adminBar(d) {
+  if (!admin()) return ''
+  const primary = d.status === 'draft' ? `<button class="btn primary" data-act="publish">${t('act.publish')}</button>`
+    : ['pending', 'attention'].includes(d.status) ? `<button class="btn" data-act="remind">${t('act.remindAll')}</button>` : ''
+  const items = [
+    ['edit', 'common.edit'], ['duplicate', 'act.duplicate'],
+    ...(d.status !== 'draft' && !['finished', 'cancelled'].includes(d.status) ? [['again', 'act.sendAgain'], ['record', 'act.record'], ['reschedule', 'act.reschedule'], ['postpone', 'act.postpone'], ['swap', 'act.swap']] : []),
+    ...(!['finished', 'cancelled', 'draft'].includes(d.status) ? [['cancel', 'act.cancelDowntime']] : []),
+    ['delete', 'act.delete'],
+  ]
+  return `<div class="adminbar">${primary}<button class="btn" data-act="edit">${t('common.edit')}</button>
+    <div class="acct"><button class="btn ghost" data-act="more" aria-haspopup="menu">${t('act.more')} <span aria-hidden="true">⋯</span></button>
+    <div class="menu ${S.menu === 'more' ? 'open' : ''}" role="menu">${items.slice(1).map(([k, l]) => `<button role="menuitem" class="${['cancel', 'delete'].includes(k) ? 'danger' : ''}" data-sheet="${k}">${t(l)}</button>`).join('')}</div></div></div>`
+}
+function detailBody(d, inPane) {
+  if (!d) return ''
+  const c = counts(d)
+  const len = d.start ? dur((d.end - d.start) / 6e4) : ''
+  const rbBy = d.rollback && d.end ? hm(new Date(d.end - d.rollback * 6e4)) : null
+  const notes = []
+  if (d.status === 'draft') notes.push(`<p class="note">${t('detail.draftNote')}</p>`)
+  if (d.overridden) notes.push(`<p class="note">${t('detail.overridden')}</p>`)
+  if (d.status === 'cancelled' && d.cancelReason) notes.push(`<p class="note">${t('ev.cancelled', { actor: pn(d.by) })} — ${L(d.cancelReason)}</p>`)
+  const sys = d.systems.map((s) => {
+    const ov = s.overlap && byId(s.overlap)
+    return `<li>${sevDot(s.sev)}<span><b>${L(SYSTEMS[s.s])}</b> <small>${sevName(s.sev)}${L(s.note) ? ' · ' + L(s.note) : ''}</small>${ov ? `<em class="ovl">${t('detail.overlap', { target: L(SYSTEMS[s.s]), name: L(ov.n), when: dayLabel(ov.start) })}</em>` : ''}</span></li>`
+  }).join('')
+  return `<article class="detail ${inPane ? 'in-pane' : ''}">
+    ${inPane ? '' : `<a href="#" class="back" data-go="home">← ${t('detail.back')}</a>`}
+    <p class="d-status">${dot(d)} ${statusLabel(d)}</p>
+    <h1 class="d-title">${L(d.n)}</h1>
+    <p class="d-when">${d.start ? `${fd(d.start, { weekday: 'long', day: 'numeric', month: 'long' })} · <bdi dir="ltr">${hm(d.start)}–${hm(d.end)}</bdi> · ${len}` : t('common.tbd')}</p>
+    <p class="d-by muted">${t('detail.plannedBy', { name: pn(d.by) })}${c.of ? ' · ' + t('dash.approvedCount', { ok: c.ok, of: c.of }) : ''}</p>
+    ${adminBar(d)}
+    ${notes.join('')}
+    ${attentionPanel(d)}
+    ${decisionBox(d)}
+    <section class="prose"><h2 class="eyebrow">${t('detail.purpose')}</h2><p>${L(d.purpose)}</p>
+      <h2 class="eyebrow">${t('detail.meaning')}</h2><p>${L(d.meaning)}</p></section>
+    <dl class="facts">
+      <div><dt>${t('detail.contact')}</dt><dd>${pn(d.contact)}</dd></div>
+      <div><dt>${t('form.rollback')}</dt><dd>${d.rollback ? `${t('detail.rollback', { len: dur(d.rollback) })}${rbBy ? ` · ${t('detail.rollbackBy', { time: `<bdi dir="ltr">${rbBy}</bdi>` })}` : ''}` : t('form.rollbackNone')}</dd></div>
+      ${d.tags.length ? `<div><dt>${t('form.tags')}</dt><dd>${d.tags.map((x) => `<span class="tag">${x}</span>`).join(' ')}</dd></div>` : ''}
+    </dl>
+    <section><h2 class="eyebrow">${t('detail.whatsAffected')}</h2><ul class="systems">${sys}</ul></section>
+    <section><h2 class="eyebrow">${t('detail.approvals')} <small>${c.ok}/${c.of}</small></h2>${approvalsBlock(d)}</section>
+    <details class="disc"><summary><h2 class="eyebrow">${t('detail.informed')} <small>${d.informed.length}</small></h2></summary>${informedBlock(d)}</details>
+    ${d.status === 'finished' ? `<section class="handoff"><h2 class="eyebrow">${t('handoff.title')}</h2>${d.handoff ? `<p>${L(d.handoff)}</p>` : ''}${admin() ? `<details class="disc sm"><summary>${t('common.edit')}</summary><p class="muted">${t('handoff.hint')}</p><textarea rows="3">${L(d.handoff || '')}</textarea><button class="btn" data-act="saved">${t('handoff.save')}</button></details>` : ''}</section>` : ''}
+    <details class="disc" ${inPane ? '' : 'open'}><summary><h2 class="eyebrow">${t('detail.activity')}</h2></summary>${activityBlock(d)}</details>
+    ${inPane ? `<p><a href="#" class="link" data-open-full="${d.id}">${S.lang === 'he' ? 'פתיחה בעמוד מלא' : 'Open full page'} →</a></p>` : ''}
+  </article>`
+}
+function detail() { return `<div class="page detail-page">${detailBody(byId(S.id))}</div>` }
+
+/* ---- calendar ---- */
+function calendar() {
+  const m = S.calMonth, y = 2026 + (m > 11 ? 1 : 0), mm = m % 12
+  const firstDay = new Date(y, mm, 1), startW = (firstDay.getDay() + (S.lang === 'he' ? 0 : 6)) % 7
+  const days = new Date(y, mm + 1, 0).getDate()
+  const ev = visible().filter((d) => d.start && d.start.getMonth() === mm && d.start.getFullYear() === y)
+  const wd = [...Array(7)].map((_, i) => new Date(2026, 10, (S.lang === 'he' ? 1 : 2) + i).toLocaleDateString(loc(), { weekday: 'short' }))
+  const title = firstDay.toLocaleDateString(loc(), { month: 'long', year: 'numeric' })
+  const evHTML = (d) => `<a href="#" class="ev st-${d.status}" data-open="${d.id}" style="--c:${SEV[Math.min(...d.systems.map((s) => s.sev))].c}"><bdi dir="ltr">${hm(d.start)}</bdi> ${L(d.n)}</a>`
+  let body
+  if (S.cal === 'month') {
+    let cells = ''
+    for (let i = 0; i < startW; i++) cells += '<div class="cell blank"></div>'
+    for (let dd = 1; dd <= days; dd++) {
+      const list = ev.filter((d) => d.start.getDate() === dd)
+      const today = y === 2026 && mm === 11 && dd === 17
+      cells += `<div class="cell ${today ? 'today' : ''}"><span class="dn">${dd}</span>${list.slice(0, 2).map(evHTML).join('')}${list.length > 2 ? `<small>${t('cal.more', { n: list.length - 2 })}</small>` : ''}</div>`
+    }
+    body = ev.length ? `<div class="month"><div class="wd">${wd.map((w) => `<span>${w}</span>`).join('')}</div><div class="grid">${cells}</div></div>` : `<p class="empty">${t('cal.emptyMonth')}</p>`
+  } else {
+    const ws = D(11, 14 + (S.lang === 'he' ? -1 : 0), 0)
+    const wdays = [...Array(7)].map((_, i) => new Date(ws.getFullYear(), ws.getMonth(), ws.getDate() + i))
+    body = `<p class="muted">${t('cal.week', { from: fd(wdays[0], { day: 'numeric', month: 'short' }), to: fd(wdays[6], { day: 'numeric', month: 'short' }) })}</p><ol class="week">${wdays.map((wdd) => {
+      const list = visible().filter((d) => d.start && d.start.toDateString() === wdd.toDateString())
+      return `<li class="${wdd.toDateString() === NOW.toDateString() ? 'today' : ''}"><span class="wdl">${fd(wdd, { weekday: 'long', day: 'numeric' })}</span><div>${list.length ? list.map(evHTML).join('') : `<small class="muted">${t('cal.emptyDay')}</small>`}</div></li>`
+    }).join('')}</ol>`
+  }
+  const legend = `<div class="legend">${SEV.map((s, i) => `<span>${sevDot(i)} ${sevName(i)}</span>`).join('')}<span class="lg-d">${t('status.draft')}</span><span class="lg-c">${t('status.cancelled')}</span></div>`
+  const ovl = S.calMonth === 11 ? `<section class="ovls"><h2 class="eyebrow">${S.cal === 'month' ? t('cal.overlapsMonth') : t('cal.overlaps')}</h2><p>${t('cal.overlapLine', { target: L(SYSTEMS[1]), a: L(byId('d1').n), b: L(byId('d4').n) })}</p></section>` : ''
+  return `<div class="page cal"><header class="pagehead"><h1>${t('cal.title')}</h1>
+    <div class="calbar"><div class="seg"><button class="${S.cal === 'month' ? 'on' : ''}" data-cal="month">${t('cal.viewMonth')}</button><button class="${S.cal === 'week' ? 'on' : ''}" data-cal="week">${t('cal.viewWeek')}</button></div>
+    ${S.cal === 'month' ? `<div class="mnav"><button class="icon" data-mon="-1" aria-label="${t('cal.prevMonth')}"><span class="flip">‹</span></button><b>${title}</b><button class="icon" data-mon="1" aria-label="${t('cal.nextMonth')}"><span class="flip">›</span></button><button class="link" data-mon="0">${t('cal.today')}</button></div>` : ''}</div></header>
+    ${body}${legend}${ovl}</div>`
+}
+
+/* ---- form ---- */
+function personChip(id, list) { return `<li class="chip">${pn(id)}${id === 'tom' ? ` <small class="new">${t('common.new')}</small>` : ''}<button class="x" aria-label="${t('common.remove')}">×</button></li>` }
+function form() {
+  const d = S.formMode === 'new' ? null : byId(S.id)
+  const title = S.formMode === 'new' ? t('form.newTitle') : S.formMode === 'copy' ? t('form.copyTitle') : t('form.editTitle')
+  const v = (x) => (d ? x : '')
+  const start = d?.start || D(11, 24, 22), end = d?.end || D(11, 25, 0)
+  const iso = (x) => `2026-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}T${hm(x)}`
+  const sys = d ? d.systems : [{ s: 0, sev: 0, note: ['', ''] }]
+  return `<div class="page form"><a href="#" class="back" data-go="${d ? 'detail' : 'home'}">← ${t('common.back')}</a>
+  <header class="pagehead"><h1>${title}</h1><p class="muted">${t('form.subtitle')}</p></header>
+  <ol class="steps"><li><a href="#s1">${t('form.s1')}</a></li><li><a href="#s2">${t('form.s2')}</a></li><li><a href="#s3">${t('form.s3')}</a></li></ol>
+  <section id="s1" class="fsec"><h2>${t('form.s1')}</h2>
+    <label class="f"><span>${t('form.name')}</span><input value="${v(L(d?.n || ''))}" placeholder="${t('form.namePh')}"></label>
+    <div class="f2">
+      ${['starts', 'ends'].map((k, i) => `<label class="f"><span>${t('form.' + k)}</span><div class="nudge"><button class="icon" type="button" aria-label="${t('form.earlier', { label: t('form.' + k) })}"><bdi dir="ltr">−15</bdi></button><input type="datetime-local" value="${iso(i ? end : start)}"><button class="icon" type="button" aria-label="${t('form.later', { label: t('form.' + k) })}"><bdi dir="ltr">+15</bdi></button></div></label>`).join('')}
+    </div>
+    <p class="hint">${t('form.length', { len: dur((end - start) / 6e4) })} · ${t('form.quick')} ${['30m', '1h', '2h', '4h'].map((q) => `<button type="button" class="pill" data-pill>${q}</button>`).join('')}<button type="button" class="pill" data-pill>${t('form.allNight')}</button></p>
+    <label class="f"><span>${t('form.purpose')}</span><textarea rows="2" placeholder="${t('form.purposePh')}">${v(L(d?.purpose || ''))}</textarea></label>
+    <label class="f"><span>${t('form.meaning')}</span><textarea rows="2" placeholder="${t('form.meaningPh')}">${v(L(d?.meaning || ''))}</textarea></label>
+    <div class="f"><span>${t('form.contact')}</span><p class="hint">${t('form.contactHint')}</p><div class="inline">${d ? `<b>${pn(d.contact)}</b> <button class="link" type="button" data-sheet="pp">${t('form.contactChange')}</button>` : `<button class="btn" type="button" data-sheet="pp">${t('form.contactPick')}</button>`}</div></div>
+    <div class="f"><span>${t('form.rollback')}</span><p class="hint">${t('form.rollbackHint')}</p><div class="inline">${[0, 15, 30, 60].map((m) => `<button type="button" class="pill ${(d?.rollback ?? 30) === m ? 'on' : ''}" data-pill>${m ? m + ' ' + t('form.minutes') : t('form.rollbackNone')}</button>`).join('')}<input class="mini" type="number" aria-label="${t('form.rollbackCustom')}" placeholder="${t('form.minutes')}"></div>
+      <p class="hint">${t('form.rollbackBy', { time: `<bdi dir="ltr">${hm(new Date(end - 30 * 6e4))}</bdi>` })}</p></div>
+    <div class="f"><span>${t('form.tags')}</span><ul class="chips">${(d?.tags || ['patching']).map((x) => `<li class="chip">${x}<button class="x" aria-label="${t('common.remove')}">×</button></li>`).join('')}<li><button class="link" type="button">+ ${t('form.addTag')}</button></li></ul></div>
+  </section>
+  <section id="s2" class="fsec"><h2>${t('form.s2')}</h2><p class="hint">${t('form.affectedHint')}</p>
+    ${sys.map((s, i) => `<div class="sysrow"><div class="combo"><button type="button" class="field" data-act="combo" data-i="${i}">${L(SYSTEMS[s.s])}</button>
+      <div class="pop ${S.menu === 'combo' + i ? 'open' : ''}"><input placeholder="${t('cat.searchPh')}"><small class="eyebrow">${t('cat.usedBefore')}</small>${SYSTEMS.slice(0, 6).map((x) => `<button type="button">${L(x)}</button>`).join('')}<button type="button" class="acc">${t('cat.addNew', { name: 'Kafka' })}</button></div></div>
+      <div class="seg sev-seg" role="radiogroup" aria-label="${t('form.severity')}">${SEV.map((x, j) => `<button type="button" role="radio" aria-checked="${j === s.sev}" class="${j === s.sev ? 'on' : ''}" data-pill>${sevDot(j)} ${sevName(j)}</button>`).join('')}</div>
+      <input placeholder="${t('form.notePh')}" value="${L(s.note)}">
+      ${s.s === 1 || (i === 0 && !d) ? `<p class="ovl">${t('form.overlap', { target: L(SYSTEMS[s.s]), name: L(byId(i === 0 && !d ? 'd1' : 'd4').n), when: dayLabel(byId('d4').start) })}</p>` : ''}</div>`).join('')}
+    <button class="link" type="button">+ ${t('form.addAnother')}</button>
+    <p class="hint">${t('form.severityHint')}</p>
+  </section>
+  <section id="s3" class="fsec"><h2>${t('form.s3')}</h2><p class="hint">${t('form.peopleHint')}</p>
+    <div class="sugg">${t('form.suggest', { systems: L(SYSTEMS[sys[0].s]) })} <span class="chip">${L(GROUPS[0].n)} <button class="link sm" type="button">${t('form.suggestApprove')}</button> <button class="link sm" type="button">${t('form.suggestInform')}</button></span></div>
+    <div class="f"><span>${t('form.approvers')}</span><ul class="chips">${(d ? flatApprovers(d).map((a) => a.p) : ['avi', 'tom']).map((p) => personChip(p)).join('')}<li><button class="link" type="button" data-sheet="pp">+ ${t('form.addPerson')}</button></li></ul></div>
+    <div class="f"><span>${t('form.informed')}</span><ul class="chips">${(d ? d.informed.filter((x) => !x.group) : ['maya']).map((p) => personChip(p)).join('')}<li class="chip">${t('pp.group', { name: L(GROUPS[2].n), n: 2 })}<button class="x">×</button></li><li><button class="link" type="button" data-sheet="pp">+ ${t('form.addPerson')}</button></li></ul></div>
+    <p class="hint">${t('form.bothLists')}</p>
+  </section>
+  <footer class="formfoot"><p class="summary">${S.formMode === 'edit' ? t('form.summaryEdit') : t('form.summary', { total: tn('common.people', 5), approve: 2, fresh: 1, inform: 3 })}</p>
+    <div class="btns">${S.formMode === 'edit' ? `<button class="btn primary" data-act="saveform">${t('form.submitEdit')}</button>` : `<button class="btn primary" data-act="saveform">${t('form.submit')}</button><button class="btn ghost" data-act="draftform">${t('form.saveDraft')}</button>`}</div></footer>
+  </div>`
+}
+
+/* ---- groups ---- */
+function groups() {
+  const g = S.grp && GROUPS.find((x) => x.id === S.grp)
+  if (g) return `<div class="page groups"><a href="#" class="back" data-grp="">← ${t('grp.title')}</a><header class="pagehead"><h1>${L(g.n)}</h1>
+    ${g.outlook ? `<p class="muted">${t('grp.linked')} · ${t('grp.synced', { rel: rel(g.synced) })} · <button class="link" data-act="sync">${t('grp.syncNow')}</button></p><p class="hint">${t('grp.linkedText', { email: g.outlook })}</p>` : ''}</header>
+    <label class="f"><span>${t('grp.name')}</span><input value="${L(g.n)}" ${g.outlook ? 'disabled' : ''}></label>
+    <h2 class="eyebrow">${t('grp.members')} <small>${g.members.length}</small></h2>
+    <ul class="people">${g.members.map((p) => `<li class="person"><span class="av">${initials(p)}</span><span class="pm"><b>${pn(p)}</b><small>${P[p][2]}</small></span>${g.outlook ? '' : `<button class="link sm">${t('common.remove')}</button>`}</li>`).join('')}</ul>
+    ${g.outlook ? '' : `<button class="link" data-sheet="pp">+ ${t('form.addPerson')}</button>`}
+    <p class="danger-zone"><button class="link danger" data-sheet="delgrp">${t('common.delete')}</button></p></div>`
+  return `<div class="page groups"><header class="pagehead"><h1>${t('grp.title')}</h1><p class="muted">${t('grp.subtitle')}</p>
+    <div class="btns"><button class="btn" data-sheet="newgrp">${t('grp.new')}</button><button class="btn ghost" data-sheet="link">${t('grp.link')}</button></div></header>
+    <ol class="rows">${GROUPS.map((g) => `<li><a href="#" class="row" data-grp="${g.id}"><span class="r-main"><b class="r-name">${L(g.n)}</b><span class="r-when">${tn('common.people', g.members.length)}</span></span><span class="r-side"><span class="r-meta">${g.outlook ? `${t('grp.linked')} · ${t('grp.synced', { rel: rel(g.synced) })}` : ''}</span></span></a></li>`).join('')}</ol></div>`
+}
+
+/* ---- users ---- */
+function users() {
+  return `<div class="page users"><header class="pagehead"><h1>${t('usr.title')}</h1><p class="muted">${t('usr.subtitle')}</p></header>
+  <div class="tools"><label class="search"><input type="search" placeholder="${t('usr.searchPh')}"></label><select><option>${t('usr.allRoles')}</option><option>${t('role.admin')}</option><option>${t('role.viewer')}</option><option>${t('role.user')}</option></select></div>
+  <div class="tbl" role="table"><div class="th" role="row"><span>${t('usr.person')}</span><span>${t('usr.role')}</span><span>${t('usr.signIn')}</span><span>${t('usr.lastSeen')}</span><span></span></div>
+  ${Object.keys(P).map((id) => `<div class="tr ${id === 'rina' ? 'off' : ''}" role="row"><span class="person"><span class="av">${initials(id)}</span><span class="pm"><b>${pn(id)}${id === ME ? ` <small>(${t('common.you')})</small>` : ''}</b><small>${P[id][2]}</small></span></span>
+    <span>${id === ME ? `<span title="${t('usr.youCant')}">${t('role.admin')}</span>` : `<select aria-label="${t('usr.role')}">${['admin', 'viewer', 'user'].map((r) => `<option ${ROLES[id] === r ? 'selected' : ''}>${t('role.' + r)}</option>`).join('')}</select>`}</span>
+    <span class="muted">${t('usr.src.' + P[id][3])}</span><span class="muted">${P[id][4] ? rel(new Date(NOW - (parseInt(P[id][4]) * (P[id][4].endsWith('d') ? 864e5 : P[id][4].endsWith('h') ? 36e5 : 6e4)))) : t('usr.never')}</span>
+    <span>${id === ME ? '' : id === 'rina' ? `<small class="muted">${t('usr.disabled')}</small> <button class="link sm">${t('usr.enable')}</button>` : `<button class="link sm">${t('usr.disable')}</button>`}</span></div>`).join('')}
+  <div class="tfoot"><span class="muted">${t('grid.info', { from: 1, to: 8, count: 8 })}</span><span><button class="icon" disabled aria-label="${t('grid.prev')}"><span class="flip">‹</span></button><button class="icon" disabled aria-label="${t('grid.next')}"><span class="flip">›</span></button></span></div></div></div>`
+}
+
+/* ---- settings ---- */
+function settings() {
+  const tabs = [['password', 'set.password'], ['language', 'set.language'], ['reminders', 'set.reminderNav'], ...(admin() ? [['defaults', 'set.appDefaults'], ['smtp', 'set.smtpTitle'], ['severity', 'set.severities']] : [])]
+  if (!tabs.find((x) => x[0] === S.set)) S.set = 'password'
+  let body = ''
+  if (S.set === 'password') body = `<h2>${t('set.passwordChange')}</h2><p class="muted">${t('set.passwordText')}</p>
+    <label class="f"><span>${t('set.newPassword')}</span><input type="password"></label><label class="f"><span>${t('set.repeat')}</span><input type="password"></label><p class="hint">${t('set.pwShort')}</p><button class="btn primary" data-act="saved">${t('common.save')}</button>`
+  if (S.set === 'language') body = `<h2>${t('set.language')}</h2><p class="muted">${t('set.languageText')}</p><div class="seg big"><button class="${S.lang === 'en' ? 'on' : ''}" data-setlang="en">English</button><button class="${S.lang === 'he' ? 'on' : ''}" data-setlang="he">עברית</button></div>`
+  if (S.set === 'reminders') body = `<h2>${t('set.reminders')}</h2><p class="muted">${t('set.remindersText')}</p><p class="hint">${t('set.usingDefaults')} <button class="link">${t('set.resetDefaults')}</button></p>
+    <ul class="chips">${[tn('lead.day', 1), tn('lead.hour', 2), tn('lead.min', 15)].map((x) => `<li class="chip">${x}<button class="x">×</button></li>`).join('')}<li><button class="link">+ ${t('set.custom')}</button></li></ul>
+    <div class="checks">${['prefStartFinish', 'prefChanges', 'prefApproveOnly'].map((k, i) => `<label class="check"><input type="checkbox" ${i < 2 ? 'checked' : ''}><span>${t('set.' + k)}</span></label>`).join('')}</div>
+    <button class="btn primary" data-act="saved">${t('set.saveReminders')}</button>`
+  if (S.set === 'defaults') body = `<h2>${t('set.appDefaults')} <small class="muted">${t('set.admins')}</small></h2>
+    <div class="f"><span>${t('set.defaultReminders')}</span><ul class="chips">${[tn('lead.day', 1), tn('lead.hour', 1)].map((x) => `<li class="chip">${x}<button class="x">×</button></li>`).join('')}</ul></div>
+    <label class="f"><span>${t('set.emailLanguage')}</span><select><option>English</option><option>עברית</option></select></label>
+    <label class="f"><span>${t('set.defaultLanguage')}</span><select><option>English</option><option>עברית</option></select></label>
+    <label class="f"><span>${t('set.appUrl')}</span><input dir="ltr" value="https://downtime.corp.local"></label>
+    <label class="f"><span>${t('set.senderName')}</span><input value="${S.lang === 'he' ? 'השבתות IT' : 'IT Downtime'}"></label>
+    <p class="hint">${t('set.tzNote')} ${t('set.serverNote')}</p><button class="btn primary" data-act="saved">${t('common.save')}</button>`
+  if (S.set === 'smtp') body = `<h2>${t('set.smtpTitle')}</h2><p class="muted">${t('set.smtpText')} <b dir="ltr">${P[ME][2]}</b></p><button class="btn" data-act="smtp">${t('set.smtpButton')}</button><p class="hint" id="smtpres"></p>`
+  if (S.set === 'severity') body = `<h2>${t('set.severities')}</h2><p class="muted">${t('set.sevOrder')}</p>
+    <ol class="sevs">${SEV.map((s, i) => `<li><span class="ord"><button class="icon" data-sevmv="${i},-1" aria-label="up" ${i ? '' : 'disabled'}>↑</button><button class="icon" data-sevmv="${i},1" aria-label="down" ${i < SEV.length - 1 ? '' : 'disabled'}>↓</button></span>
+      <label class="swatch" style="--c:${s.c}"><span class="sr">${t('set.sevColor')}</span><input type="color" value="${s.c}" data-sevc="${i}"></label>
+      <input aria-label="${t('set.sevNameEn')}" placeholder="${t('set.sevNameEn')}" value="${s.en}" dir="ltr"><input aria-label="${t('set.sevNameHe')}" placeholder="${t('set.sevNameHe')}" value="${s.he}" dir="rtl">
+      <button class="link sm danger" data-sevdel="${i}">${t('common.delete')}</button></li>`).join('')}</ol>
+    <p class="hint" id="sevmsg"></p><button class="link" data-act="sevadd">+ ${t('set.addLevel')}</button>`
+  return `<div class="page settings"><header class="pagehead"><h1>${t('set.title')}</h1></header>
+    <div class="setgrid"><nav class="subnav">${tabs.map(([k, l]) => `<button class="${S.set === k ? 'on' : ''}" data-set="${k}">${t(l)}</button>`).join('')}</nav><div class="setbody">${body}</div></div></div>`
+}
+
+/* ---- login ---- */
+function login() {
+  const tabs = ['ad', 'code', 'password'].map((k) => `<button role="tab" aria-selected="${S.login === k}" class="tab ${S.login === k ? 'on' : ''}" data-login="${k}">${t('login.tab.' + k)}</button>`).join('')
+  let f
+  if (S.login === 'ad') f = `<label class="f"><span>${t('login.username')}</span><input dir="ltr" placeholder="${t('login.usernameHint')}" autocomplete="username"></label><label class="f"><span>${t('login.winPassword')}</span><input type="password"></label><button class="btn primary wide" data-act="signin">${t('login.signIn')}</button>`
+  else if (S.login === 'code' && S.loginStep === 1) f = `<label class="f"><span>${t('login.email')}</span><input dir="ltr" type="email" value="noa.cohen@corp.local"></label><button class="btn primary wide" data-act="sendcode">${t('login.sendCode')}</button>`
+  else if (S.login === 'code') f = `<p class="note">${t('login.codeSent')}</p><label class="f"><span>${t('login.code')}</span><input class="code" dir="ltr" inputmode="numeric" maxlength="6" placeholder="••••••"></label><button class="btn primary wide" data-act="signin">${t('login.verify')}</button><button class="link" data-act="codeback">← ${t('common.back')}</button>`
+  else f = `<label class="f"><span>${t('login.email')}</span><input dir="ltr" type="email"></label><label class="f"><span>${t('login.password')}</span><input type="password"></label><button class="btn primary wide" data-act="signin">${t('login.signIn')}</button>`
+  return `<div class="solo login"><div class="solo-in"><p class="wordmark">${t('app')}</p><h1>${t('login.signIn')}</h1>
+    <div class="tabs" role="tablist">${tabs}</div><form class="lform" onsubmit="return false">${S.loginErr ? `<p class="err" role="alert">${S.loginErr}</p>` : ''}${f}</form>
+    <p class="hint">${S.lang === 'he' ? 'לנסות שגיאה:' : 'Try an error:'} <button class="link sm" data-act="loginerr">${t('login.failed')}</button></p></div></div>`
+}
+
+/* ---- approve page (email link) ---- */
+function approve() {
+  const d = byId('d1')
+  const cases = ['approver', 'inform', 'closed', 'invalid']
+  const sw = `<nav class="apcase" aria-label="state">${cases.map((c) => `<button class="${S.apCase === c ? 'on' : ''}" data-apcase="${c}">${{ approver: S.lang === 'he' ? 'מאשר/ת' : 'Approver', inform: S.lang === 'he' ? 'לידיעה' : 'Inform only', closed: S.lang === 'he' ? 'סגור' : 'Closed', invalid: S.lang === 'he' ? 'קישור לא תקין' : 'Invalid link' }[c]}</button>`).join('')}</nav>`
+  const facts = `<div class="apfacts"><b>${L(d.n)}</b><span>${fd(d.start, { weekday: 'long', day: 'numeric', month: 'long' })} · <bdi dir="ltr">${hm(d.start)}–${hm(d.end)}</bdi> · ${dur((d.end - d.start) / 6e4)}</span><p>${L(d.meaning)}</p>
+    <small>${L(SYSTEMS[0])} · ${sevName(0)} · ${t('detail.rollback', { len: dur(d.rollback) })} · ${t('detail.contact')}: ${pn(d.contact)}</small></div>`
+  let body
+  if (S.apCase === 'invalid') body = `<p class="big">${t('ap.invalid')}</p>`
+  else if (S.apCase === 'closed') body = `${facts}<p class="big">${t('ap.closed', { status: t('status.cancelled') })}</p>`
+  else if (S.apCase === 'inform') body = `<p class="muted">${t('ap.hi', { name: first('maya') })}</p>${facts}<p class="big">${t('ap.informOnly')}</p>`
+  else if (S.ap === 'ask') body = `<p class="muted">${t('ap.hi', { name: first('eli') })}</p><h1>${t('ap.question')}</h1><p class="muted">${t('ap.askedBy', { name: pn(d.by) })}</p>${facts}
+    <div class="btns"><button class="btn primary" data-ap="approved">${t('act.approve')}</button><button class="btn" data-ap="declined">${t('act.decline')}</button></div><p class="hint">${t('ap.noLogin')}</p>`
+  else if (S.ap === 'approved') body = `<h1 class="done-h">${t('ap.thanks')}</h1><p class="muted">${t('ap.thanksText')}</p>${facts}<button class="link" data-ap="ask">${t('ap.changeMind')}</button>`
+  else body = `<h1 class="done-h">${t('ap.declined')}</h1><p class="muted">${t('ap.declinedText')}</p>
+    ${S.apReason ? `<p class="note">${t('ap.reasonSaved')}</p>` : `<form class="f" data-form="apreason"><span>${t('ap.reasonLabel')} <small class="muted">${t('ap.reasonHint')}</small></span><textarea rows="2" placeholder="${t('ap.reasonPh')}"></textarea><button class="btn">${t('ap.reasonSend')}</button></form>`}
+    ${facts}<button class="link" data-ap="ask">${t('ap.changeMind')}</button>`
+  return `<div class="solo approve"><div class="solo-in"><p class="wordmark">${t('app')}</p>${body}
+    <p class="foot hint"><a href="#" class="link" data-go="login">${t('login.signIn')}</a> · ${t('ap.signIn')}</p></div>${sw}</div>`
+}
+
+/* ---------------- sheets ---------------- */
+function sheet() {
+  if (!S.sheet) return ''
+  const d = byId(S.id), name = d ? L(d.n) : ''
+  const waiting = d ? flatApprovers(d).filter((a) => a.st === 'pending') : []
+  const who = S.sheetP || waiting[0]?.p || 'avi'
+  const close = `<button class="btn ghost" data-close>${t('common.cancel')}</button>`
+  let h = '', b = ''
+  switch (S.sheet) {
+    case 'record': h = t('rec.title', { name: pn(who) }); b = `<p class="muted">${t('rec.text')}</p>
+      ${S.sheetP ? '' : `<label class="f"><span>${t('detail.approvals')}</span><select>${waiting.map((a) => `<option>${pn(a.p)}</option>`).join('')}</select></label>`}
+      <div class="f"><span>${t('rec.how')}</span><div class="seg">${['phone', 'in_person', 'other'].map((k, i) => `<button class="${i ? '' : 'on'}" data-pill>${t('how.' + k)}</button>`).join('')}</div></div>
+      <label class="f"><span>${t('rec.note')} <small class="muted">${t('common.optional')}</small></span><input placeholder="${t('rec.notePh')}"></label>
+      <div class="btns"><button class="btn primary" data-done="${t('common.saved')}">${t('rec.yes')}</button><button class="btn" data-done="${t('common.saved')}">${t('rec.no')}</button>${close}</div>`; break
+    case 'reschedule': case 'postpone': h = t(S.sheet === 'postpone' ? 'rs.titlePostpone' : 'rs.titleReschedule', { name }); b = `<p class="muted">${t('rs.text')}</p>
+      ${S.sheet === 'reschedule' ? `<label class="f"><span>${t('rs.newDate')}</span><input type="datetime-local" value="2026-12-29T22:00"></label>` : `<p class="note">${t('rs.tbd')}</p>`}
+      <label class="f"><span>${t('rs.reason')}</span><input placeholder="${t('rs.reasonPh')}"></label>
+      <div class="btns"><button class="btn primary" data-done="${t('common.saved')}">${t('rs.submit')}</button>${close}</div>`; break
+    case 'swap': { const out = flatApprovers(d).find((a) => a.st === 'rejected') || waiting[0] || { p: 'avi' }; h = t('swap.title'); b = `<p class="muted">${t('swap.text', { name: pn(out.p) })}</p>
+      <label class="f"><span>${t('swap.pick')}</span><input placeholder="${t('pp.searchPh')}" value="${pn('rina')}"></label><div class="btns"><button class="btn primary" data-done="${t('common.saved')}">${t('swap.submit')}</button>${close}</div>` } break
+    case 'cancel': h = t('act.cancelDowntime').replace('…', ''); b = `<p>${t('act.confirmCancel', { name })}</p><label class="f"><span>${t('act.cancelReason')}</span><input></label><div class="btns"><button class="btn danger-btn" data-done="${t('status.cancelled')}">${t('act.cancelDowntime').replace('…', '')}</button>${close}</div>`; break
+    case 'delete': h = t('act.delete'); b = `<p>${t('act.confirmDelete', { name })}</p><div class="btns"><button class="btn danger-btn" data-done="${t('common.saved')}" data-after="home">${t('common.delete')}</button>${close}</div>`; break
+    case 'again': h = t('act.sendAgain'); b = `<p class="muted">${t('rs.text').split('.')[0]}.</p><div class="btns"><button class="btn primary" data-done="${tn('act.remindSent', 5)}">${t('act.sendAgain')}</button>${close}</div>`; break
+    case 'remind': h = t('act.remindAll'); b = `<ul class="people">${waiting.map(personRow).join('')}</ul><div class="btns"><button class="btn primary" data-done="${tn('act.remindSent', waiting.length)}">${t('act.remindAll')}</button>${close}</div>`; break
+    case 'duplicate': S.sheet = null; S.formMode = 'copy'; S.screen = 'form'; return ''
+    case 'edit': S.sheet = null; S.formMode = 'edit'; S.screen = 'form'; return ''
+    case 'pp': h = t('form.addPerson'); b = `<input class="ppq" placeholder="${t('pp.searchPh')}" value="ro"><p class="eyebrow">${t('pp.people')}</p>
+      <ul class="pplist"><li><button><b>${pn('rina')}</b><small>${P.rina[2]}</small></button></li><li><button><b>${pn('rina').split(' ')[0]} Rosen</b><small>r.rosen@corp.local</small></button></li></ul>
+      <p class="eyebrow">${t('pp.fromOutlook')}</p><ul class="pplist"><li><button><b>Ron Avrahami</b><small>ron.a@corp.local · <span class="new">${t('pp.notInApp')}</span></small></button></li></ul>
+      <p class="eyebrow">${t('pp.groups')}</p><ul class="pplist">${GROUPS.map((g) => `<li><button><b>${t('pp.group', { name: L(g.n), n: g.members.length })}</b></button></li>`).join('')}</ul>
+      <p class="hint">${t('pp.startTypingOrPaste')}</p><div class="btns">${close}</div>`; break
+    case 'newgrp': h = t('grp.new'); b = `<label class="f"><span>${t('grp.name')}</span><input></label><div class="btns"><button class="btn primary" data-done="${t('common.saved')}">${t('common.save')}</button>${close}</div>`; break
+    case 'link': h = t('grp.linkTitle'); b = `<p class="muted">${t('grp.linkText')}</p><input placeholder="${t('grp.searchOutlook')}" value="ops"><ul class="pplist"><li><button><b>Ops on-call</b><small>ops-oncall@corp.local · 14</small></button></li><li><button><b>Ops managers</b><small>ops-mgr@corp.local · 4</small></button></li></ul><div class="btns">${close}</div>`; break
+    case 'delgrp': h = t('common.delete'); b = `<p>${t('grp.confirmDelete', { name: L(GROUPS.find((g) => g.id === S.grp)?.n || '') })}</p><div class="btns"><button class="btn danger-btn" data-done="${t('common.saved')}">${t('common.delete')}</button>${close}</div>`; break
+  }
+  return `<div class="scrim" data-close></div><div class="sheet" role="dialog" aria-modal="true" aria-label="${h}"><h2>${h}</h2>${b}</div>`
+}
+
+/* ---------------- proto bar ---------------- */
+const SCREENS = [['login', 'Sign in'], ['home', 'Home'], ['calendar', 'Calendar'], ['detail', 'Detail'], ['form', 'Plan / edit'], ['approve', 'Email approve'], ['groups', 'Groups'], ['users', 'Users'], ['settings', 'Settings']]
+function protobar() {
+  return `<div class="proto ${S.protoOpen ? 'open' : ''}" dir="ltr"><button class="proto-t" data-act="proto" aria-expanded="${!!S.protoOpen}">Prototype</button>
+  <div class="proto-b"><label>Screen <select id="pscreen">${SCREENS.map(([k, l]) => `<option value="${k}" ${S.screen === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+  <label>Downtime <select id="pdt">${DT.map((d) => `<option value="${d.id}" ${S.id === d.id ? 'selected' : ''}>${t('status.' + d.status)}${d.att ? ' (' + d.att + ')' : ''}</option>`).join('')}</select></label>
+  <div class="pseg">${['admin', 'viewer', 'user'].map((r) => `<button class="${S.role === r ? 'on' : ''}" data-role="${r}">${r[0].toUpperCase() + r.slice(1)}</button>`).join('')}</div>
+  <div class="pseg"><button class="${S.lang === 'en' ? 'on' : ''}" data-plang="en">EN</button><button class="${S.lang === 'he' ? 'on' : ''}" data-plang="he">HE</button></div>
+  <div class="pseg"><button class="${S.theme === 'light' ? 'on' : ''}" data-ptheme="light">Light</button><button class="${S.theme === 'dark' ? 'on' : ''}" data-ptheme="dark">Dark</button></div></div></div>`
+}
+
+/* ---------------- render ---------------- */
+function render(anim) {
+  document.documentElement.lang = S.lang
+  document.documentElement.dir = S.lang === 'he' ? 'rtl' : 'ltr'
+  document.documentElement.dataset.theme = S.theme
+  if ((S.screen === 'groups' || S.screen === 'users') && !admin()) S.screen = 'home'
+  if (S.screen === 'form' && !admin()) S.screen = 'home'
+  const sh = sheet()
+  const map = { home, calendar, detail, form, groups, users, settings }
+  let html
+  if (S.screen === 'login') html = login()
+  else if (S.screen === 'approve') html = approve()
+  else html = shell(map[S.screen]())
+  ROOT.innerHTML = html + sh + `<div id="toast" class="toast" role="status"></div>` + protobar()
+  if (anim) { const m = ROOT.querySelector('.view'); m && m.classList.add('enter') }
+  const q = document.getElementById('q'); if (q && S.focusQ) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); S.focusQ = false }
+}
+
+/* ---------------- events ---------------- */
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('button,a,[data-close]')
+  if (!el) { if (S.menu) { S.menu = null; render() } return }
+  const ds = el.dataset
+  if (el.tagName === 'A' && el.getAttribute('href') === '#') e.preventDefault()
+  if (el.tagName === 'A' && el.getAttribute('href')?.startsWith('#s')) { e.preventDefault(); document.querySelector(el.getAttribute('href')).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); return }
+  if ('close' in ds) { S.sheet = null; S.sheetP = null; render(); return }
+  if (ds.go) return go(ds.go, ds.go === 'home' ? {} : {})
+  if (ds.open) {
+    S.id = ds.open
+    if (V.split && S.screen === 'home' && innerWidth >= 1000) { render(); document.querySelector('.pane-b')?.scrollTo({ top: 0 }); return }
+    return go('detail')
+  }
+  if (ds.openFull) return go('detail', { id: ds.openFull })
+  if (ds.tab) { S.tab = ds.tab; render(); return }
+  if (ds.role) { S.role = ds.role; S.menu = null; render(); return }
+  if (ds.plang) { S.lang = ds.plang; render(); return }
+  if (ds.setlang) { S.lang = ds.setlang; render(); return }
+  if (ds.ptheme) { S.theme = ds.ptheme; render(); return }
+  if (ds.cal) { S.cal = ds.cal; render(); return }
+  if (ds.mon) { S.calMonth = ds.mon === '0' ? 11 : S.calMonth + Number(ds.mon); render(); return }
+  if (ds.login) { S.login = ds.login; S.loginStep = 1; S.loginErr = ''; render(); return }
+  if (ds.set) { S.set = ds.set; render(); return }
+  if (ds.grp !== undefined) { S.grp = ds.grp || null; render(true); return }
+  if (ds.apcase) { S.apCase = ds.apcase; S.ap = 'ask'; S.apReason = false; render(true); return }
+  if (ds.ap) { S.ap = ds.ap; S.apReason = false; render(true); return }
+  if (ds.decide !== undefined) { S.decided[S.id] = ds.decide || null; if (ds.decide) toast(t(ds.decide === 'approved' ? 'act.approved' : 'act.declined')); render(); return }
+  if (ds.sheet) { S.sheet = ds.sheet; S.sheetP = ds.p || null; S.menu = null; render(); if (S.screen === 'form' && (ds.sheet === 'edit' || ds.sheet === 'duplicate')) render(true); document.querySelector('.sheet input,.sheet button')?.focus(); return }
+  if (ds.done !== undefined) { S.sheet = null; render(); toast(ds.done); if (ds.after) go(ds.after); return }
+  if ('pill' in ds) { el.parentElement.querySelectorAll('.on').forEach((x) => { x.classList.remove('on'); x.setAttribute('aria-checked', 'false') }); el.classList.add('on'); el.setAttribute('aria-checked', 'true'); return }
+  if (el.classList.contains('x')) { el.closest('li').remove(); return }
+  if (ds.sevmv) { const [i, dir] = ds.sevmv.split(',').map(Number); const j = i + dir; [SEV[i], SEV[j]] = [SEV[j], SEV[i]]; render(); return }
+  if (ds.sevdel) { const i = +ds.sevdel; if (SEV[i].used) { document.getElementById('sevmsg').textContent = t('set.sevInUse') } else { SEV.splice(i, 1); render() } return }
+  switch (ds.act) {
+    case 'acct': case 'more': S.menu = S.menu === ds.act ? null : ds.act; render(); e.stopPropagation(); return
+    case 'combo': S.menu = S.menu === 'combo' + ds.i ? null : 'combo' + ds.i; render(); return
+    case 'theme': S.theme = S.theme === 'dark' ? 'light' : 'dark'; S.menu = null; render(); return
+    case 'lang': S.lang = S.lang === 'he' ? 'en' : 'he'; S.menu = null; render(); return
+    case 'plan': S.formMode = 'new'; return go('form')
+    case 'edit': S.formMode = 'edit'; return go('form')
+    case 'filters': S.filters = !S.filters; render(); return
+    case 'proto': S.protoOpen = !S.protoOpen; render(); return
+    case 'signin': S.loginErr = ''; return go('home')
+    case 'sendcode': S.loginStep = 2; render(); return
+    case 'codeback': S.loginStep = 1; render(); return
+    case 'loginerr': S.loginErr = S.login === 'code' ? t('login.codeFailed') : S.login === 'ad' ? t('login.failed') : t('login.failed'); render(); return
+    case 'publish': byId(S.id).status = 'pending'; toast(t('form.created')); render(); return
+    case 'remind': toast(tn('act.remindSent', flatApprovers(byId(S.id)).filter((a) => a.st === 'pending').length)); return
+    case 'goahead': { const d = byId(S.id); d.status = 'approved'; d.overridden = true; d.act.push(['ev.override', { actor: ME }, NOW]); render(); toast(t('common.saved')); return }
+    case 'saveform': toast(S.formMode === 'edit' ? t('common.saved') : t('form.created')); return go(S.formMode === 'edit' ? 'detail' : 'home')
+    case 'draftform': toast(t('form.drafted')); return go('home')
+    case 'saved': toast(t('common.saved')); return
+    case 'sync': toast(t('grp.syncComplete')); return
+    case 'smtp': { const r = document.getElementById('smtpres'); r.textContent = t('set.smtp.pending'); setTimeout(() => { r.textContent = t('set.smtp.sent') }, 900); return }
+    case 'sevadd': SEV.push({ en: '', he: '', c: '#888888', used: false }); render(); return
+  }
+})
+document.addEventListener('input', (e) => {
+  if (e.target.id === 'q') { S.q = e.target.value; S.focusQ = true; render() }
+  if (e.target.dataset.sevc) { SEV[+e.target.dataset.sevc].c = e.target.value; e.target.parentElement.style.setProperty('--c', e.target.value) }
+})
+document.addEventListener('change', (e) => {
+  const id = e.target.id
+  if (id === 'fsys') { S.sys = e.target.value; render() }
+  if (id === 'ftag') { S.tag = e.target.value; render() }
+  if (id === 'pscreen') { const v = e.target.value; if (['form', 'groups', 'users'].includes(v)) S.role = 'admin'; if (v === 'form') S.formMode = 'new'; go(v) }
+  if (id === 'pdt') { S.id = e.target.value; if (S.screen !== 'home') go('detail'); else render() }
+})
+document.addEventListener('submit', (e) => {
+  e.preventDefault(); const f = e.target.dataset.form
+  if (f === 'comment') { const v = e.target.querySelector('input').value.trim(); if (v) { byId(S.id).act.push(['ev.comment', { actor: ME }, NOW, [v, v]]); render() } }
+  if (f === 'reason') toast(t('ap.reasonSaved'))
+  if (f === 'apreason') { S.apReason = true; render() }
+})
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (S.sheet || S.menu)) { S.sheet = null; S.menu = null; render() } })
+const qs = new URLSearchParams(location.search)
+for (const k of ['screen', 'role', 'lang', 'theme', 'id', 'cal', 'ap', 'apCase', 'set', 'sheet', 'grp', 'formMode', 'login']) if (qs.get(k)) S[k] = qs.get(k)
+if (qs.get('loginStep')) S.loginStep = 2
+render()
+
+</script>
+</body>
+</html>

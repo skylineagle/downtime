@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Downtime · Paper Ledger</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Frank+Ruhl+Libre:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#f3ecdf; --paper2:#ebe2d1; --ink:#1f1b16; --soft:#5c544a; --rule:#cbbfa9; --hair:#ddd3c1;
+  --red:#b3361f; --green:#2f5d3a; --ochre:#a7701c;
+  --disp:'Fraunces','Frank Ruhl Libre',serif; --body:'Newsreader','Frank Ruhl Libre',serif; --mono:'IBM Plex Mono','Frank Ruhl Libre',monospace;
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.5;-webkit-font-smoothing:antialiased}
+[dir=rtl] body{font-family:'Frank Ruhl Libre',serif;font-size:17px}
+[dir=rtl] h1,[dir=rtl] h2,[dir=rtl] h3{font-family:'Frank Ruhl Libre',serif;font-weight:700}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:.82em}
+.page{max-width:1120px;margin:0 auto;padding:0 40px 80px}
+.mast{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;padding:22px 0 10px;border-bottom:3px double var(--ink)}
+.mast .l,.mast .r{font-size:13px;color:var(--soft);display:flex;gap:16px;align-items:center}
+.mast .r{justify-content:flex-end}
+.mast h1{font-family:var(--disp);font-weight:600;font-size:54px;letter-spacing:-.02em;line-height:1;text-align:center;font-variation-settings:"opsz" 144}
+.sub{display:flex;justify-content:space-between;font-size:13px;color:var(--soft);padding:6px 0;border-bottom:1px solid var(--ink);font-style:italic}
+nav{display:flex;gap:22px;justify-content:center;padding:10px 0;border-bottom:1px solid var(--rule);font-size:15px}
+nav button{color:var(--soft);padding-bottom:2px;border-bottom:1px solid transparent}
+nav button[aria-current=true]{color:var(--ink);border-color:var(--ink)}
+nav button:hover{color:var(--ink)}
+.lang{border:1px solid var(--ink);padding:3px 10px;font-size:13px;border-radius:20px}
+.lang:hover{background:var(--ink);color:var(--paper)}
+.plan{background:var(--ink);color:var(--paper);padding:6px 14px;font-size:14px;border-radius:2px;transition:transform .12s}
+.plan:active{transform:scale(.97)}
+
+/* lead */
+.lead{display:grid;grid-template-columns:1.5fr 1fr;gap:40px;padding:34px 0 30px;border-bottom:1px solid var(--ink)}
+.kicker{font-family:var(--mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--red)}
+[dir=rtl] .kicker{letter-spacing:0;font-size:13px}
+.lead h2{font-family:var(--disp);font-size:46px;line-height:1.04;font-weight:400;letter-spacing:-.02em;margin:10px 0 14px;font-variation-settings:"opsz" 144}
+.lead p{color:var(--soft);max-width:52ch}
+.lead p:first-letter{font-family:var(--disp);float:inline-start;font-size:56px;line-height:.85;padding-inline-end:8px;color:var(--ink)}
+[dir=rtl] .lead p:first-letter{font-size:inherit;float:none;padding:0}
+.when{border-inline-start:1px solid var(--rule);padding-inline-start:30px}
+.when .big{font-family:var(--disp);font-size:76px;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums lining-nums;direction:ltr;display:inline-block}
+.when .dash{color:var(--rule)}
+.when dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin-top:16px;font-size:15px}
+.when dt{color:var(--soft);font-style:italic}
+
+/* timetable */
+.sh{display:flex;justify-content:space-between;align-items:baseline;margin:40px 0 10px;border-bottom:1px solid var(--ink);padding-bottom:6px}
+.sh h3{font-family:var(--disp);font-size:26px;font-weight:400}
+.sh span{font-size:13px;color:var(--soft);font-style:italic}
+.tt{width:100%;border-collapse:collapse}
+.tt td{padding:12px 8px;border-bottom:1px solid var(--hair);vertical-align:baseline}
+.tt tr.dayrow td{padding:18px 0 6px;border-bottom:1px solid var(--rule);font-family:var(--mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft)}
+[dir=rtl] .tt tr.dayrow td{letter-spacing:0;font-size:14px}
+.tt .time{font-family:var(--mono);font-size:15px;width:130px;white-space:nowrap;direction:ltr;text-align:start}
+.tt .name{font-size:19px}
+.tt .name small{display:block;font-size:14px;color:var(--soft);font-style:italic}
+[dir=rtl] .tt .name small{font-style:normal}
+.tt .lead-dots{background-image:radial-gradient(circle,var(--rule) 1px,transparent 1.2px);background-size:6px 6px;background-repeat:repeat-x;background-position:0 70%;width:18%}
+.tt tr.item{cursor:pointer;transition:background .15s}
+.tt tr.item:hover{background:var(--paper2)}
+.mark{font-family:var(--mono);font-size:12px;white-space:nowrap;text-align:end}
+.mark.approved{color:var(--green)} .mark.pending{color:var(--ochre)} .mark.attention{color:var(--red)} .mark.started{color:var(--red);font-weight:500} .mark.draft{color:var(--soft)}
+.mark::before{margin-inline-end:6px}
+.mark.approved::before{content:"✓"} .mark.pending::before{content:"○"} .mark.attention::before{content:"✕"} .mark.started::before{content:"●"} .mark.draft::before{content:"…"}
+.strike td.name{text-decoration:line-through;text-decoration-color:var(--red)}
+
+/* calendar */
+.cal{display:grid;grid-template-columns:repeat(7,1fr);border-top:1px solid var(--ink);border-inline-start:1px solid var(--hair)}
+.cal div{min-height:94px;border-inline-end:1px solid var(--hair);border-bottom:1px solid var(--hair);padding:6px 8px;font-size:13px}
+.cal .h{min-height:0;font-family:var(--mono);font-size:11px;text-transform:uppercase;color:var(--soft);border-bottom:1px solid var(--ink)}
+.cal b{font-family:var(--disp);font-weight:400;font-size:20px;display:block}
+.cal .today b{color:var(--red)}
+.cal .today{background:var(--paper2)}
+.cal .ev{display:block;margin-top:4px;line-height:1.25;padding-inline-start:6px;border-inline-start:2px solid var(--green)}
+.cal .ev.pending{border-color:var(--ochre)} .cal .ev.attention{border-color:var(--red)} .cal .ev.started{border-color:var(--red);background:rgba(179,54,31,.08)} .cal .ev.draft{border-inline-start-style:dotted;border-color:var(--soft)}
+.cal .mut b{color:var(--rule)}
+
+/* approval slip */
+.two{display:grid;grid-template-columns:1fr 1fr;gap:40px}
+.slip{background:#fbf7ef;border:1px solid var(--rule);padding:26px 28px;box-shadow:0 1px 0 var(--rule),0 12px 30px -18px rgba(60,40,10,.35);position:relative}
+.slip h4{font-family:var(--disp);font-size:24px;font-weight:400;line-height:1.15;margin:6px 0 12px}
+.slip .row{display:flex;justify-content:space-between;border-bottom:1px dotted var(--rule);padding:6px 0;font-size:15px}
+.slip .row span:first-child{color:var(--soft);font-style:italic}
+.sig{margin-top:18px;display:flex;gap:10px}
+.sig button{flex:1;padding:12px;border:1px solid var(--ink);font-size:16px;transition:background .15s,transform .12s}
+.sig button:active{transform:scale(.98)}
+.sig .yes{background:var(--ink);color:var(--paper)}
+.sig .no:hover{border-color:var(--red);color:var(--red)}
+.foot{font-size:13px;color:var(--soft);font-style:italic;margin-top:10px}
+.stampd{position:absolute;inset-inline-end:24px;top:22px;border:3px solid var(--green);color:var(--green);font-family:var(--mono);font-size:14px;padding:6px 12px;letter-spacing:.12em;transform:rotate(-8deg);opacity:0;pointer-events:none}
+.stampd.on{animation:stamp .4s cubic-bezier(.2,.9,.3,1.25) forwards}
+@keyframes stamp{from{opacity:0;transform:scale(1.6) rotate(-14deg)}to{opacity:.9;transform:scale(1) rotate(-8deg)}}
+.ledger .entry{display:grid;grid-template-columns:70px 1fr;gap:14px;padding:10px 0;border-bottom:1px solid var(--hair);font-size:15px}
+.ledger .entry .mono{color:var(--soft);padding-top:2px}
+.ledger q{font-style:italic;color:var(--soft)}
+.tally{display:flex;gap:30px;margin-top:20px;padding-top:14px;border-top:1px solid var(--ink)}
+.tally div b{font-family:var(--disp);font-size:40px;font-weight:400;display:block;line-height:1}
+.tally div span{font-size:13px;color:var(--soft)}
+footer{margin-top:50px;border-top:3px double var(--ink);padding-top:8px;font-size:12px;color:var(--soft);display:flex;justify-content:space-between;font-style:italic}
+.fade{animation:fade .35s ease-out}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.stampd.on{opacity:.9}}
+</style>
+</head>
+<body>
+<div class="page" id="page">
+  <header class="mast">
+    <div class="l"><span data-t="ed"></span></div>
+    <h1 data-t="app"></h1>
+    <div class="r"><button class="lang" id="lang">עברית</button><button class="plan" data-t="nav.plan"></button></div>
+  </header>
+  <div class="sub"><span data-t="date"></span><span data-t="byline"></span></div>
+  <nav><button aria-current="true" data-t="nav.downtimes"></button><button data-t="nav.calendar"></button><button data-t="nav.groups"></button><button data-t="nav.users"></button><button data-t="nav.settings"></button></nav>
+
+  <div id="body"></div>
+
+  <footer><span data-t="fo1"></span><span>N. Peretz · <span data-t="role"></span></span></footer>
+</div>
+<script>
+const T={
+en:{app:'Downtime',ed:'Vol. IV · No. 51',date:'Wednesday, 17 December 2026',byline:'Schedule of planned maintenance, IT Infrastructure',
+'nav.plan':'Plan a downtime','nav.downtimes':'Downtimes','nav.calendar':'Calendar','nav.groups':'Groups','nav.users':'Users','nav.settings':'Settings',role:'Admin',
+kick:'Tonight · In progress',leadT:'Exchange 2019 CU15 is being rolled out across the mail cluster',leadP:'Mailbox databases fail over one node at a time. Outlook may reconnect twice; OWA is read-only between 21:00 and 22:30. Two of five steps remain.',
+from:'Owner',sys:'Affected',resp:'Responded',stp:'Progress',stv:'Step 3 of 5',
+tt:'The timetable',ttS:'Local time, Israel · next fourteen days',cal:'December',calS:'Week of the 15th highlighted',
+ap:'Your answer is requested',apK:'Needs to approve · reply by Fri 12:00',yes:'Approve',no:'Decline',apF:'Nothing is approved by opening this page — only the button counts.',stamp:'APPROVED',
+lg:'Ledger of activity',lgS:'most recent first',t1:'live now',t2:'waiting',t3:'need attention',t4:'finished this quarter',
+fo1:'Printed from Downtime · self-hosted',
+st:{approved:'Approved',pending:'Waiting',attention:'Declined',started:'In progress',draft:'Draft'},
+days:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],
+rows:{when:'Date',time:'Time',sev:'Severity',sevv:'High',resp:'Responded'}},
+he:{app:'השבתות',ed:'כרך ד׳ · גיליון 51',date:'יום רביעי, 17 בדצמבר 2026',byline:'לוח עבודות תחזוקה מתוכננות, תשתיות מחשוב',
+'nav.plan':'תכנון השבתה','nav.downtimes':'השבתות','nav.calendar':'לוח שנה','nav.groups':'קבוצות','nav.users':'משתמשים','nav.settings':'הגדרות',role:'מנהל/ת',
+kick:'הלילה · בביצוע',leadT:'עדכון CU15 מותקן כעת על אשכול שרתי הדואר',leadP:'מסדי הדואר עוברים שרת אחר שרת. ייתכן ש-Outlook יתחבר מחדש פעמיים; OWA לקריאה בלבד בין 21:00 ל-22:30. נותרו שני שלבים מתוך חמישה.',
+from:'אחראי',sys:'מושפעות',resp:'השיבו',stp:'התקדמות',stv:'שלב 3 מתוך 5',
+tt:'לוח הזמנים',ttS:'שעון ישראל · ארבעה עשר הימים הקרובים',cal:'דצמבר',calS:'השבוע הנוכחי מסומן',
+ap:'מתבקשת תשובתך',apK:'נדרש אישור · עד יום ו׳ 12:00',yes:'אישור',no:'דחייה',apF:'פתיחת הדף אינה מאשרת דבר — רק לחיצה על הכפתור.',stamp:'אושרה',
+lg:'יומן פעילות',lgS:'מהחדש לישן',t1:'בביצוע עכשיו',t2:'ממתינות',t3:'דורשות טיפול',t4:'הסתיימו ברבעון',
+fo1:'הודפס מתוך השבתות · אירוח עצמי',
+st:{approved:'אושרה',pending:'ממתינה',attention:'נדחתה',started:'בביצוע',draft:'טיוטה'},
+days:['ב׳','ג׳','ד׳','ה׳','ו׳','ש׳','א׳'],
+rows:{when:'תאריך',time:'שעות',sev:'חומרה',sevv:'גבוהה',resp:'השיבו'}}};
+const D=[
+ {day:17,dl:{en:'Wednesday 17 December',he:'יום רביעי, 17 בדצמבר'},t:'19:30–23:30',st:'started',en:['Exchange 2019 CU15 rollout','Mail, OWA, ActiveSync · R. Azoulay'],he:['התקנת CU15 לשרתי Exchange','דואר, OWA, סנכרון נייד · ר. אזולאי']},
+ {day:17,t:'23:00–01:30',st:'pending',en:['Backup proxy reboot','Veeam nightly jobs · Y. Mizrahi'],he:['אתחול שרת גיבוי','גיבויי לילה · י. מזרחי']},
+ {day:18,dl:{en:'Thursday 18 December',he:'יום חמישי, 18 בדצמבר'},t:'22:00–02:00',st:'approved',en:['Core firewall firmware upgrade','VPN, internet egress, branch links · N. Peretz'],he:['שדרוג קושחה לחומת האש המרכזית','VPN, יציאה לאינטרנט, קווי סניפים · נ. פרץ']},
+ {day:20,dl:{en:'Saturday 20 December',he:'שבת, 20 בדצמבר'},t:'06:00–10:00',st:'pending',en:['SAP HANA patch and restart','SAP ERP, payroll, BI reports · Y. Mizrahi'],he:['עדכון SAP HANA והפעלה מחדש','SAP ERP, שכר, דוחות BI · י. מזרחי']},
+ {day:22,dl:{en:'Monday 22 December',he:'יום שני, 22 בדצמבר'},t:'21:00–01:00',st:'attention',en:['Storage array controller swap','File shares, VM datastores · N. Peretz'],he:['החלפת בקר במערך האחסון','תיקיות משותפות, אחסון שרתים · נ. פרץ']},
+ {day:24,dl:{en:'Wednesday 24 December',he:'יום רביעי, 24 בדצמבר'},t:'20:00–23:00',st:'draft',en:['Wi-Fi controller migration, HQ','Office Wi-Fi, floors 3–9 · T. Ben-David'],he:['הגירת בקר Wi-Fi, מטה','Wi-Fi בקומות 3–9 · ת. בן-דוד']},
+ {day:29,dl:{en:'Monday 29 December',he:'יום שני, 29 בדצמבר'},t:'18:00–19:00',st:'approved',en:['Print server decommission','Legacy print queues · R. Azoulay'],he:['הוצאת שרת הדפסות משימוש','תורי הדפסה ישנים · ר. אזולאי']},
+];
+const LOG={en:[['20:01','<b>DT-0409</b> reached step 3 — mailbox database failover complete.'],['19:58','Omer Katz approved <b>SAP HANA patch</b>.'],['18:12','Dana Levi declined <b>Storage controller swap</b>: <q>Quarter-close batch runs that night.</q>'],['17:05','N. Peretz published <b>Core firewall upgrade</b>; five approvers, two groups kept informed.']],
+ he:[['20:01','<b>DT-0409</b> הגיעה לשלב 3 — מעבר מסדי הדואר הושלם.'],['19:58','עומר כץ אישר את <b>עדכון SAP HANA</b>.'],['18:12','דנה לוי דחתה את <b>החלפת בקר האחסון</b>: <q>ריצת סגירת הרבעון באותו לילה.</q>'],['17:05','נ. פרץ פרסם את <b>שדרוג חומת האש</b>; חמישה מאשרים, שתי קבוצות לידיעה.']]};
+let lang='en';
+function render(){
+ const t=T[lang],H=document.documentElement;H.lang=lang;H.dir=lang==='he'?'rtl':'ltr';
+ document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t[e.dataset.t]);
+ document.getElementById('lang').textContent=lang==='en'?'עברית':'English';
+ let tt='';D.forEach(d=>{ if(d.dl) tt+=`<tr class="dayrow"><td colspan="4">${d.dl[lang]}</td></tr>`;
+   tt+=`<tr class="item"><td class="time">${d.t}</td><td class="name">${d[lang][0]}<small>${d[lang][1]}</small></td><td class="lead-dots"></td><td class="mark ${d.st}">${t.st[d.st]}</td></tr>`});
+ let cal=t.days.map(x=>`<div class="h">${x}</div>`).join('');
+ for(let n=15;n<=35;n++){const dn=n>31?n-31:n;const evs=n<=31?D.filter(d=>d.day===n):[];
+   cal+=`<div class="${n===17?'today':''} ${n>31?'mut':''}"><b>${dn}</b>${evs.map(d=>`<span class="ev ${d.st}"><span class="mono">${d.t.slice(0,5)}</span> ${d[lang][0]}</span>`).join('')}</div>`}
+ const r=t.rows;
+ document.getElementById('body').innerHTML=`<div class="fade">
+ <section class="lead"><div><div class="kicker">${t.kick} · DT-0409</div><h2>${t.leadT}</h2><p>${t.leadP}</p></div>
+  <div class="when"><div class="big">19:30<span class="dash">–</span>23:30</div>
+   <dl><dt>${t.from}</dt><dd>R. Azoulay</dd><dt>${t.sys}</dt><dd>${D[0][lang][1].split(' · ')[0]}</dd><dt>${t.resp}</dt><dd class="mono">5 / 5</dd><dt>${t.stp}</dt><dd>${t.stv}</dd></dl></div></section>
+ <div class="sh"><h3>${t.tt}</h3><span>${t.ttS}</span></div><table class="tt">${tt}</table>
+ <div class="sh"><h3>${t.cal}</h3><span>${t.calS}</span></div><div class="cal">${cal}</div>
+ <div class="two">
+  <div><div class="sh"><h3>${t.ap}</h3><span>DT-0415</span></div>
+   <div class="slip"><div class="stampd" id="stampd">${t.stamp}</div><div class="kicker">${t.apK}</div><h4>${D[3][lang][0]}</h4>
+    <div class="row"><span>${r.when}</span><span>${D[3].dl[lang]}</span></div><div class="row"><span>${r.time}</span><span class="mono">06:00–10:00</span></div>
+    <div class="row"><span>${r.sev}</span><span>${r.sevv}</span></div><div class="row"><span>${r.resp}</span><span class="mono">3 / 6</span></div>
+    <div class="sig"><button class="yes" id="yes">${t.yes}</button><button class="no">${t.no}</button></div><div class="foot">${t.apF}</div></div></div>
+  <div class="ledger"><div class="sh"><h3>${t.lg}</h3><span>${t.lgS}</span></div>
+   ${LOG[lang].map(([a,b])=>`<div class="entry"><span class="mono">${a}</span><span>${b}</span></div>`).join('')}
+   <div class="tally"><div><b>1</b><span>${t.t1}</span></div><div><b>2</b><span>${t.t2}</span></div><div><b style="color:var(--red)">1</b><span>${t.t3}</span></div><div><b>14</b><span>${t.t4}</span></div></div></div>
+ </div></div>`;
+ document.getElementById('yes').onclick=()=>document.getElementById('stampd').classList.add('on');
+}
+document.getElementById('lang').onclick=()=>{lang=lang==='en'?'he':'en';render()};
+render();
+</script>
+</body>
+</html>

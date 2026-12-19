@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Downtime — v2 A · Quiet</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Sans+Hebrew:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#1c1b19;--mute:#8a867e;--line:#e8e5df;--bg:#fbfaf7;--acc:#b4441f;
+  --serif:"Frank Ruhl Libre",Georgia,serif;--sans:"IBM Plex Sans","IBM Plex Sans Hebrew",system-ui,sans-serif}
+[dir=rtl]{--sans:"IBM Plex Sans Hebrew","IBM Plex Sans",system-ui,sans-serif}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
+.wrap{max-width:620px;margin:0 auto;padding:56px 28px 120px}
+header{display:flex;justify-content:space-between;align-items:baseline;color:var(--mute);font-size:14px;margin-bottom:22vh}
+header b{color:var(--ink);font-weight:500}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+.lang{color:var(--mute);transition:color .15s}.lang:hover{color:var(--ink)}
+h1{font:400 clamp(30px,4.6vw,42px)/1.22 var(--serif);letter-spacing:-.01em;text-wrap:balance}
+h1 em{font-style:normal;color:var(--acc)}
+.sub{color:var(--mute);margin-top:14px}
+ul{list-style:none;padding:0;margin-top:72px}
+li button{width:100%;display:grid;grid-template-columns:7.5em 1fr auto;gap:16px;padding:14px 0;border-top:1px solid var(--line);text-align:start;align-items:baseline}
+li:last-child button{border-bottom:1px solid var(--line)}
+li .when{color:var(--mute);font-variant-numeric:tabular-nums}
+li .st{color:var(--mute);font-size:14px}
+li .st.wait{color:var(--acc)}
+li button:hover .what{text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--line)}
+/* detail */
+.view{transition:opacity .22s ease,transform .22s ease}
+.hidden{display:none}
+.back{color:var(--mute);font-size:14px;margin-bottom:12vh;display:inline-block}
+.back:hover{color:var(--ink)}
+.meta{color:var(--mute);margin-top:18px}
+.why{margin-top:40px;max-width:46ch}
+.ask{margin-top:64px;padding-top:28px;border-top:1px solid var(--line)}
+.ask p{margin-bottom:22px}
+.btns{display:flex;gap:28px;align-items:center}
+.primary{background:var(--ink);color:var(--bg);padding:11px 22px;border-radius:999px;transition:transform .12s ease}
+.primary:active{transform:scale(.97)}
+.link{color:var(--mute);text-decoration:underline;text-underline-offset:4px}
+.more{margin-top:48px;color:var(--mute);font-size:14px}
+details summary{cursor:pointer;list-style:none}
+details summary::-webkit-details-marker{display:none}
+details[open] summary{color:var(--ink)}
+details .people{margin-top:14px;display:grid;grid-template-columns:1fr auto;gap:6px 20px;color:var(--ink);font-size:15px}
+.people span:nth-child(even){color:var(--mute)}
+.done{font:400 26px/1.3 var(--serif)}
+.enter{animation:in .32s cubic-bezier(.2,.8,.2,1)}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><b data-t="app"></b><button class="lang" id="lang"></button></header>
+
+  <section id="home" class="view">
+    <h1 id="headline"></h1>
+    <p class="sub" data-t="sub"></p>
+    <ul id="list"></ul>
+  </section>
+
+  <section id="detail" class="view hidden">
+    <button class="back" id="back" data-t="back"></button>
+    <h1 id="d-title"></h1>
+    <p class="meta" id="d-meta"></p>
+    <p class="why" id="d-why"></p>
+    <div class="ask" id="ask">
+      <p data-t="ask"></p>
+      <div class="btns"><button class="primary" id="approve" data-t="approve"></button><button class="link" id="decline" data-t="decline"></button></div>
+    </div>
+    <details class="more"><summary data-t="who"></summary><div class="people" id="people"></div></details>
+  </section>
+</div>
+<script>
+const T={
+ en:{app:"Downtime",sub:"Nothing is down right now.",back:"← All windows",ask:"You're asked to approve this.",approve:"Approve",decline:"Decline",who:"Who's involved",
+   head:(n)=>`Nothing is down. Next: <em>${n.title}</em>, ${n.rel}.`,
+   s:{pending:"Waiting for approval",approved:"Approved"},thanks:"Approved, thank you.",declined:"Declined. The admins were told."},
+ he:{app:"השבתות",sub:"שום דבר לא מושבת כרגע.",back:"→ כל החלונות",ask:"מבקשים את אישורך.",approve:"אישור",decline:"דחייה",who:"מי מעורב",
+   head:(n)=>`שום דבר לא מושבת. הבא בתור: <em>${n.title}</em>, ${n.rel}.`,
+   s:{pending:"ממתין לאישור",approved:"מאושר"},thanks:"אושר, תודה.",declined:"נדחה. המנהלים עודכנו."}
+};
+const D=[
+ {en:{title:"Database upgrade",rel:"tomorrow night",when:"Thu 22:00",meta:"Thursday, Dec 18 · 22:00–01:00 · Postgres primary & replicas",why:"Moving to Postgres 17. Writes pause for about 40 minutes; reads keep working from replicas."},
+  he:{title:"שדרוג מסד נתונים",rel:"מחר בלילה",when:"ה׳ 22:00",meta:"יום חמישי, 18 בדצמ׳ · 22:00–01:00 · Postgres ראשי ורפליקות",why:"מעבר ל־Postgres 17. הכתיבה תיעצר לכ־40 דקות; הקריאה ממשיכה מהרפליקות."},st:"pending",
+  people:[["Noa Levi","approved"],["Amir Cohen","pending"],["Dana Katz","pending"]]},
+ {en:{title:"Office network switch swap",when:"Mon 07:00"},he:{title:"החלפת מתג ברשת המשרד",when:"ב׳ 07:00"},st:"approved"},
+ {en:{title:"VPN certificate rotation",when:"Dec 29"},he:{title:"החלפת תעודות VPN",when:"29 בדצמ׳"},st:"pending"},
+ {en:{title:"Backup storage migration",when:"Jan 6"},he:{title:"העברת אחסון גיבויים",when:"6 בינו׳"},st:"approved"}
+];
+let L="en";const $=id=>document.getElementById(id);
+function render(){
+ const t=T[L];document.documentElement.lang=L;document.documentElement.dir=L=="he"?"rtl":"ltr";
+ document.querySelectorAll("[data-t]").forEach(e=>e.textContent=t[e.dataset.t]);
+ $("lang").textContent=L=="en"?"עברית":"English";
+ $("headline").innerHTML=t.head(D[0][L]);
+ $("list").innerHTML=D.map((d,i)=>`<li><button data-i="${i}"><span class="when">${d[L].when}</span><span class="what">${d[L].title}</span><span class="st ${d.st=="pending"?"wait":""}">${t.s[d.st]}</span></button></li>`).join("");
+ const d=D[0];$("d-title").textContent=d[L].title;$("d-meta").textContent=d[L].meta;$("d-why").textContent=d[L].why;
+ $("people").innerHTML=d.people.map(p=>`<span>${p[0]}</span><span>${t.s[p[1]]}</span>`).join("");
+}
+function show(id){["home","detail"].forEach(v=>$(v).classList.toggle("hidden",v!=id));$(id).classList.remove("enter");void $(id).offsetWidth;$(id).classList.add("enter");scrollTo(0,0)}
+$("list").onclick=e=>{if(e.target.closest("button"))show("detail")};
+$("back").onclick=()=>show("home");
+$("lang").onclick=()=>{L=L=="en"?"he":"en";render()};
+$("approve").onclick=()=>{$("ask").innerHTML=`<p class="done enter">${T[L].thanks}</p>`};
+$("decline").onclick=()=>{$("ask").innerHTML=`<p class="done enter">${T[L].declined}</p>`};
+render();
+</script>
+</body>
+</html>

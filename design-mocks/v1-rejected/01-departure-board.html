@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Downtime · Departure Board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Space+Grotesk:wght@400;500;700&family=IBM+Plex+Sans+Hebrew:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --board:#15191a; --slat:#1e2425; --slat-2:#252c2d; --seam:#0c0f0f;
+  --bone:#efe7d6; --dim:#8d968f; --flap:#f4c430; --go:#a8d672; --warn:#e2734a; --live:#f4c430;
+  --mono:'Space Mono','IBM Plex Sans Hebrew',monospace;
+  --sans:'Space Grotesk','IBM Plex Sans Hebrew',sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+body{background:#0b0d0d;color:var(--bone);font-family:var(--sans);font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased}
+[dir=rtl] body,[dir=rtl] .mono{font-family:'IBM Plex Sans Hebrew',var(--sans)}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.wrap{max-width:1240px;margin:0 auto;padding:20px 28px 64px}
+
+/* header */
+header{display:flex;align-items:center;gap:28px;padding:14px 0 18px;border-bottom:2px solid var(--slat)}
+.mark{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.02em;font-size:15px}
+.mark i{width:22px;height:22px;background:var(--flap);display:grid;place-items:center;color:#111;font-style:normal;font-family:var(--mono);font-size:13px}
+nav{display:flex;gap:4px}
+nav button{padding:8px 12px;color:var(--dim);font-size:13px;letter-spacing:.04em;text-transform:uppercase;border-bottom:2px solid transparent;transition:color .15s}
+nav button[aria-current=true]{color:var(--bone);border-color:var(--flap)}
+nav button:hover{color:var(--bone)}
+.spacer{flex:1}
+.clock{font-family:var(--mono);font-size:13px;color:var(--dim)}
+.clock b{color:var(--bone);font-weight:400}
+.lang{border:1px solid #3a4342;padding:6px 10px;font-size:12px;letter-spacing:.06em}
+.lang:hover{border-color:var(--bone)}
+.cta{background:var(--flap);color:#141414;padding:8px 14px;font-weight:700;font-size:13px;transition:transform .12s}
+.cta:active{transform:scale(.97)}
+
+/* hero: next departure */
+.hero{display:grid;grid-template-columns:1.2fr 1fr;gap:28px;padding:36px 0 30px;align-items:end}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim)}
+[dir=rtl] .eyebrow{letter-spacing:0;font-size:13px}
+.hero h1{font-size:40px;line-height:1.08;font-weight:500;letter-spacing:-.02em;margin:10px 0 14px;max-width:18ch}
+.hero .meta{display:flex;gap:22px;color:var(--dim);font-size:13px}
+.hero .meta b{color:var(--bone);font-weight:500}
+.bigtime{display:flex;gap:6px;justify-content:flex-end;direction:ltr}
+.cell{position:relative;width:64px;height:92px;background:var(--slat);border-radius:4px;display:grid;place-items:center;font-family:var(--mono);font-size:62px;font-weight:700;color:var(--bone);overflow:hidden;box-shadow:inset 0 -1px 0 #000, 0 1px 0 #2d3536}
+.cell::after{content:"";position:absolute;left:0;right:0;top:50%;height:2px;background:var(--seam)}
+.cell.sep{width:26px;background:none;box-shadow:none;color:var(--flap)}
+.cell.sep::after{display:none}
+.countline{text-align:end;margin-top:10px;font-family:var(--mono);font-size:12px;color:var(--dim)}
+.countline b{color:var(--flap);font-weight:400}
+
+/* board */
+.board{background:var(--board);border:1px solid #232a2b;border-radius:6px;padding:6px 0 10px;margin-top:8px}
+.bh,.row{display:grid;grid-template-columns:84px 96px 70px minmax(0,1fr) 150px 170px;gap:14px;align-items:center;padding:0 18px}
+.bh{font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);height:34px;border-bottom:1px solid #232a2b}
+[dir=rtl] .bh{letter-spacing:0;font-size:12px}
+.row{height:56px;border-bottom:1px solid #1b2021;cursor:pointer;transition:background .15s}
+.row:hover{background:#1a1f20}
+.row:last-child{border-bottom:0}
+.flaps{display:flex;gap:2px;direction:ltr}
+[dir=rtl] .flaps{justify-content:flex-end}
+.f{display:inline-grid;place-items:center;width:15px;height:24px;background:var(--slat);border-radius:2px;font-family:var(--mono);font-size:15px;position:relative;color:var(--bone)}
+.f::after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:var(--seam)}
+.f.blank{background:none}
+.f.flip{animation:flip .09s linear}
+@keyframes flip{0%{transform:scaleY(1)}50%{transform:scaleY(.15)}100%{transform:scaleY(1)}}
+.day{font-family:var(--mono);font-size:12px;color:var(--dim);text-transform:uppercase}
+.dur{font-family:var(--mono);font-size:13px;color:var(--dim)}
+.title{font-size:15px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sys{font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gate{font-family:var(--mono);font-size:12px;color:var(--dim)}
+.st{font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;display:flex;align-items:center;gap:8px}
+[dir=rtl] .st{letter-spacing:0;font-size:13px}
+.st::before{content:"";width:8px;height:8px;border-radius:1px;background:currentColor}
+.st.approved{color:var(--go)} .st.pending{color:var(--bone)} .st.pending::before{background:none;border:1.5px solid currentColor}
+.st.attention{color:var(--warn)} .st.attention::before{transform:rotate(45deg)}
+.st.started{color:var(--live)} .st.started::before{animation:blink 1.2s steps(2) infinite}
+.st.draft{color:var(--dim)} .st.draft::before{background:none;border:1.5px dashed currentColor}
+@keyframes blink{50%{opacity:.15}}
+.row.live{background:linear-gradient(90deg,rgba(244,196,48,.08),transparent 60%)}
+[dir=rtl] .row.live{background:linear-gradient(270deg,rgba(244,196,48,.08),transparent 60%)}
+
+/* week strip */
+.section{margin-top:44px}
+.sectionhead{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:12px}
+.sectionhead h2{font-size:13px;font-family:var(--mono);letter-spacing:.16em;text-transform:uppercase;font-weight:400;color:var(--dim)}
+[dir=rtl] .sectionhead h2{letter-spacing:0;font-size:15px}
+.week{display:grid;grid-template-columns:repeat(7,1fr);border:1px solid #232a2b;border-radius:6px;overflow:hidden;background:var(--board)}
+.wd{min-height:150px;border-inline-end:1px solid #1d2324;padding:10px;position:relative}
+.wd:last-child{border-inline-end:0}
+.wd .dn{font-family:var(--mono);font-size:11px;color:var(--dim);text-transform:uppercase;display:flex;justify-content:space-between}
+.wd .dn b{font-size:22px;color:var(--bone);font-weight:400}
+.wd.today .dn b{color:var(--flap)}
+.chip{margin-top:8px;padding:6px 8px;border-inline-start:3px solid var(--go);background:var(--slat);font-size:12px;line-height:1.3;cursor:pointer;transition:background .15s}
+.chip:hover{background:var(--slat-2)}
+.chip .mono{display:block;font-size:11px;color:var(--dim)}
+.chip.pending{border-color:var(--bone)} .chip.attention{border-color:var(--warn)} .chip.started{border-color:var(--live)} .chip.draft{border-color:#535c5b;border-inline-start-style:dashed}
+
+/* detail */
+.detail{display:grid;grid-template-columns:1fr 340px;gap:28px;margin-top:12px}
+.ticket{background:var(--bone);color:#1a1d1c;border-radius:6px;padding:26px 28px;position:relative}
+.ticket h3{font-size:26px;font-weight:500;letter-spacing:-.01em;line-height:1.15;margin:8px 0 18px}
+.ticket .eyebrow{color:#6b6f6a}
+.tgrid{display:grid;grid-template-columns:repeat(4,1fr);border-top:1.5px solid #1a1d1c;border-bottom:1.5px solid #1a1d1c}
+.tgrid div{padding:12px 0;border-inline-end:1px dashed #b5ad9b;padding-inline:12px}
+.tgrid div:first-child{padding-inline-start:0}
+.tgrid div:last-child{border:0}
+.tgrid small{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#6b6f6a}
+[dir=rtl] .tgrid small{letter-spacing:0;font-size:12px}
+.tgrid strong{font-family:var(--mono);font-size:20px;font-weight:700}
+.ticket p{margin-top:16px;max-width:60ch;color:#383c3a}
+.perf{position:absolute;inset-inline-end:0;top:0;bottom:0;width:120px;border-inline-start:2px dashed #b5ad9b;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:6px;font-family:var(--mono)}
+.perf b{font-size:44px;line-height:1}
+.ticket .body{padding-inline-end:140px}
+.approve{background:var(--board);border:1px solid #232a2b;border-radius:6px;padding:18px}
+.approve h4{font-size:13px;color:var(--dim);font-weight:400;margin-bottom:10px}
+.who{display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid #1d2324;font-size:13px}
+.who:last-of-type{border:0}
+.who .st{font-size:11px}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}
+.btns button{padding:12px;font-weight:700;font-size:14px;border:1px solid #3a4342;transition:transform .12s, background .15s}
+.btns button:active{transform:scale(.97)}
+.btns .yes{background:var(--go);color:#122;border-color:var(--go)}
+.btns .no:hover{border-color:var(--warn);color:var(--warn)}
+.hint{font-size:12px;color:var(--dim);margin-top:10px}
+.stamp{display:none;margin-top:14px;font-family:var(--mono);color:var(--go);border:2px solid var(--go);padding:8px 12px;text-align:center;letter-spacing:.12em;transform:rotate(-2deg)}
+.stamp.on{display:block;animation:stamp .35s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes stamp{from{transform:scale(1.4) rotate(-6deg);opacity:0}to{transform:scale(1) rotate(-2deg);opacity:1}}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:0;border:1px solid #232a2b;border-radius:6px;background:var(--board);margin-top:12px}
+.stats div{padding:16px 18px;border-inline-end:1px solid #1d2324}
+.stats div:last-child{border:0}
+.stats b{font-family:var(--mono);font-size:34px;font-weight:400;display:block}
+.stats span{font-size:12px;color:var(--dim)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="mark"><i>D</i><span data-t="app"></span></div>
+    <nav>
+      <button aria-current="true" data-t="nav.board"></button>
+      <button data-t="nav.calendar"></button>
+      <button data-t="nav.groups"></button>
+      <button data-t="nav.settings"></button>
+    </nav>
+    <div class="spacer"></div>
+    <div class="clock"><span data-t="local"></span> <b id="clock">19:42</b></div>
+    <button class="lang" id="lang">עברית</button>
+    <button class="cta" data-t="nav.plan"></button>
+  </header>
+
+  <section class="hero">
+    <div>
+      <div class="eyebrow" data-t="hero.eyebrow"></div>
+      <h1 id="heroTitle"></h1>
+      <div class="meta">
+        <span><span data-t="gate"></span> <b class="mono">DT-0412</b></span>
+        <span><span data-t="dur"></span> <b class="mono">4h 00m</b></span>
+        <span><span data-t="resp"></span> <b class="mono">5/5</b></span>
+      </div>
+    </div>
+    <div>
+      <div class="bigtime" id="bigtime"></div>
+      <div class="countline"><span data-t="boards.in"></span> <b id="countdown">26:18:00</b></div>
+    </div>
+  </section>
+
+  <div class="sectionhead"><h2 data-t="sec.departures"></h2><span class="gate mono">17.12 — 31.12</span></div>
+  <div class="board">
+    <div class="bh"><span data-t="col.time"></span><span data-t="col.day"></span><span data-t="col.dur"></span><span data-t="col.window"></span><span data-t="col.gate"></span><span data-t="col.status"></span></div>
+    <div id="rows"></div>
+  </div>
+
+  <section class="section">
+    <div class="sectionhead"><h2 data-t="sec.week"></h2><span class="gate mono">W51</span></div>
+    <div class="week" id="week"></div>
+  </section>
+
+  <section class="section">
+    <div class="sectionhead"><h2 data-t="sec.detail"></h2><span class="gate mono">DT-0415</span></div>
+    <div class="detail">
+      <div class="ticket">
+        <div class="body">
+          <div class="eyebrow" data-t="ticket.eyebrow"></div>
+          <h3 id="tTitle"></h3>
+          <div class="tgrid">
+            <div><small data-t="t.date"></small><strong>20.12</strong></div>
+            <div><small data-t="t.start"></small><strong>06:00</strong></div>
+            <div><small data-t="t.end"></small><strong>10:00</strong></div>
+            <div><small data-t="t.sev"></small><strong data-t="sev.high"></strong></div>
+          </div>
+          <p id="tDesc"></p>
+        </div>
+        <div class="perf"><small class="eyebrow" data-t="resp"></small><b>3/6</b><small style="font-size:11px;color:#6b6f6a" data-t="t.deadline"></small></div>
+      </div>
+      <aside class="approve">
+        <h4 data-t="ap.head"></h4>
+        <div id="people"></div>
+        <div class="btns"><button class="yes" id="yes" data-t="ap.yes"></button><button class="no" data-t="ap.no"></button></div>
+        <div class="stamp" id="stamp" data-t="ap.stamped"></div>
+        <div class="hint" data-t="ap.hint"></div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="sectionhead"><h2 data-t="sec.stats"></h2></div>
+    <div class="stats">
+      <div><b class="mono">1</b><span data-t="s.live"></span></div>
+      <div><b class="mono">2</b><span data-t="s.waiting"></span></div>
+      <div><b class="mono" style="color:var(--warn)">1</b><span data-t="s.att"></span></div>
+      <div><b class="mono">14</b><span data-t="s.done"></span></div>
+    </div>
+  </section>
+</div>
+
+<script>
+const T={
+ en:{app:'Downtime','nav.board':'Board','nav.calendar':'Calendar','nav.groups':'Groups','nav.settings':'Settings','nav.plan':'Plan a downtime',local:'Local',
+ 'hero.eyebrow':'Next window · Thu 18 Dec',gate:'Ref',dur:'Duration',resp:'Responded','boards.in':'Starts in',
+ 'sec.departures':'Upcoming windows','sec.week':'This week','sec.detail':'Waiting for your answer','sec.stats':'Board summary',
+ 'col.time':'Start','col.day':'Day','col.dur':'Dur.','col.window':'Window · affected systems','col.gate':'Ref · owner','col.status':'Status',
+ 'st.approved':'Approved','st.pending':'Waiting','st.attention':'Declined','st.started':'In progress','st.draft':'Draft','st.finished':'Finished',
+ 'ticket.eyebrow':'Needs to approve · you','t.date':'Date','t.start':'Start','t.end':'End','t.sev':'Severity','sev.high':'HIGH','t.deadline':'by Fri 12:00',
+ 'ap.head':'Approvers','ap.yes':'Approve','ap.no':'Decline','ap.hint':'Declining asks you for a reason and notifies the owner.','ap.stamped':'APPROVED · 19:42',
+ 's.live':'In progress now','s.waiting':'Waiting for approval','s.att':'Needs attention','s.done':'Finished this quarter',
+ days:['Mon','Tue','Wed','Thu','Fri','Sat','Sun']},
+ he:{app:'השבתות','nav.board':'לוח','nav.calendar':'לוח שנה','nav.groups':'קבוצות','nav.settings':'הגדרות','nav.plan':'תכנון השבתה',local:'שעון מקומי',
+ 'hero.eyebrow':'ההשבתה הבאה · יום ה׳ 18.12',gate:'מס׳',dur:'משך',resp:'השיבו','boards.in':'מתחילה בעוד',
+ 'sec.departures':'השבתות קרובות','sec.week':'השבוע','sec.detail':'ממתינה לתשובה שלך','sec.stats':'סיכום',
+ 'col.time':'התחלה','col.day':'יום','col.dur':'משך','col.window':'השבתה · מערכות מושפעות','col.gate':'מס׳ · אחראי','col.status':'סטטוס',
+ 'st.approved':'אושרה','st.pending':'ממתינה','st.attention':'נדחתה','st.started':'בביצוע','st.draft':'טיוטה','st.finished':'הסתיימה',
+ 'ticket.eyebrow':'נדרש אישור · את/ה','t.date':'תאריך','t.start':'התחלה','t.end':'סיום','t.sev':'חומרה','sev.high':'גבוהה','t.deadline':'עד יום ו׳ 12:00',
+ 'ap.head':'מאשרים','ap.yes':'אישור','ap.no':'דחייה','ap.hint':'בדחייה תתבקש/י לציין סיבה, והאחראי יקבל הודעה.','ap.stamped':'אושרה · 19:42',
+ 's.live':'בביצוע כעת','s.waiting':'ממתינות לאישור','s.att':'דורשות טיפול','s.done':'הסתיימו ברבעון',
+ days:['ב׳','ג׳','ד׳','ה׳','ו׳','ש׳','א׳']}
+};
+const D=[
+ {id:'DT-0409',time:'19:30',day:{en:'WED 17',he:'ד׳ 17'},dur:'4h',st:'started',owner:'R. Azoulay',d:2,
+  en:['Exchange 2019 CU15 rollout','Mail, OWA, ActiveSync'],he:['התקנת CU15 לשרתי Exchange','דואר, OWA, סנכרון נייד']},
+ {id:'DT-0412',time:'22:00',day:{en:'THU 18',he:'ה׳ 18'},dur:'4h',st:'approved',owner:'N. Peretz',d:3,
+  en:['Core firewall firmware upgrade','VPN, internet egress, branch links'],he:['שדרוג קושחה לחומת האש המרכזית','VPN, יציאה לאינטרנט, קווי סניפים']},
+ {id:'DT-0415',time:'06:00',day:{en:'SAT 20',he:'ש׳ 20'},dur:'4h',st:'pending',owner:'Y. Mizrahi',d:5,
+  en:['SAP HANA patch and restart','SAP ERP, payroll, BI reports'],he:['עדכון SAP HANA והפעלה מחדש','SAP ERP, שכר, דוחות BI']},
+ {id:'DT-0417',time:'21:00',day:{en:'MON 22',he:'ב׳ 22'},dur:'4h',st:'attention',owner:'N. Peretz',d:7,
+  en:['Storage array controller swap','File shares, VM datastores'],he:['החלפת בקר במערך האחסון','תיקיות משותפות, אחסון שרתים']},
+ {id:'DT-0420',time:'20:00',day:{en:'WED 24',he:'ד׳ 24'},dur:'3h',st:'draft',owner:'T. Ben-David',d:9,
+  en:['Wi-Fi controller migration, HQ','Office Wi-Fi floors 3–9'],he:['הגירת בקר Wi-Fi, מטה','Wi-Fi בקומות 3–9']},
+ {id:'DT-0421',time:'18:00',day:{en:'MON 29',he:'ב׳ 29'},dur:'1h',st:'approved',owner:'R. Azoulay',d:14,
+  en:['Print server decommission','Legacy print queues'],he:['הוצאת שרת הדפסות משימוש','תורי הדפסה ישנים']},
+];
+const P=[['Dana Levi','approved'],['Omer Katz','approved'],['Shira Golan','approved'],['You','pending'],['Avi Cohen','pending'],['Finance on-call','pending']];
+let lang='en';
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const GLY='0123456789:ABCDEF';
+function flapText(el,txt,delay=0){
+  el.innerHTML='';
+  [...txt].forEach((c,i)=>{
+    const s=document.createElement('span');s.className='f'+(c===' '?' blank':'');s.textContent=c===' '?'':(reduce?c:GLY[Math.random()*GLY.length|0]);
+    el.appendChild(s);
+    if(reduce||c===' ')return;
+    let n=4+i*2+(Math.random()*3|0);
+    const tick=()=>{ if(n--<=0){s.textContent=c;s.classList.remove('flip');void s.offsetWidth;s.classList.add('flip');return}
+      s.textContent=GLY[Math.random()*GLY.length|0];s.classList.remove('flip');void s.offsetWidth;s.classList.add('flip');setTimeout(tick,55)};
+    setTimeout(tick,delay+i*30);
+  });
+}
+function bigTime(t){
+  const el=document.getElementById('bigtime');el.innerHTML='';
+  [...t].forEach((c,i)=>{const s=document.createElement('div');s.className='cell'+(c===':'?' sep':'');s.textContent=c;el.appendChild(s);
+    if(c!==':'&&!reduce){let n=6+i*3;const tick=()=>{if(n--<=0){s.textContent=c;return}s.textContent=GLY[Math.random()*10|0];setTimeout(tick,60)};tick()}});
+}
+function render(){
+  const t=T[lang];
+  document.documentElement.lang=lang;document.documentElement.dir=lang==='he'?'rtl':'ltr';
+  document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t[e.dataset.t]??e.dataset.t);
+  document.getElementById('lang').textContent=lang==='en'?'עברית':'English';
+  document.getElementById('heroTitle').textContent=D[1][lang][0];
+  document.getElementById('tTitle').textContent=D[2][lang][0];
+  document.getElementById('tDesc').textContent=lang==='en'
+   ?'Apply SPS 07 to the production HANA pair, then fail back. Payroll batch is moved to Sunday 02:00. Rollback plan: restore snapshot taken at 05:45.'
+   :'התקנת SPS 07 על צמד HANA בייצור והחזרה לשרת הראשי. ריצת השכר נדחית ליום א׳ 02:00. תוכנית חזרה: שחזור מתמונת מצב של 05:45.';
+  const rows=document.getElementById('rows');rows.innerHTML='';
+  D.forEach((d,i)=>{
+    const r=document.createElement('div');r.className='row'+(d.st==='started'?' live':'');
+    r.innerHTML=`<div class="flaps"></div><span class="day">${d.day[lang]}</span><span class="dur">${d.dur}</span>
+     <div style="min-width:0"><div class="title">${d[lang][0]}</div><div class="sys">${d[lang][1]}</div></div>
+     <span class="gate">${d.id} · ${d.owner}</span><span class="st ${d.st}">${t['st.'+d.st]}</span>`;
+    rows.appendChild(r);flapText(r.querySelector('.flaps'),d.time,i*90);
+  });
+  const wk=document.getElementById('week');wk.innerHTML='';
+  for(let k=0;k<7;k++){const dn=15+k;const c=document.createElement('div');c.className='wd'+(dn===17?' today':'');
+    c.innerHTML=`<div class="dn"><span>${t.days[k]}</span><b>${dn}</b></div>`+
+     D.filter(d=>d.d===k).map(d=>`<div class="chip ${d.st}"><span class="mono">${d.time} · ${d.dur}</span>${d[lang][0]}</div>`).join('');
+    wk.appendChild(c)}
+  const pp=document.getElementById('people');pp.innerHTML=P.map(([n,s])=>`<div class="who"><span>${n==='You'?(lang==='he'?'את/ה':'You'):n}</span><span class="st ${s}">${t['st.'+s]}</span></div>`).join('');
+  bigTime('22:00');
+}
+document.getElementById('lang').onclick=()=>{lang=lang==='en'?'he':'en';render()};
+document.getElementById('yes').onclick=()=>{document.getElementById('stamp').classList.add('on')};
+let secs=26*3600+18*60;setInterval(()=>{secs--;const h=secs/3600|0,m=(secs%3600)/60|0,s=secs%60;
+ document.getElementById('countdown').textContent=[h,m,s].map(x=>String(x).padStart(2,'0')).join(':')},1000);
+render();
+</script>
+</body>
+</html>
