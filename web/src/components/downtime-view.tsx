@@ -1,6 +1,6 @@
 import { textButton, chipStyles } from '@/components/ui/control-styles'
 import { Fragment, type ReactNode } from 'react'
-import { BigList, MoreText, Num, SevDot } from '@/components/bits'
+import { Av, BigList, MoreText, Num, SevDot } from '@/components/bits'
 import { Icon } from '@/components/icons'
 import { useFormat, useI18n } from '@/lib/i18n'
 import { affected, type Downtime } from '@/lib/pb'
@@ -185,12 +185,10 @@ export function GroupedPeople<P>({ people, keyOf, groupOf, searchOf, renderPerso
 
 export interface InformedPerson { key: string; name: string; email?: string; group?: string }
 
-/** People kept informed, as chips. A group is one chip ("Network team · 4"). */
-export function InformedChips({ people, size = 12, namesUpTo = 0 }: {
+/** People kept informed, as chips. A group is one chip with only its name. */
+export function InformedChips({ people, size = 12 }: {
   people: InformedPerson[]
   size?: number
-  /** Groups with this many people or fewer list their names inside the chip. */
-  namesUpTo?: number
 }) {
   const { t } = useI18n()
   const groups = new Map<string, InformedPerson[]>()
@@ -201,15 +199,23 @@ export function InformedChips({ people, size = 12, namesUpTo = 0 }: {
   }
   const chips = [
     ...[...groups.entries()].map(([g, ms]) => ({
-      key: `g-${g}`, label: t('pp.group', { name: g, n: ms.length }), title: ms.map((m) => m.name).join(', '),
-      names: ms.length <= namesUpTo ? ms.map((m) => m.name || m.email).join(', ') : '', group: true,
+      key: `g-${g}`, label: g, title: undefined, group: true,
       search: [g, ...ms.flatMap((m) => [m.name, m.email])].join(' '),
     })),
-    ...single.map((p) => ({ key: p.key, label: p.name || p.email || '', title: p.email, names: '', group: false, search: [p.name, p.email].join(' ') })),
+    ...single.map((p) => ({ key: p.key, label: p.name || p.email || '', title: p.email, group: false, search: [p.name, p.email].join(' ') })),
   ]
   return (
     <BigList items={chips} size={size} label={t('detail.peopleSearch')} searchText={(c) => c.search}>
-      {(visible) => <ul className="chips flex flex-wrap gap-1.5 items-center">{visible.map((c) => <li key={c.key} className={chipStyles} title={c.title}>{c.group && namesUpTo > 0 && <Icon name="group" />}<bdi>{c.label}</bdi>{c.names && <small><bdi>{c.names}</bdi></small>}</li>)}</ul>}
+      {(visible) => (
+        <ul className="chips flex flex-wrap gap-1.5 items-center">
+          {visible.map((c) => (
+            <li key={c.key} className={`${chipStyles} gap-1.5! ${c.group ? '' : 'ps-1!'}`} title={c.title}>
+              {c.group ? <Icon name="group" /> : <Av name={c.label} className="w-6! h-6! text-[0.625rem]!" />}
+              <bdi className="min-w-0 wrap-anywhere">{c.label}</bdi>
+            </li>
+          ))}
+        </ul>
+      )}
     </BigList>
   )
 }

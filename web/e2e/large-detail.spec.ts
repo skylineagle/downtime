@@ -59,7 +59,7 @@ test('large detail keeps decisions, full text and off-page people accessible', a
   await expect(informed.getByText('No matches')).toBeVisible()
   // People from a group fold into one chip; searching a member finds the group.
   await informed.getByRole('searchbox').fill('op269@')
-  await expect(informed.getByText('Customer operations · 69')).toBeVisible()
+  await expect(informed.getByText('Customer operations', { exact: true })).toBeVisible()
 })
 
 test('a huge held downtime keeps what matters on screen; its approvers scroll inside their column', async ({ page }) => {

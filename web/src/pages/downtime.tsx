@@ -653,13 +653,9 @@ function Informed({ d }: { d: Downtime }) {
   const inf = participants(d).filter((p) => p.kind === 'inform')
   if (!inf.length) return null
   return (
-    <section className="d-informed [&_.chips]:[gap:0.125rem_0.25rem] [&_.chip]:inline [&_.chip]:min-h-0 [&_.chip]:p-0 [&_.chip]:border-0
-      [&_.chip]:rounded-[0] [&_.chip]:[background:none] [&_.chip]:text-(--ink2) [&_.chip]:text-[0.9375rem]
-      [&_.chip]:leading-[1.5] [&_.chip]:wrap-anywhere [&_.chip:not(:last-child)::after]:content-[',']
-      [&_.chip_.ico]:inline-block [&_.chip_.ico]:w-4 [&_.chip_.ico]:h-4 [&_.chip_.ico]:me-[0.3125rem]
-      [&_.chip_.ico]:[vertical-align:-0.1875rem] [&_.chip_.ico]:text-(--mute) [&_.chip_small]:ms-1.5">
+    <section className="d-informed">
       <Fold title={t('detail.informed')} count={inf.length}>
-        <InformedChips size={24} namesUpTo={6} people={inf.map((p) => ({ key: p.id, name: p.expand?.user?.name ?? '', email: p.expand?.user?.email, group: p.group_name || undefined }))} />
+        <InformedChips size={24} people={inf.map((p) => ({ key: p.id, name: p.expand?.user?.name ?? '', email: p.expand?.user?.email, group: p.group_name || undefined }))} />
       </Fold>
     </section>
   )
