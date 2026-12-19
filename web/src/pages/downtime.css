@@ -1,5 +1,5 @@
-/* The downtime page. One column in order of importance: name, dates, status, purpose, approvals, the rest.
- * From 62.5em wide the approvals stand beside it all, level with the name. Space separates things; no lines. */
+/* The downtime page. One column in order of importance: contact, name, dates, status, purpose, approvals, the rest.
+ * From 62.5em wide the approvals stand beside it all, level with the contact. Space separates things; no lines. */
 .frame:has(.detail-page) { max-width: calc(var(--shell-w) - 0.5rem); padding-top: 0.75rem; padding-bottom: 2.5rem; }
 .detail-page { max-width: none; }
 .detail .back { margin: 0; }
@@ -40,13 +40,16 @@
 .is-attention { background: var(--acc); color: var(--bg); }
 .is-started { background: var(--ink); color: var(--bg); }
 
-.d-facts > div { min-width: 0; }
-.d-contact dd { display: flex; align-items: center; gap: 0.5625rem; font-weight: 600; overflow-wrap: anywhere; }
-.d-contact a { min-width: 0; display: inline-flex; align-items: center; gap: 0.5625rem; padding-block: 0.25rem; }
+.d-contact { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem; line-height: 1.35; }
+.d-contact > .av { width: 2.75rem; height: 2.75rem; font-size: 0.9375rem; }
+.d-contact > div { min-width: 0; overflow-wrap: anywhere; }
+.d-contact a { display: inline-flex; align-items: center; gap: 0.5rem; max-width: 100%; font-weight: 600; }
+.d-contact a bdi { min-width: 0; }
+.d-contact b { font-weight: 600; }
+.d-contact small { display: block; font-size: 0.875rem; }
 .d-contact a .ico { color: var(--mute); transition: color 0.15s; }
 .d-contact a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
 .d-contact a:hover .ico { color: var(--ink); }
-.d-facts { display: grid; gap: 0.625rem; }
 .d-tags { display: flex; flex-wrap: wrap; color: var(--mute); font-size: 0.9375rem; overflow-wrap: anywhere; }
 .d-tags dd { min-width: 0; }
 .d-tags dd + dd::before { content: '·'; margin-inline: 0.4375rem; }

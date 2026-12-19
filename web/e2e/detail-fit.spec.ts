@@ -39,8 +39,8 @@ test('the downtime page shows everything, in as many columns as the screen has r
     expect(await columns(page), where).toBe(cols)
     const over = await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight])
     expect(over[0], where).toBeLessThanOrEqual(0)
-    // Most important first: name, dates, status, purpose, approvals. Side by side, the approvals start level with the name.
-    const tops = await page.locator('.d-title, .d-when, .big-st, .prose-d, .d-people').evaluateAll(els => els.map(e => Math.round(e.getBoundingClientRect().top)))
+    // Contact first, then name, dates, status, purpose, approvals. Side by side, the approvals start level with the contact.
+    const tops = await page.locator('.d-contact, .d-title, .d-when, .big-st, .prose-d, .d-people').evaluateAll(els => els.map(e => Math.round(e.getBoundingClientRect().top)))
     if (cols === 2) expect(Math.abs(tops.pop()! - tops[0]), where).toBeLessThanOrEqual(2)
     expect(tops, where).toEqual([...tops].sort((a, b) => a - b))
     if (whole) await expect(page.getByRole('heading', { name: /^Activity/ }), where).toBeInViewport({ ratio: 1 })
