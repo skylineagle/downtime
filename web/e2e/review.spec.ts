@@ -1,5 +1,5 @@
 import { closePage, extraPage, test, expect, type Page } from './fixtures'
-import { authHeaders, frontCard, login } from './helpers'
+import { authHeaders, frontCard, login, setDuration } from './helpers'
 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true })
 const LIST = '**/api/collections/downtimes/records?*'
@@ -134,9 +134,9 @@ test('a missing start or duration is kept, explained, and blocks every way forwa
   await expect(error).toBeVisible()
   await expect(date).toHaveAttribute('aria-invalid', 'true')
   await date.fill(day)
-  await duration.clear()
-  await expect(error).toHaveText('Enter a duration of at least one whole minute.')
-  await duration.fill('60')
+  await setDuration(page, 'duration', 0)
+  await expect(error).toHaveText('Choose a duration longer than zero.')
+  await setDuration(page, 'duration', 60)
   await expect(error).toHaveCount(0)
   await button(page, 'Next').click()
   await steps.getByRole('button', { name: /^Who needs/ }).click()
@@ -149,7 +149,7 @@ test('a missing start or duration is kept, explained, and blocks every way forwa
   await page.goto(url + '/edit')
   await button(page, 'Edit Schedule').click()
   await expect(start).toHaveValue('21:15')
-  await expect(duration).toHaveValue('60')
+  await expect(duration).toHaveValue('1')
   await start.clear()
   await button(page, 'Save as draft (no emails)').click()
   await expect(error).toBeVisible()

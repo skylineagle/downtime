@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { closePage, extraPage, test, expect, type Page } from './fixtures'
-import { authHeaders, login, mail } from './helpers'
+import { authHeaders, login, mail, setDuration } from './helpers'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const records = (collection: string) => '/api/collections/' + collection + '/records'
@@ -311,8 +311,8 @@ test('changing Schedule refreshes overlap warnings while the systems are out of 
   const warning = page.locator('.formfoot .ovl').filter({ hasText: 'Existing maintenance' })
   await expect(warning).toHaveCount(1)
   await page.getByRole('navigation', { name: 'Steps' }).getByRole('button', { name: /^Schedule/ }).click()
-  await page.locator('#duration').fill('30')
+  await setDuration(page, 'duration', 30)
   await expect(warning).toHaveCount(0)
-  await page.locator('#duration').fill('480')
+  await setDuration(page, 'duration', 480)
   await expect(warning).toHaveCount(1)
 })

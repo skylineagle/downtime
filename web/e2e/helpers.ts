@@ -48,3 +48,8 @@ export async function frontCard(page: Page, name: string) {
   await expect(card).toContainText(name)
   return card
 }
+
+export async function setDuration(page: Page, id: 'duration' | 'rollback', minutes: number) {
+  await page.locator(`#${id}`).selectOption(String(Math.floor(minutes / 60)))
+  await page.locator(`#${id}-minutes`).selectOption(String(minutes % 60))
+}
