@@ -468,6 +468,7 @@
   .f > span, .f > label { font-weight: 500; font-size: 0.9375rem; }
   .f > span small, .f > label small { font-weight: 400; }
   .f .hint { margin-top: 0; }
+  .f > .seg:not(.full, .sev-seg) { align-self: flex-start; }
   .f2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1.25rem; }
   .f2 > .f { margin-bottom: 0.75rem; }
   .ferr { color: var(--danger); font-size: 0.875rem; margin: -2px 0 0.5rem; }
