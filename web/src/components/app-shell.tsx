@@ -1,15 +1,9 @@
-import { Activity, Languages, LogOut, Moon, Plus, Settings } from 'lucide-react'
-import { motion } from 'motion/react'
-import { useEffect, useState, type ReactNode } from 'react'
-import { Link, NavLink, useLocation, useNavigate } from 'react-router'
-import { Chip, UserAvatar } from '@/components/bits'
-import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
-} from '@/components/animate-ui/components/radix/dropdown-menu'
-import { Button } from '@/components/ui/button'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router'
+import { initials, Menu } from '@/components/bits'
 import { isAdmin, logout, updateMe, useUser } from '@/lib/auth'
 import { useI18n, type MessageKey } from '@/lib/i18n'
-import { cn } from '@/lib/utils'
+import './app-shell.css'
 
 const THEME_KEY = 'downtime.theme'
 
@@ -37,33 +31,84 @@ function toggleTheme() {
 export function Logo({ className }: { className?: string }) {
   const { t } = useI18n()
   return (
-    <span className={cn('flex items-center gap-2 font-bold', className)}>
-      <span className="grid size-8 place-items-center rounded-xl bg-lilac text-plum">
-        <Activity className="size-[18px]" />
-      </span>
+    <span className={className} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45em' }}>
+      <LogoMark />
       {t('app')}
     </span>
   )
 }
 
-/** Switch language: saved on the user (also used for their emails) when signed in. */
-export function LanguageButton({ className }: { className?: string }) {
-  const { t, lang, setLang } = useI18n()
-  const user = useUser()
+/** Pause-window mark: a window frame holding a pause, second bar in the accent. */
+export function LogoMark({ size = '1.25em' }: { size?: string }) {
   return (
-    <Button
-      variant="ghost"
-      size="sm"
-      className={cn('rounded-full', className)}
-      onClick={() => {
-        const next = lang === 'he' ? 'en' : 'he'
-        setLang(next)
-        if (user) updateMe({ language: next }).catch(() => {})
-      }}
-    >
-      <Languages /> {t('nav.language')}
-    </Button>
+    <svg viewBox="0 0 32 32" width={size} height={size} aria-hidden="true" style={{ flex: 'none' }}>
+      <rect x="7" y="8" width="18" height="16" rx="3.5" fill="none" stroke="currentColor" strokeWidth="2.2" />
+      <rect x="12" y="12" width="2.6" height="8" rx="1" fill="currentColor" />
+      <rect x="17.4" y="12" width="2.6" height="8" rx="1" fill="var(--acc, #b4441f)" />
+    </svg>
   )
+}
+
+/** Switch language: saved on the user (also used for their emails) when signed in. */
+export function useSwitchLang() {
+  const { lang, setLang } = useI18n()
+  const user = useUser()
+  return () => {
+    const next = lang === 'he' ? 'en' : 'he'
+    setLang(next)
+    if (user) updateMe({ language: next }).catch(() => {})
+  }
+}
+
+export function LanguageButton({ className = 'link sm' }: { className?: string }) {
+  const { lang } = useI18n()
+  const sw = useSwitchLang()
+  return (
+    <button type="button" className={className} onClick={sw} lang={lang === 'he' ? 'en' : 'he'}>
+      {lang === 'he' ? 'English' : 'עברית'}
+    </button>
+  )
+}
+
+const icons = {
+  plan: 'M12 5v14M5 12h14',
+  settings: 'M4 7h6m4 0h6M4 17h10m4 0h2M10 4v6m6 4v6',
+  theme: 'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z',
+  language: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M2 12h20M12 2q-8 10 0 20 8-10 0-20',
+  logout: 'M10 4H4v16h6M9 12h12m-5-5 5 5-5 5',
+}
+
+function ShellIcon({ name }: { name: keyof typeof icons }) {
+  return (
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+      <path d={icons[name]} />
+    </svg>
+  )
+}
+
+/**
+ * Marks the sticky bar once the page has scrolled under it, so its backdrop and
+ * hairline show only when there is something to separate. Set on the element
+ * directly: a scroll never re-renders the shell.
+ */
+function useStuck() {
+  const ref = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    let stuck: boolean | undefined
+    const update = () => {
+      const now = window.scrollY > 2
+      if (now === stuck) return
+      stuck = now
+      el.toggleAttribute('data-stuck', now)
+    }
+    update()
+    window.addEventListener('scroll', update, { passive: true })
+    return () => window.removeEventListener('scroll', update)
+  }, [])
+  return ref
 }
 
 const NAV: { to: string; key: MessageKey; admin?: boolean }[] = [
@@ -71,103 +116,64 @@ const NAV: { to: string; key: MessageKey; admin?: boolean }[] = [
   { to: '/calendar', key: 'nav.calendar' },
   { to: '/groups', key: 'nav.groups', admin: true },
   { to: '/users', key: 'nav.users', admin: true },
+  { to: '/settings', key: 'nav.settings' },
 ]
 
 export function AppShell({ children }: { children: ReactNode }) {
   const user = useUser()
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const admin = isAdmin(user)
   const loc = useLocation()
   const navigate = useNavigate()
-  const { lang, setLang } = useI18n()
-  const switchLang = () => {
-    const next = lang === 'he' ? 'en' : 'he'
-    setLang(next)
-    updateMe({ language: next }).catch(() => {})
-  }
-  const [, force] = useState(0)
+  const switchLang = useSwitchLang()
+  const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'))
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [loc.pathname])
+  const barRef = useStuck()
+  const onDowntime = loc.pathname.startsWith('/downtimes')
 
   return (
-    <div className="min-h-dvh">
-      <header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4">
-          <Link to="/">
-            <Logo />
-          </Link>
-          <nav className="ms-3 flex items-center gap-1 overflow-x-auto">
-            {NAV.filter((n) => !n.admin || admin).map((n) => (
-              <NavLink key={n.to} to={n.to} end={n.to === '/'} className="relative rounded-full px-3.5 py-1.5 text-sm font-medium whitespace-nowrap">
-                {({ isActive }) => (
-                  <>
-                    {isActive && (
-                      <motion.span
-                        layoutId="nav-pill"
-                        className="absolute inset-0 rounded-full bg-accent"
-                        transition={{ type: 'spring', stiffness: 400, damping: 32 }}
-                      />
-                    )}
-                    <span className={cn('relative', isActive ? 'text-accent-foreground' : 'text-muted-foreground hover:text-foreground')}>
-                      {t(n.key)}
-                    </span>
-                  </>
-                )}
-              </NavLink>
-            ))}
-          </nav>
-          <div className="ms-auto flex items-center gap-2">
-            {user?.role === 'viewer' && (
-              <Chip className="hidden bg-sky-100 text-sky-900 sm:inline-flex dark:bg-sky-400/15 dark:text-sky-200">
-                {t('role.viewerBadge')}
-              </Chip>
-            )}
-            {admin && (
-              <Button asChild className="rounded-full">
-                <Link to="/downtimes/new" aria-label={t('nav.plan')}>
-                  <Plus /> <span className="hidden sm:inline">{t('nav.plan')}</span>
+    <div className="app-shell">
+      <header ref={barRef} className="shell-bar">
+        <div className="shell-in">
+          <Link to="/" className="shell-brand"><Logo className="shell-logo" /></Link>
+          <nav className="switchboard" aria-label={t('app')}>
+            {NAV.filter((n) => !n.admin || admin).map(({ to, key }) => {
+              const current = loc.pathname === to || (to === '/' ? onDowntime : loc.pathname.startsWith(to + '/'))
+              return (
+                <Link key={to} to={to} aria-current={current ? 'page' : undefined}>
+                  {t(key)}
                 </Link>
-              </Button>
+              )
+            })}
+          </nav>
+          <div className="shell-account">
+            {user?.role === 'viewer' && <span className="shell-viewer">{t('role.viewerBadge')}</span>}
+            {admin && (
+              <Link to="/downtimes/new" className="shell-plan" aria-label={t('nav.plan')}>
+                <ShellIcon name="plan" />
+                <span>{t('nav.plan')}</span>
+              </Link>
             )}
-            <LanguageButton className="hidden md:inline-flex" />
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button className="rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={t('nav.settings')}>
-                  <UserAvatar name={user?.name} className="size-9" />
+            <Menu
+              header={<>{user?.name}<small><bdi dir="ltr">{user?.email}</bdi> · {user ? t(`role.${user.role}`) : ''}</small></>}
+              trigger={
+                <button type="button" className="avatar" aria-label={user?.name || t('nav.settings')}>
+                  {initials(user?.name)}
                 </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-60">
-                <DropdownMenuLabel>
-                  <p className="truncate">{user?.name}</p>
-                  <p className="truncate text-xs font-normal text-muted-foreground">{user?.email}</p>
-                </DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => navigate('/settings')}>
-                  <Settings /> {t('nav.settings')}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onSelect={(e) => {
-                    e.preventDefault()
-                    toggleTheme()
-                    force((x) => x + 1)
-                  }}
-                >
-                  <Moon /> {t('nav.theme')}
-                </DropdownMenuItem>
-                <DropdownMenuItem className="md:hidden" onSelect={switchLang}>
-                  <Languages /> {t('nav.language')}
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => logout()}>
-                  <LogOut /> {t('nav.logout')}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+              }
+              items={[
+                { label: <><ShellIcon name="settings" />{t('nav.settings')}</>, onSelect: () => navigate('/settings') },
+                { label: <><ShellIcon name="theme" />{dark ? t('x.lightMode') : t('x.darkMode')}</>, onSelect: () => { toggleTheme(); setDark(!dark) } },
+                { label: <><ShellIcon name="language" />{lang === 'he' ? 'English' : 'עברית'}</>, onSelect: switchLang },
+                { label: <><ShellIcon name="logout" />{t('nav.logout')}</>, onSelect: () => logout(), sep: true },
+              ]}
+            />
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>
+      <main key={loc.pathname} className="frame view enter">{children}</main>
     </div>
   )
 }

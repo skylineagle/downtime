@@ -1,5 +1,5 @@
 import { closePage, extraPage, test, expect, type Page } from './fixtures'
-import { authHeaders, frontCard, login } from './helpers'
+import { authHeaders, frontCard, login, setDuration } from './helpers'
 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true })
 const LIST = '**/api/collections/downtimes/records?*'
@@ -98,19 +98,20 @@ test('a failed load says so instead of "nothing needs you", and recovers', async
   await expect(page.locator('.stat b').first()).not.toHaveText('–')
 })
 
-test('an invalid time is kept, explained, and blocks every way forward', async ({ page }) => {
+test('a missing start or duration is kept, explained, and blocks every way forward', async ({ page }) => {
   await login(page)
   await page.goto('/downtimes/new')
   await page.locator('#name').fill('Typo in the time')
   await button(page, 'Next').click()
-  const start = page.getByLabel('Start time', { exact: true })
+  const date = page.locator('#starts')
+  const start = page.locator('#start-time')
+  const duration = page.locator('#duration')
+  const result = page.locator('.schedule-result')
   const error = page.locator('#time-error')
   const steps = page.getByRole('navigation', { name: 'Steps' })
-  await start.fill('')
-  await start.press('Tab')
-  await expect(start).toHaveValue('')
+  await start.clear()
   await expect(start).toHaveAttribute('aria-describedby', 'time-error')
-  await expect(error).toHaveText(/start date and time/)
+  await expect(error).toHaveText('Enter a valid start date and time.')
   await shot(page, 'bad-time')
   await button(page, 'Next').click()
   await expect(start).toBeFocused()
@@ -120,21 +121,22 @@ test('an invalid time is kept, explained, and blocks every way forward', async (
   await steps.getByRole('button', { name: /^Details/ }).click()
   await button(page, 'Next').click()
   await expect(start).toHaveValue('')
-  // Changing the day keeps the bad time on screen.
+  // Changing the day keeps the missing time on screen.
   const day = await page.evaluate(() => { const d = new Date(Date.now() + 5 * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })
-  await page.locator('#starts').fill(day)
+  await date.fill(day)
   await expect(start).toHaveValue('')
   await start.fill('21:15')
   await expect(error).toHaveCount(0)
-  await expect(page.locator('#starts')).toHaveValue(day)
-  await expect(page.locator('.schedule-result')).toContainText('23:15')
+  await expect(date).toHaveValue(day)
+  await expect(result).toContainText('23:15')
   // An empty date is an error too.
-  await page.locator('#starts').fill('')
-  await page.locator('#starts').blur()
+  await date.clear()
   await expect(error).toBeVisible()
-  await expect(page.locator('#starts')).toHaveAttribute('aria-invalid', 'true')
-  await page.locator('#starts').fill(day)
-  await page.locator('#duration').fill('60')
+  await expect(date).toHaveAttribute('aria-invalid', 'true')
+  await date.fill(day)
+  await setDuration(page, 'duration', 0)
+  await expect(error).toHaveText('Choose a duration longer than zero.')
+  await setDuration(page, 'duration', 60)
   await expect(error).toHaveCount(0)
   await button(page, 'Next').click()
   await steps.getByRole('button', { name: /^Who needs/ }).click()
@@ -146,8 +148,9 @@ test('an invalid time is kept, explained, and blocks every way forward', async (
   const url = page.url()
   await page.goto(url + '/edit')
   await button(page, 'Edit Schedule').click()
-  await start.fill('')
-  await start.blur()
+  await expect(start).toHaveValue('21:15')
+  await expect(duration).toHaveValue('1')
+  await start.clear()
   await button(page, 'Save as draft (no emails)').click()
   await expect(error).toBeVisible()
   await expect(page).toHaveURL(url + '/edit')

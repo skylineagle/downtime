@@ -118,6 +118,10 @@ export const useAppSettings = (enabled = true) =>
 export const decide = (participantId: string, decision: 'approved' | 'rejected') =>
   pb.send(`/api/participants/${participantId}/decide`, { method: 'POST', body: { decision } })
 
+/** Take back an answer (your own, or one an admin recorded). It is pending again. */
+export const undoDecision = (participantId: string) =>
+  pb.send(`/api/participants/${participantId}/undo`, { method: 'POST' })
+
 export const addReason = (participantId: string, reason: string) =>
   pb.send(`/api/participants/${participantId}/reason`, { method: 'POST', body: { reason } })
 
@@ -130,8 +134,12 @@ export const resend = (downtimeId: string, participantIds?: string[]) =>
 export const reschedule = (downtimeId: string, body: { start?: string; end?: string; tbd?: boolean; reason?: string }) =>
   pb.send(`/api/downtimes/${downtimeId}/reschedule`, { method: 'POST', body })
 
-export const resolve = (downtimeId: string, action: 'proceed' | 'cancel', reason?: string) =>
-  pb.send(`/api/downtimes/${downtimeId}/resolve`, { method: 'POST', body: { action, reason } })
+export const resolve = (downtimeId: string, action: 'proceed' | 'undo_proceed') =>
+  pb.send(`/api/downtimes/${downtimeId}/resolve`, { method: 'POST', body: { action } })
+
+/** notify: false cancels without emailing anyone; their calendar entry then stays. */
+export const cancelDowntime = (downtimeId: string, reason: string, notify: boolean) =>
+  pb.send(`/api/downtimes/${downtimeId}/resolve`, { method: 'POST', body: { action: 'cancel', reason, notify } })
 
 export interface Overlap {
   id: string

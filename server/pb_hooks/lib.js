@@ -42,6 +42,8 @@ const STR = {
     purpose: "Purpose",
     meaning: "What it means",
     rollback: "Rollback time",
+    starts: "Starts",
+    ends: "Ends",
     contact: "Contact",
     "invite.subject": "Approval needed: {dt}",
     "invite.heading": "Your approval is needed",
@@ -57,11 +59,11 @@ const STR = {
     "changed.intro": "the time of a downtime you're listed on has changed.",
     "rescheduled.subject": "Rescheduled: {dt}",
     "rescheduled.heading": "A downtime was rescheduled",
-    "rescheduled.intro": "this downtime has a new date. {reason}",
-    "rescheduledApprove.intro": "this downtime has a new date and needs your approval again. {reason}",
+    "rescheduled.intro": "this downtime has a new date.",
+    "rescheduledApprove.intro": "this downtime has a new date and needs your approval again.",
     "postponed.subject": "Postponed: {dt}",
     "postponed.heading": "A downtime was postponed",
-    "postponed.intro": "this downtime was postponed. A new date will be sent when it is set. {reason}",
+    "postponed.intro": "this downtime was postponed. A new date will be sent when it is set.",
     "cancelled.subject": "Cancelled: {dt}",
     "cancelled.heading": "A downtime was cancelled",
     "cancelled.intro": "this downtime will not happen.",
@@ -82,12 +84,15 @@ const STR = {
     "declined.intro": "{who} declined this downtime. Open it to go ahead anyway, reschedule, swap the approver or cancel.",
     "declineReason.subject": "Decline reason: {dt}",
     "declineReason.heading": "Reason for the decline",
-    "declineReason.intro": "{who} wrote: “{reason}”",
+    "declineReason.intro": "{who} wrote:",
+    "declineWithdrawn.subject": "Decline withdrawn: {dt}",
+    "declineWithdrawn.heading": "The decline was withdrawn",
+    "declineWithdrawn.intro": "{who}'s decline was taken back. Their answer is pending again, so there is nothing to decide for now.",
     "unapproved.subject": "Not approved in time: {dt}",
     "unapproved.heading": "Start time reached without full approval",
     "unapproved.intro": "this downtime did not start because not all approvers approved. Open it to start it anyway, reschedule or cancel.",
     tbd: "Date to be decided",
-    reasonPrefix: "Reason: ",
+    reason: "Reason",
     days: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
     months: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
     min: (n) => (n === 1 ? "1 minute" : `${n} minutes`), hour: (n) => (n === 1 ? "1 hour" : `${n} hours`), day: (n) => (n === 1 ? "1 day" : `${n} days`),
@@ -106,6 +111,8 @@ const STR = {
     purpose: "מטרת ההשבתה",
     meaning: "משמעויות ההשבתה",
     rollback: "זמן חזרה לאחורה",
+    starts: "מתחילה",
+    ends: "מסתיימת",
     contact: "איש קשר",
     "invite.subject": "נדרש אישור: {dt}",
     "invite.heading": "נדרש האישור שלך",
@@ -121,11 +128,11 @@ const STR = {
     "changed.intro": "מועד ההשבתה שאת/ה רשום/ה אליה השתנה.",
     "rescheduled.subject": "מועד חדש: {dt}",
     "rescheduled.heading": "נקבע מועד חדש להשבתה",
-    "rescheduled.intro": "להשבתה נקבע מועד חדש. {reason}",
-    "rescheduledApprove.intro": "להשבתה נקבע מועד חדש והיא צריכה את אישורך שוב. {reason}",
+    "rescheduled.intro": "להשבתה נקבע מועד חדש.",
+    "rescheduledApprove.intro": "להשבתה נקבע מועד חדש והיא צריכה את אישורך שוב.",
     "postponed.subject": "נדחתה: {dt}",
     "postponed.heading": "השבתה נדחתה",
-    "postponed.intro": "ההשבתה נדחתה. מועד חדש יישלח כשייקבע. {reason}",
+    "postponed.intro": "ההשבתה נדחתה. מועד חדש יישלח כשייקבע.",
     "cancelled.subject": "בוטלה: {dt}",
     "cancelled.heading": "השבתה בוטלה",
     "cancelled.intro": "ההשבתה הזו לא תתקיים.",
@@ -146,12 +153,15 @@ const STR = {
     "declined.intro": "{who} דחה/תה את ההשבתה. פתחו אותה כדי להמשיך בכל זאת, לקבוע מועד חדש, להחליף מאשר או לבטל.",
     "declineReason.subject": "סיבת הדחייה: {dt}",
     "declineReason.heading": "סיבת הדחייה",
-    "declineReason.intro": "{who} כתב/ה: “{reason}”",
+    "declineReason.intro": "{who} כתב/ה:",
+    "declineWithdrawn.subject": "הדחייה בוטלה: {dt}",
+    "declineWithdrawn.heading": "הדחייה בוטלה",
+    "declineWithdrawn.intro": "הדחייה של {who} בוטלה. התשובה ממתינה שוב, כך שכרגע אין מה להחליט.",
     "unapproved.subject": "לא אושרה בזמן: {dt}",
     "unapproved.heading": "מועד ההתחלה הגיע בלי אישור מלא",
     "unapproved.intro": "ההשבתה לא התחילה כי לא כל המאשרים אישרו. פתחו אותה כדי להתחיל בכל זאת, לקבוע מועד חדש או לבטל.",
     tbd: "המועד ייקבע בהמשך",
-    reasonPrefix: "סיבה: ",
+    reason: "סיבה",
     days: ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"],
     months: ["ינו׳", "פבר׳", "מרץ", "אפר׳", "מאי", "יוני", "יולי", "אוג׳", "ספט׳", "אוק׳", "נוב׳", "דצמ׳"],
     min: (n) => (n === 1 ? "דקה" : `${n} דקות`), hour: (n) => (n === 1 ? "שעה" : n === 2 ? "שעתיים" : `${n} שעות`), day: (n) => (n === 1 ? "יום" : n === 2 ? "יומיים" : `${n} ימים`),
@@ -193,6 +203,17 @@ function formatWhen(d, lang) {
   return day(s) === day(e) ? `${day(s)}, ${time(s)}–${time(e)}` : `${day(s)} ${time(s)} – ${day(e)} ${time(e)}`
 }
 
+// Start and end as separate day + time, plus the length, for the email's from → to block.
+function spanOf(d, lang) {
+  if (!d.getString("start")) return null
+  const L = STR[lang] || STR.en
+  const s = toDate(d.getString("start")), e = toDate(d.getString("end"))
+  const day = (x) => `${L.days[x.getDay()]} ${x.getDate()} ${L.months[x.getMonth()]}`
+  const time = (x) => `${pad(x.getHours())}:${pad(x.getMinutes())}`
+  const mins = Math.max(0, Math.round((e - s) / 60000))
+  return { startDay: day(s), startTime: time(s), endDay: day(e), endTime: time(e), length: durationLabel(mins, lang) }
+}
+
 const esc = (v) => String(v == null ? "" : v)
   .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
 
@@ -216,66 +237,84 @@ function affectedList(downtimeId, lang) {
 const AFFECTED_PREVIEW_LIMIT = 5
 
 function emailHtml(o, lang) {
+  // Margin style: warm paper, ink text, one terracotta accent. Approval mails use the accent
+  // for the button; inform mails use ink.
   const rtl = lang === "he"
   const dir = rtl ? "rtl" : "ltr"
   const align = rtl ? "right" : "left"
   const link = o.link || settings().appUrl
   const rows = o.affected || []
-  const accent = o.approveUrl ? "#6135bd" : "#08685f"
-  const tint = o.approveUrl ? "#f3efff" : "#e7f7f3"
-  const edge = rtl ? "right" : "left"
+  const ink = "#1c1b19", mute = "#77736b", line = "#e6e2da", paper = "#f6f4ef", acc = "#b4441f"
+  const btn = o.approveUrl ? acc : ink
+  const font = "Assistant,'Segoe UI',Arial,sans-serif"
   const affected = rows.slice(0, AFFECTED_PREVIEW_LIMIT).map((a) => {
-    const color = /^#[0-9a-f]{6}$/i.test(a.color) ? a.color : accent
+    const color = /^#[0-9a-f]{6}$/i.test(a.color) ? a.color : mute
     return `<tr>
-<td dir="${dir}" style="padding:10px 0;border-bottom:1px solid #e8e8f0;font-weight:600"><bdi dir="auto">${esc(a.target)}</bdi></td>
-<td align="${rtl ? "left" : "right"}" style="padding:10px 0;border-bottom:1px solid #e8e8f0"><span style="display:inline-block;background:#f5f6fa;color:#38394c;padding:3px 8px;border-radius:8px;font-size:12px;font-weight:600"><span style="color:${color}">&#9679;</span> ${esc(a.severity)}</span></td>
+<td dir="${dir}" style="padding:10px 0;border-bottom:1px solid ${line};font-weight:600"><bdi dir="auto">${esc(a.target)}</bdi></td>
+<td align="${rtl ? "left" : "right"}" style="padding:10px 0;border-bottom:1px solid ${line};color:${mute};font-size:13px;white-space:nowrap"><span style="color:${color}">&#9679;</span> ${esc(a.severity)}</td>
 </tr>`
   }).join("")
   const more = rows.length - AFFECTED_PREVIEW_LIMIT
   const affectedMore = more > 0 ? `
-<p style="margin:10px 0 0"><span>${esc(t(lang, more === 1 ? "affectedMoreOne" : "affectedMore", { count: more }))}</span><br>
-<a href="${esc(o.approveUrl || link)}" style="color:${accent}">${esc(t(lang, "affectedAll"))}</a></p>` : ""
-  const action = `<a class="action" href="${esc(o.approveUrl || link)}" style="display:block;text-align:center;padding:13px 10px;background:${accent};border-radius:11px;color:#fff;text-decoration:none;font-size:16px;font-weight:700">${esc(t(lang, o.approveUrl ? "approveBtn" : "viewBtn"))}</a>`
-  const note = (key) => `<p style="margin:9px 0 0;font-size:13px;color:#626377">${esc(t(lang, key))}</p>`
+<p style="margin:10px 0 0;color:${mute};font-size:14px">${esc(t(lang, more === 1 ? "affectedMoreOne" : "affectedMore", { count: more }))}
+<a href="${esc(o.approveUrl || link)}" style="color:${ink}">${esc(t(lang, "affectedAll"))}</a></p>` : ""
+  const action = `<a class="action" href="${esc(o.approveUrl || link)}" style="display:inline-block;min-width:200px;text-align:center;padding:12px 28px;background:${btn};border-radius:8px;color:#fff;text-decoration:none;font-size:16px;font-weight:600">${esc(t(lang, o.approveUrl ? "approveBtn" : "viewBtn"))}</a>`
+  const note = (key) => `<p style="margin:10px 0 0;font-size:13px;color:${mute}">${esc(t(lang, key))}</p>`
   const clip = (v) => (v.length > 400 ? v.slice(0, 400).trimEnd() + "…" : v)
-  const label = (key) => `<span style="color:${accent};font-size:13px;font-weight:600">${esc(t(lang, key))}</span>`
+  const label = (key) => `<span style="color:${mute};font-size:13px;font-weight:600">${esc(t(lang, key))}</span>`
   const text = (key, v) => v ? `
-<p style="margin:12px 0 0">${label(key)}<br><span dir="auto" style="white-space:pre-wrap;unicode-bidi:isolate">${esc(clip(v))}</span></p>` : ""
+<p style="margin:16px 0 0">${label(key)}<br><span dir="auto" style="white-space:pre-wrap;unicode-bidi:isolate">${esc(clip(v))}</span></p>` : ""
+  // Someone's own words, as in the app: a bar beside the text instead of quotation marks.
+  const quote = o.quote ? `
+${o.quote.label ? `<p style="margin:0 0 4px">${label(o.quote.label)}</p>` : ""}<table role="presentation" dir="${dir}" cellpadding="0" cellspacing="0" style="margin:0 0 22px;text-align:${align}"><tr>
+<td dir="${dir}" align="${align}" style="border-${align}:3px solid ${acc};padding:1px 12px"><span dir="auto" style="white-space:pre-wrap;unicode-bidi:isolate">${esc(o.quote.text)}</span></td></tr></table>` : ""
   const facts = [
-    o.rollback ? `${label("rollback")} ${esc(o.rollback)}` : "",
-    o.contact ? `${label("contact")} <span dir="auto" style="unicode-bidi:isolate">${esc(o.contact.name)}</span> <a dir="ltr" href="mailto:${esc(o.contact.email)}" style="color:${accent}">${esc(o.contact.email)}</a>` : "",
+    o.contact ? `${label("contact")} <span dir="auto" style="unicode-bidi:isolate">${esc(o.contact.name)}</span> <a dir="ltr" href="mailto:${esc(o.contact.email)}" style="color:${ink}">${esc(o.contact.email)}</a>` : "",
   ].filter(Boolean).map((x) => `<p style="margin:6px 0 0">${x}</p>`).join("")
   const when = esc(o.when).replace(/\d{2}:\d{2}(?:–\d{2}:\d{2})?/g, '<span dir="ltr" style="direction:ltr;display:inline-block">$&</span>')
-  const mark = [7, 14, 21, 11, 6].map(h =>
-    `<span style="display:inline-block;vertical-align:middle;background:#fff;width:3px;height:${h}px;margin:0 1px;border-radius:3px"></span>`).join("")
+  // From → to: two big times with their days, an arrow between, then length and rollback.
+  const sp = o.span
+  const cell = (key, time, day, al) => `<td dir="${dir}" align="${al}" style="vertical-align:top;width:44%">
+<div style="color:${mute};font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase">${esc(t(lang, key))}</div>
+<div dir="ltr" style="font-size:28px;line-height:1.15;font-weight:600;color:${ink};font-variant-numeric:tabular-nums">${esc(time)}</div>
+<div style="color:${mute};font-size:14px">${esc(day)}</div></td>`
+  const arrow = `<td align="center" style="vertical-align:middle;width:12%;color:${acc};font-size:22px;padding-top:14px">${rtl ? "&larr;" : "&rarr;"}</td>`
+  const span = sp ? `<table role="presentation" dir="${dir}" width="100%" cellpadding="0" cellspacing="0" style="margin-top:12px;table-layout:fixed;text-align:${align}"><tr>
+${cell("starts", sp.startTime, sp.startDay, align)}${arrow}${cell("ends", sp.endTime, sp.endDay, rtl ? "left" : "right")}</tr></table>` : ""
+  const meta = [sp ? esc(sp.length) : "", o.rollback ? `${esc(t(lang, "rollback"))}: ${esc(o.rollback)}` : ""].filter(Boolean)
+  // Pause-window logo in plain HTML (many mail clients drop SVG): a frame holding two bars, the second in the accent.
+  const bar = (c) => `<span style="display:inline-block;vertical-align:middle;background:${c};width:3px;height:9px;margin:0 1.5px;border-radius:1px"></span>`
+  const mark = `<span style="display:inline-block;vertical-align:middle;border:2px solid ${ink};border-radius:5px;padding:3px 4px;line-height:0">${bar(ink)}${bar(acc)}</span>`
+  const gap = rtl ? "left" : "right"
   return `<!doctype html><html lang="${lang}" dir="${dir}"><head>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 a:hover{text-decoration:underline!important}
-.action:hover,.action:focus{background:#24243e!important}
-a:focus{outline:3px solid #e6a432;outline-offset:3px}
-@media(max-width:480px){.inset{padding:20px!important}}
+.action:hover,.action:focus{opacity:.9;text-decoration:none!important}
+a:focus{outline:2px solid ${acc};outline-offset:3px}
+@media(max-width:480px){.inset{padding:22px 20px!important}.action{display:block!important}}
 </style></head>
-<body dir="${dir}" style="direction:${dir};margin:0;background:#f2f3f8;font-family:Segoe UI,Arial,sans-serif;color:#23243b">
+<body dir="${dir}" style="direction:${dir};margin:0;background:${paper};font-family:${font};color:${ink}">
 <div style="display:none;max-height:0;overflow:hidden;mso-hide:all">${esc(o.downtime)} · ${esc(o.when)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" dir="${dir}"><tr><td align="center" style="padding:16px">
-<table role="presentation" width="100%" dir="${dir}" cellpadding="0" cellspacing="0" style="max-width:560px;table-layout:fixed;background:#fff;border-radius:18px;box-shadow:0 5px 22px #2020440d;direction:${dir};text-align:${align};word-wrap:break-word;overflow-wrap:anywhere;line-height:1.5;font-size:15px">
-<tr><td lang="${lang}" dir="${dir}" align="${align}" class="inset" bgcolor="${accent}" style="padding:25px 30px;background-image:linear-gradient(115deg,#222441,${accent});color:#fff;border-radius:18px 18px 0 0;direction:${dir};text-align:${align}">
-<div style="font-size:14px;font-weight:600"><span aria-hidden="true" dir="ltr" style="display:inline-block; margin-${edge === "left" ? "right" : "left"}:8px">${mark}</span>${esc(settings().senderName)}</div>
-<h1 style="margin:14px 0 0;font-size:26px;line-height:1.2">${esc(o.heading)}</h1>
-</td></tr>
-<tr><td class="inset" dir="${dir}" align="${align}" style="padding:26px 30px">
-<p style="margin:0 0 18px">${esc(t(lang, "hi", { name: o.person }))}<br>${esc(o.intro)}</p>
-<div style="background:${tint};border-${edge}:4px solid ${accent};border-radius:10px;padding:14px 16px">
-<h2 dir="auto" style="margin:0 0 4px;font-size:19px;line-height:1.35">${esc(o.downtime)}</h2>
-<div style="color:${accent};font-weight:600">${when}</div></div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" dir="${dir}" style="background:${paper}"><tr><td align="center" style="padding:28px 16px">
+<table role="presentation" width="100%" dir="${dir}" cellpadding="0" cellspacing="0" style="max-width:560px;table-layout:fixed;direction:${dir};text-align:${align}">
+<tr><td dir="${dir}" align="${align}" style="padding:0 4px 16px;font-size:15px;font-weight:600;color:${ink}"><span aria-hidden="true" dir="ltr" style="display:inline-block;margin-${gap}:8px">${mark}</span>${esc(settings().senderName)}</td></tr>
+<tr><td><table role="presentation" width="100%" dir="${dir}" cellpadding="0" cellspacing="0" style="table-layout:fixed;background:#ffffff;border:1px solid ${line};border-radius:12px;direction:${dir};text-align:${align};word-wrap:break-word;overflow-wrap:anywhere;line-height:1.55;font-size:15px">
+<tr><td class="inset" lang="${lang}" dir="${dir}" align="${align}" style="padding:30px 32px">
+<h1 style="margin:0;font-size:24px;line-height:1.25;font-weight:600">${esc(o.heading)}</h1>
+<p style="margin:12px 0 ${quote ? 10 : 22}px;color:${ink}">${esc(t(lang, "hi", { name: o.person }))}<br>${esc(o.intro)}</p>${quote}
+<div style="background:${paper};border-radius:10px;padding:16px 18px">
+<h2 dir="auto" style="margin:0 0 4px;font-size:18px;line-height:1.35;font-weight:600">${esc(o.downtime)}</h2>
+${o.span ? span : `<div style="color:${mute};font-variant-numeric:tabular-nums">${when}</div>`}${meta.length ? `
+<div style="margin-top:${o.span ? 14 : 4}px;padding-top:${o.span ? 12 : 0}px;${o.span ? `border-top:1px solid ${line};` : ""}color:${mute};font-size:14px">${meta.join(" &nbsp;·&nbsp; ")}</div>` : ""}</div>
 ${text("purpose", o.purpose)}${text("meaning", o.meaning)}
-${affected ? `<h3 style="margin:21px 0 0;font-size:15px">${esc(t(lang, "services"))} (${rows.length})</h3>
+${affected ? `<p style="margin:22px 0 0">${label("services")} <span style="color:${mute};font-size:13px">(${rows.length})</span></p>
 <table role="presentation" dir="${dir}" width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed;font-size:14px;text-align:${align}">${affected}</table>${affectedMore}` : ""}
-${facts ? `<div style="margin-top:12px">${facts}</div>` : ""}
-<div style="margin-top:24px;text-align:center">${action}${o.approveUrl ? note("approveNote") : ""}${o.ics ? note("icsNote") : ""}</div>
-${o.approveUrl ? `<p style="margin:18px 0 0;text-align:center;font-size:13px"><a href="${esc(link)}" style="color:${accent}">${esc(t(lang, "footer"))}</a></p>` : ""}
-</td></tr></table></td></tr></table></body></html>`
+${facts ? `<div style="margin-top:14px">${facts}</div>` : ""}
+<div style="margin-top:28px;text-align:center">${action}${o.approveUrl ? note("approveNote") : ""}${o.ics ? note("icsNote") : ""}</div>
+</td></tr></table></td></tr>
+${o.approveUrl ? `<tr><td align="center" style="padding:18px 4px 0;font-size:13px"><a href="${esc(link)}" style="color:${mute}">${esc(t(lang, "footer"))}</a></td></tr>` : ""}
+</table></td></tr></table></body></html>`
 }
 
 // ---------------------------------------------------------------- calendar invite
@@ -374,12 +413,11 @@ function notify(p, kind, extra) {
   if ((kind === "started" || kind === "finished") && !pf.start_finish) return false
 
   const o = Object.assign({
-    person: u.getString("name"), downtime: d.getString("name"), when: formatWhen(d, lang),
+    person: u.getString("name"), downtime: d.getString("name"), when: formatWhen(d, lang), span: spanOf(d, lang),
     affected: affectedList(d.id, lang), link: settings().appUrl + "/downtimes/" + d.id,
   }, detailsFor(d, lang))
   const vars = {
     dt: d.getString("name"), by: creatorName(d), lead: extra.lead ? leadLabel(extra.lead, lang) : "",
-    reason: extra.reason ? t(lang, "reasonPrefix") + extra.reason : "",
   }
   let key = kind
   const needsAnswer = isApprover && p.getString("state") === "pending" &&
@@ -392,6 +430,7 @@ function notify(p, kind, extra) {
   }
   o.heading = t(lang, key + ".heading", vars)
   o.intro = t(lang, (kind === "rescheduled" && needsAnswer ? "rescheduledApprove" : key) + ".intro", vars)
+  if (extra.reason) o.quote = { label: "reason", text: extra.reason }
   const subject = t(lang, key + ".subject", vars)
 
   let ics = null
@@ -429,9 +468,9 @@ function notifyAdmins(d, kind, vars) {
       const lang = emailLang(u)
       const v = Object.assign({ dt: d.getString("name") }, vars || {})
       send(u, t(lang, kind + ".subject", v), emailHtml({
-        person: u.getString("name"), downtime: d.getString("name"), when: formatWhen(d, lang),
+        person: u.getString("name"), downtime: d.getString("name"), when: formatWhen(d, lang), span: spanOf(d, lang),
         affected: affectedList(d.id, lang), heading: t(lang, kind + ".heading", v), intro: t(lang, kind + ".intro", v),
-        link: settings().appUrl + "/downtimes/" + d.id,
+        link: settings().appUrl + "/downtimes/" + d.id, quote: v.reason ? { text: v.reason } : null,
       }, lang))
     } catch (err) {
       $app.logger().error("admin email failed", "kind", kind, "error", String(err))
@@ -460,6 +499,13 @@ function log(downtimeId, type, actorId, subjectId, text, data) {
 
 const OPEN = ["pending", "approved", "attention"]
 
+// Once the end time has passed an answer can't change anything. Approving it would only
+// close it as "finished", though the work never ran. It can be rescheduled or cancelled.
+function windowEnded(d) {
+  const end = d.getString("end")
+  return !!end && toDate(end).getTime() <= Date.now()
+}
+
 // Work out pending / approved / attention(declined) from the approvers' answers.
 function recomputeStatus(downtimeId) {
   let d
@@ -477,6 +523,8 @@ function recomputeStatus(downtimeId) {
   } else if (status === "approved" || (status === "attention" && reason === "declined")) {
     next = "pending"; reason = "" // a new approver was added, or the decline was removed
   }
+  // Removing the last missing approver must not approve a held window that is already over.
+  if (status === "attention" && next === "approved" && windowEnded(d)) return
   if (next === status && reason === d.getString("attention_reason")) return
   d.set("status", next)
   d.set("attention_reason", reason)
@@ -490,6 +538,7 @@ function setDecision(p, decision, via, recordedBy, reason) {
   const d = $app.findRecordById("downtimes", p.getString("downtime"))
   const status = d.getString("status")
   if (["finished", "cancelled", "draft"].indexOf(status) >= 0) throw new BadRequestError(`This downtime is ${status}.`)
+  if (windowEnded(d)) throw new BadRequestError("The window has already ended.")
   const before = p.getString("state")
   p.set("state", decision)
   p.set("via", via)
@@ -503,6 +552,26 @@ function setDecision(p, decision, via, recordedBy, reason) {
   if (decision === "rejected" && before !== "rejected" && !d.getBool("override")) {
     const who = userById(p.getString("user"))
     notifyAdmins(d, "declined", { who: who ? who.getString("name") : "" })
+  }
+}
+
+// Take an answer back: the approver is pending again. Admins were emailed about a
+// decline, so they get one short correction; approvals were never emailed, so undoing one
+// sends nothing.
+function undoDecision(p, actorId) {
+  if (p.getString("kind") !== "approve") throw new BadRequestError("This person is informed only and has nothing to approve.")
+  const before = p.getString("state")
+  if (before !== "approved" && before !== "rejected") throw new BadRequestError("There is no answer to undo.")
+  const d = $app.findRecordById("downtimes", p.getString("downtime"))
+  if (OPEN.indexOf(d.getString("status")) < 0) throw new BadRequestError(`This downtime is ${d.getString("status")}.`)
+  const via = p.getString("via")
+  p.set("state", "pending"); p.set("via", ""); p.set("recorded_by", ""); p.set("decided_at", ""); p.set("reason", "")
+  $app.unsafeWithoutHooks().save(p)
+  log(d.id, "undone", actorId, p.getString("user"), "", { decision: before, via })
+  recomputeStatus(d.id)
+  if (before === "rejected" && !d.getBool("override")) {
+    const who = userById(p.getString("user"))
+    notifyAdmins(d, "declineWithdrawn", { who: who ? who.getString("name") : "" })
   }
 }
 
@@ -571,5 +640,5 @@ const isAdmin = (e) => !!e.auth && e.auth.getString("role") === "admin"
 
 module.exports = {
   settings, prefs, toDate, notify, notifyAll, notifyAdmins, log, recomputeStatus, setDecision,
-  resetApprovals, participantByToken, findParticipant, findDowntime, adminOnly, addReason, approvalView, isAdmin, userById, OPEN,
+  undoDecision, resetApprovals, participantByToken, findParticipant, findDowntime, adminOnly, addReason, approvalView, isAdmin, userById, OPEN, windowEnded,
 }

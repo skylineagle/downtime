@@ -5,8 +5,12 @@ function settingsCard(page: Page, heading: string | RegExp) {
   return page.locator('section').filter({ has: page.getByRole('heading', { name: heading }) })
 }
 
+async function openTab(page: Page, name: string) {
+  await page.getByRole('navigation', { name: /Settings|הגדרות/ }).getByRole('button', { name, exact: true }).click()
+}
+
 async function signOut(page: Page) {
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.locator('button.avatar').click()
   await page.getByRole('menuitem', { name: 'Sign out' }).click()
   await expect(page).toHaveURL(/\/login$/)
 }
@@ -27,7 +31,7 @@ test('saves custom reminders and email preferences, then restores default times'
   const reminders = settingsCard(page, 'Remind me before a downtime starts')
   const defaults = reminders.getByText('You are using the default times.', { exact: false })
   const save = reminders.getByRole('button', { name: 'Save reminders' })
-  const approveOnly = reminders.getByText('Only remind me about downtimes I need to approve').locator('..').getByRole('switch')
+  const approveOnly = reminders.getByLabel('Only remind me about downtimes I need to approve')
 
   async function saveReminders() {
     const [response] = await Promise.all([
@@ -42,39 +46,40 @@ test('saves custom reminders and email preferences, then restores default times'
   }
 
   await expect(defaults).toBeVisible()
-  await expect(save).toBeDisabled()
-  await expect(approveOnly).toHaveAttribute('aria-checked', 'false')
+  await expect(approveOnly).not.toBeChecked()
 
-  await reminders.getByPlaceholder('45').fill('45')
-  await reminders.getByRole('combobox').click()
-  await page.getByRole('option', { name: 'minutes' }).click()
-  await reminders.getByRole('button', { name: 'Add custom' }).click()
-  await approveOnly.click()
+  await reminders.getByRole('button', { name: '+ Add a reminder' }).click()
+  await reminders.getByLabel('#').fill('45')
+  await reminders.locator('.remadd select').selectOption('1')
+  await reminders.getByRole('button', { name: 'Add', exact: true }).click()
+  await approveOnly.check()
   expect(await saveReminders()).toMatchObject({
     reminder_offsets: expect.arrayContaining([45]),
     email_prefs: { approve_only: true },
   })
 
   await page.reload()
-  await expect(reminders.getByRole('button', { name: '45 min', exact: true })).toBeVisible()
-  await expect(approveOnly).toHaveAttribute('aria-checked', 'true')
+  await expect(reminders.getByRole('button', { name: 'Remove 45 min', exact: true })).toBeVisible()
+  await expect(approveOnly).toBeChecked()
   await expect(defaults).toHaveCount(0)
 
-  await reminders.getByRole('button', { name: 'No reminders' }).click()
+  const remove = reminders.getByRole('button', { name: /^Remove / })
+  while (await remove.count()) await remove.first().click()
+  await expect(reminders.getByText('No reminders')).toBeVisible()
   expect(await saveReminders()).toMatchObject({ reminder_offsets: [] })
   await page.reload()
   await expect(reminders.getByRole('button', { name: 'Use default times' })).toBeVisible()
-  await expect(reminders.getByRole('button', { name: 'No reminders' })).toHaveCount(0)
+  await expect(remove).toHaveCount(0)
 
   await reminders.getByRole('button', { name: 'Use default times' }).click()
-  await approveOnly.click()
+  await approveOnly.uncheck()
   expect(await saveReminders()).toMatchObject({
     reminder_offsets: null,
     email_prefs: { approve_only: false },
   })
   await page.reload()
   await expect(defaults).toBeVisible()
-  await expect(approveOnly).toHaveAttribute('aria-checked', 'false')
+  await expect(approveOnly).not.toBeChecked()
 })
 
 test('applies the account language and document direction after reload', async ({ page }) => {
@@ -84,6 +89,7 @@ test('applies the account language and document direction after reload', async (
   const savedLanguage = page.waitForResponse((response) =>
     response.request().method() === 'PATCH' && response.url().includes('/api/collections/users/records/'),
   )
+  await openTab(page, 'Language')
   await settingsCard(page, 'Language').getByRole('button', { name: 'עברית' }).click()
   expect(await (await savedLanguage).json()).toMatchObject({ language: 'he' })
   await expect(page.getByRole('heading', { name: 'הגדרות', exact: true })).toBeVisible()
@@ -94,6 +100,7 @@ test('applies the account language and document direction after reload', async (
   await page.reload()
   await expect(page.getByRole('heading', { name: 'הגדרות', exact: true })).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('lang', 'he')
+  await openTab(page, 'שפה')
 
   await settingsCard(page, 'שפה').getByRole('button', { name: 'English' }).click()
   await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
@@ -103,6 +110,7 @@ test('applies the account language and document direction after reload', async (
 test('validates a local password and uses it to sign back in', async ({ page }) => {
   await login(page, 'afriedman')
   await page.goto('/settings')
+  await openTab(page, 'Set a password')
   const password = 'e2e-local-password-2026'
   const first = page.getByLabel('New password')
   const repeat = page.getByLabel('Repeat')
@@ -110,36 +118,35 @@ test('validates a local password and uses it to sign back in', async ({ page }) 
 
   await first.fill('short')
   await save.click()
-  await expect(page.locator('.tst[data-type=warning] .tst-title').filter({ hasText: 'At least 8 characters.' })).toBeVisible()
+  await expect(page.getByRole('alert').filter({ hasText: 'At least 8 characters.' })).toBeVisible()
   await first.fill(password)
   await repeat.fill('a-different-password')
   await save.click()
-  await expect(page.locator('.tst[data-type=warning] .tst-title').filter({ hasText: "The passwords don't match." })).toBeVisible()
+  await expect(page.getByRole('alert').filter({ hasText: "The passwords don't match." })).toBeVisible()
   await repeat.fill(password)
   await save.click()
   await expect(page.getByRole('heading', { name: 'Change password' })).toBeVisible()
   await expect(first).toHaveValue('')
 
   await signOut(page)
-  await page.getByRole('tab', { name: 'App password', exact: true }).click()
-  const passwordForm = page.getByRole('tabpanel', { name: 'App password', exact: true })
-  await passwordForm.getByLabel('Work email').fill('avi.friedman@corp.local')
-  await passwordForm.getByLabel('Password', { exact: true }).fill(password)
-  await passwordForm.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await page.getByLabel('Username or email').fill('avi.friedman@corp.local')
+  await page.getByLabel('Password', { exact: true }).fill(password)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await expect(page).toHaveURL(/\/$/)
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  await page.locator('button.avatar').click()
   await expect(page.getByText('avi.friedman@corp.local', { exact: true })).toBeVisible()
 })
 
 test('saves app defaults across reloads', async ({ page }) => {
   await login(page)
   await page.goto('/settings')
+  await openTab(page, 'App defaults')
   const defaults = settingsCard(page, /App defaults/)
   const sender = defaults.getByLabel('Email sender name')
   const address = defaults.getByLabel('App address (used in email links)')
   await expect(sender).toBeVisible()
-  const emailLanguage = defaults.getByRole('combobox', { name: 'Default email language' })
-  await expect(emailLanguage).toHaveText('עברית')
+  const emailLanguage = defaults.getByLabel('Default email language')
+  await expect(emailLanguage).toHaveValue('he')
   const originalSender = await sender.inputValue()
   const originalAddress = await address.inputValue()
   const changedSender = 'Downtime E2E sender'
@@ -154,18 +161,16 @@ test('saves app defaults across reloads', async ({ page }) => {
   }
 
   try {
-    await emailLanguage.click()
-    await page.getByRole('option', { name: 'English' }).click()
+    await emailLanguage.selectOption('en')
     await sender.fill(changedSender)
     await address.fill(changedAddress)
     await saveDefaults()
     await page.reload()
     await expect(sender).toHaveValue(changedSender)
     await expect(address).toHaveValue(changedAddress)
-    await expect(emailLanguage).toHaveText('English')
+    await expect(emailLanguage).toHaveValue('en')
   } finally {
-    await emailLanguage.click()
-    await page.getByRole('option', { name: 'עברית' }).click()
+    await emailLanguage.selectOption('he')
     await sender.fill(originalSender)
     await address.fill(originalAddress)
     await saveDefaults()
@@ -175,8 +180,9 @@ test('saves app defaults across reloads', async ({ page }) => {
 test('creates, renames and deletes a severity level', async ({ page }) => {
   await login(page)
   await page.goto('/settings')
+  await openTab(page, 'Severity levels')
   const severity = settingsCard(page, /Severity levels/)
-  await severity.getByRole('button', { name: 'Add level' }).click()
+  await severity.getByRole('button', { name: '+ Add level' }).click()
   await severity.locator('[name="name_en"]').fill('New level')
   await severity.locator('[name="name_he"]').fill('חדש')
   await severity.getByRole('button', { name: 'Save', exact: true }).click()
@@ -196,10 +202,10 @@ test('creates, renames and deletes a severity level', async ({ page }) => {
 
   await page.reload()
   await expect(row.locator(`input[value="${hebrewName}"]`)).toBeVisible()
-  await row.getByRole('button', { name: 'Delete' }).click()
+  await row.getByRole('button', { name: /^Delete / }).click()
   await expect(renamedLevel).toHaveCount(0)
   await page.reload()
-  await expect(severity.getByRole('button', { name: 'Add level' })).toBeVisible()
+  await expect(severity.getByRole('button', { name: '+ Add level' })).toBeVisible()
   await expect(renamedLevel).toHaveCount(0)
 })
 
@@ -215,34 +221,30 @@ test('manages roles and account activation from the user directory', async ({ pa
     const search = page.getByPlaceholder('Search people')
     await search.fill('noa.peretz@corp.local')
     const self = page.getByRole('row').filter({ hasText: 'noa.peretz@corp.local' })
-    await expect(self.getByRole('combobox')).toBeDisabled()
+    await expect(self.getByRole('combobox')).toHaveCount(0)
     await expect(self.getByRole('button', { name: 'More' })).toHaveCount(0)
 
     await search.fill('maya.cohen@corp.local')
     const row = page.getByRole('row').filter({ hasText: 'maya.cohen@corp.local' })
     const role = row.getByRole('combobox')
-    await expect(role).toHaveText('User')
-    await role.click()
-    await page.getByRole('option', { name: 'Viewer' }).click()
-    await expect(role).toHaveText('Viewer')
+    await expect(role).toHaveValue('user')
+    await role.selectOption('viewer')
+    await expect(role).toHaveValue('viewer')
 
-    const roleFilter = page.getByRole('combobox').filter({ hasText: 'All roles' })
-    await roleFilter.click()
-    await page.getByRole('option', { name: 'Viewer' }).click()
+    const roleFilter = page.getByLabel('All roles', { exact: true })
+    await roleFilter.selectOption('viewer')
     await expect(row).toBeVisible()
 
-    await row.getByRole('button', { name: 'More' }).click()
-    await page.getByRole('menuitem', { name: 'Deactivate' }).click()
+    await row.getByRole('button', { name: 'Deactivate' }).click()
     await expect(row.getByText('Deactivated', { exact: true })).toBeVisible()
 
-    await user.getByLabel('Username').fill('mcohen')
-    await user.getByLabel('Windows password').fill('password')
+    await user.getByLabel('Username or email').fill('mcohen')
+    await user.getByLabel('Password', { exact: true }).fill('password')
     await user.getByRole('button', { name: 'Sign in', exact: true }).click()
-    await expect(user.locator('.tst[data-type=error] .tst-title').filter({ hasText: 'This account is disabled.' })).toBeVisible()
+    await expect(user.getByRole('alert').filter({ hasText: 'This account is disabled.' })).toBeVisible()
     await expect(user).toHaveURL(/\/login$/)
 
-    await row.getByRole('button', { name: 'More' }).click()
-    await page.getByRole('menuitem', { name: 'Activate' }).click()
+    await row.getByRole('button', { name: 'Activate' }).click()
     await expect(row.getByText('Deactivated', { exact: true })).toHaveCount(0)
     await login(user, 'mcohen')
     await expect(user.getByText('Viewer · read only')).toBeVisible()
@@ -251,12 +253,10 @@ test('manages roles and account activation from the user directory', async ({ pa
     await expect(user.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()
     await expect(user.getByRole('heading', { name: /App defaults|Severity levels/ })).toHaveCount(0)
 
-    await role.click()
-    await page.getByRole('option', { name: 'User', exact: true }).click()
+    await role.selectOption('user')
     await expect(row).toHaveCount(0)
-    await page.getByRole('combobox').filter({ hasText: 'Viewer' }).click()
-    await page.getByRole('option', { name: 'All roles' }).click()
-    await expect(role).toHaveText('User')
+    await roleFilter.selectOption('all')
+    await expect(role).toHaveValue('user')
   } finally {
     for (const page of account.pages()) await flush(page)
     await account.close()

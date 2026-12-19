@@ -1,0 +1,79 @@
+/* "Needs you": a stack of cards. All cards share one grid cell, so the stack is as
+ * tall as its tallest visible card and the ones behind show only their lower edge. */
+/* The card lays itself out by the width it gets, beside the list or above it. */
+.needs { container: needs / inline-size; }
+.deck-h { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 2.125rem; margin-bottom: 0.5rem; }
+.deck-h .sec-h { margin: 0; }
+.deck-nav { display: flex; align-items: center; gap: 2px; font-size: 0.875rem; color: var(--mute); }
+.deck-nav .icon { font-size: 1.375rem; line-height: 1; color: var(--ink2); }
+.deck-nav .num { min-width: 4.5em; text-align: center; }
+
+.deck-box { transition: height 0.26s var(--ease-enter); }
+.deck { display: grid; }
+.deck > * { grid-area: 1 / 1; min-width: 0; }
+.deck > .allclear { align-self: start; outline: none; display: flex; align-items: center; gap: 0.625rem; }
+.allclear svg { width: 1.25rem; height: 1.25rem; flex: none; color: var(--ok); }
+.deck > .need {
+  position: relative; min-height: 9.25rem; transform-origin: 50% 100%; align-content: center; padding: 1.25rem 1.5rem;
+  box-shadow: 0 1px 2px #1812080a, 0 0.625rem 1.5rem -1.125rem #18120840;
+}
+.dark .deck > .need { box-shadow: 0 0.625rem 1.5rem -1rem #000a; }
+.deck > .need:focus { outline: none; }
+.deck > .need:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.deck .need-k { display: block; }
+.deck .need-name { font-size: 1.1875rem; line-height: 1.35; align-self: start; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.deck .need-m { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.deck .need-txt .quote { margin-top: 0.25rem; font-size: 0.90625rem; }
+.deck .quote::before { background: var(--acc); }
+.deck .quote > bdi { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.deck .need-act { gap: 0.625rem; flex-wrap: nowrap; }
+
+.need-done {
+  position: absolute; inset: -1px; border-radius: inherit; display: flex; align-items: center; justify-content: center; gap: 0.625rem;
+  background: var(--soft); color: var(--ink); font-size: 1.1875rem;
+}
+.need-done.yes { background: color-mix(in srgb, var(--ok) 14%, var(--panel)); color: color-mix(in srgb, var(--ok) 80%, var(--ink)); }
+.need-done.no { background: color-mix(in srgb, var(--danger) 9%, var(--panel)); color: var(--danger); }
+.need-done svg { width: 1.625rem; height: 1.625rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.need-why { grid-column: 1 / -1; display: flex; gap: 0.5rem; }
+.need-why input { flex: 1; min-width: 0; }
+
+/* one-click buttons */
+.act { display: grid; justify-items: center; gap: 0.3125rem; border-radius: 0.875rem; color: var(--ink); -webkit-tap-highlight-color: transparent; }
+.act-i {
+  display: grid; place-items: center; width: 2.875rem; height: 2.875rem; border-radius: 50%;
+  border: 1px solid var(--line2); background: var(--panel);
+  transition: transform 0.16s var(--ease-enter), background 0.15s, border-color 0.15s, color 0.15s;
+}
+.act svg { width: 1.375rem; height: 1.375rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.act-l { display: none; font-size: 0.78125rem; line-height: 1.2; color: var(--ink2); text-align: center; }
+.act:focus-visible { outline: none; }
+.act:focus-visible .act-i { outline: 2px solid var(--acc); outline-offset: 2px; }
+.act:active:not([aria-disabled]) .act-i { transform: scale(0.96); }
+.act[aria-disabled] { opacity: 0.5; cursor: default; }
+.act-yes .act-i { background: var(--ok); border-color: var(--ok); color: var(--btn-ink); }
+.act-main .act-i { background: var(--btn); border-color: var(--btn); color: var(--btn-ink); }
+.act-no .act-i { color: var(--danger); }
+@media (hover: hover) {
+  .act:hover:not([aria-disabled]) .act-i { transform: scale(1.07); border-color: var(--ink); }
+  .act-yes:hover:not([aria-disabled]) .act-i { border-color: var(--ok); }
+  .act-no:hover:not([aria-disabled]) .act-i { background: var(--danger); border-color: var(--danger); color: var(--btn-ink); }
+}
+.tip { flex-direction: column; align-items: flex-start !important; gap: 1px !important; font-size: 0.8125rem; line-height: 1.4; padding: 0.4375rem 0.6875rem; }
+.tip b { font-weight: 600; }
+.tip span:not([role]) { opacity: 0.8; }
+
+@media (hover: none) {
+  .act-l { display: block; }
+  .act { width: 4.625rem; align-content: start; }
+  .deck .need-act { align-items: start; }
+}
+@container needs (max-width: 38.75rem) {
+  .deck > .need { grid-template-columns: minmax(0, 1fr); min-height: 14.5rem; padding: 1.125rem; align-content: space-between; }
+  .deck .need-act { justify-content: flex-start; }
+  .need-why { flex-wrap: wrap; }
+  .need-why input { flex-basis: 100%; }
+}
+/* A card leaving sideways must not add a horizontal scrollbar. */
+.app-shell { overflow-x: clip; }

@@ -1,4 +1,4 @@
-.PHONY: dev dev-server dev-web build up
+.PHONY: dev dev-server dev-web build up seed
 
 # Server + web on your Tailscale IP (Ctrl+C stops both)
 dev:
@@ -8,6 +8,12 @@ dev:
 # are written to server/pb_migrations/*.js — commit those files.
 dev-server:
 	cd server && DIRECTORY_MOCK=true go run . serve --automigrate --dev
+
+# Fill the local dev database with realistic demo data (idempotent).
+#   make seed               seed
+#   make seed ARGS=--reset  remove only the seeded records
+seed:
+	./scripts/seed-dev.sh $(ARGS)
 
 dev-web:
 	cd web && bun run dev

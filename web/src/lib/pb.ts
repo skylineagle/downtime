@@ -148,4 +148,6 @@ export const affected = (d: Downtime) =>
   [...(d.expand?.downtime_affected_via_downtime ?? [])].sort(
     (a, b) => (b.expand?.severity?.order ?? 0) - (a.expand?.severity?.order ?? 0),
   )
+/** The end time passed. Nothing can approve or start it any more; the server refuses too. */
+export const windowEnded = (d: Downtime, now: number) => !!d.end && new Date(d.end).getTime() <= now
 export const approvers = (d: Downtime) => participants(d).filter((p) => p.kind === 'approve')

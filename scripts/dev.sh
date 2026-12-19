@@ -46,5 +46,10 @@ done
 
 echo "▶ Web        $URL   (dashboard: $URL/_/)"
 (cd web && { [[ -d node_modules ]] || bun install; } && bun run dev --host "$IP" --port 5173 --strictPort) &
+WEB=$!
 
-wait -n
+while kill -0 "$PB" 2>/dev/null && kill -0 "$WEB" 2>/dev/null; do
+  sleep 1
+done
+echo "A dev server stopped, shutting everything down" >&2
+exit 1

@@ -24,8 +24,9 @@ export const isAdmin = (u: User | null) => u?.role === 'admin'
 /** Admins and viewers see every downtime. */
 export const seesAll = (u: User | null) => u?.role === 'admin' || u?.role === 'viewer'
 
-export async function loginWithAD(username: string, password: string) {
-  const res = await pb.send<{ token: string; record: User }>('/api/auth/ad', {
+/** One sign-in: the server tries the directory (AD) first, then the app password. */
+export async function login(username: string, password: string) {
+  const res = await pb.send<{ token: string; record: User }>('/api/auth/login', {
     method: 'POST',
     body: { username, password },
   })
@@ -46,6 +47,16 @@ export async function updateMe(data: Partial<User>) {
   const rec = await pb.collection('users').update<User>(me.id, data)
   pb.authStore.save(pb.authStore.token, rec)
   return rec
+}
+
+/** Runs when someone else signs in, or the user signs out; not when their own profile or token changes. */
+export function onAccountChange(cb: () => void) {
+  let current = pb.authStore.record?.id
+  pb.authStore.onChange((_token, record) => {
+    if (record?.id === current) return
+    current = record?.id
+    cb()
+  })
 }
 
 export const logout = () => pb.authStore.clear()

@@ -1,0 +1,186 @@
+/* The bar stays at the top while the page scrolls under it. At rest it sits flat
+ * on the page; once anything is under it (data-stuck), a translucent backdrop and
+ * a hairline fade in. Both live on ::before, so the bar never changes size and
+ * a backdrop-filter never becomes the containing block of the fixed mobile nav. */
+:root { --shell-h: 4.5rem; --shell-w: 81.25rem; }
+@media (min-width: 93.75em) { :root { --shell-w: min(100vw - 4.5rem, 105rem); } }
+html:has(.app-shell) { scroll-padding-top: calc(var(--shell-h) + 1rem); }
+
+.shell-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20; /* above sticky page parts; below menus, popovers, sheets, toasts */
+}
+
+.shell-bar::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--bg) 86%, transparent);
+  -webkit-backdrop-filter: blur(0.875rem) saturate(1.4);
+  backdrop-filter: blur(0.875rem) saturate(1.4);
+  box-shadow: 0 1px 0 var(--line), 0 0.5rem 1.25rem -1.125rem #1812084d;
+  opacity: 0;
+}
+
+.dark .shell-bar::before { box-shadow: 0 1px 0 var(--line), 0 0.5rem 1.25rem -1rem #000c; }
+.shell-bar[data-stuck]::before { opacity: 1; }
+
+.shell-in {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 0.9375rem;
+  max-width: var(--shell-w);
+  margin: auto;
+  padding: 0 2.25rem;
+  height: var(--shell-h);
+}
+
+.shell-brand {
+  justify-self: start;
+  font-size: 1.25rem;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1;
+}
+
+.shell-logo svg {
+  width: 2rem;
+  height: 2rem;
+  margin-inline: -0.375rem -0.25em;
+}
+
+.switchboard {
+  display: flex;
+  padding: 0.25rem;
+  background: var(--soft);
+  border-radius: var(--pill);
+}
+
+.switchboard a, .shell-plan, .shell-account {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.switchboard a {
+  justify-content: center;
+  min-height: 2.375rem;
+  padding-inline: 1.0625rem;
+  color: var(--mute);
+  font-weight: 500;
+  border-radius: var(--pill);
+}
+
+.switchboard a:hover {
+  color: var(--ink);
+  background: var(--hover);
+}
+
+.switchboard a[aria-current] {
+  color: var(--ink);
+  background: var(--panel);
+  font-weight: 650;
+  box-shadow: 0 1px 0.25rem #18120818;
+}
+
+.shell-account {
+  justify-self: end;
+  gap: 1.25rem;
+}
+
+.shell-account .avatar {
+  width: 2.25rem;
+  height: 2.25rem;
+  font-size: 0.875rem;
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.shell-account .avatar[aria-expanded=true] { background: var(--hover); }
+
+.shell-plan {
+  gap: 0.5rem;
+  justify-content: center;
+  height: 2.4375rem;
+  padding-inline: 1rem;
+  border-radius: var(--r);
+  background: var(--btn);
+  color: var(--btn-ink);
+  font-weight: 600;
+}
+
+.shell-plan:hover { background: var(--ink2); }
+
+.shell-viewer {
+  padding: 0.25rem 0.5625rem;
+  border-radius: 0.375rem;
+  background: var(--soft);
+  color: var(--mute);
+  font-size: 0.9375rem;
+}
+
+.menu [role=menuitem]:has(> svg) {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.app-shell > main { padding-top: 2.5rem; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .shell-bar a, .shell-bar .avatar {
+    transition: background-color 150ms, color 150ms, box-shadow 150ms;
+  }
+  .shell-bar::before { transition: opacity 200ms var(--ease-enter); }
+}
+
+/* Phones and narrow windows: navigation lives in the floating bottom bar, so the
+ * top bar (brand, plan, account) scrolls away and leaves the screen to content. */
+@media (max-width: 61.25em) {
+  :root { --shell-h: 0px; }
+  .shell-bar { position: relative; }
+  .shell-bar::before { display: none; }
+
+  .shell-in {
+    display: flex;
+    justify-content: space-between;
+    padding: 0.875rem 1.125rem 0;
+    height: auto;
+    gap: 0.5rem;
+  }
+
+  .shell-brand { font-size: 1.125rem; }
+  .shell-account { gap: 0.625rem; }
+  .shell-viewer { font-size: 0.75rem; }
+  .shell-plan { width: 2.25rem; height: 2.25rem; padding: 0; }
+  .shell-plan span { display: none; }
+
+  .switchboard {
+    position: fixed;
+    inset-inline: 0;
+    bottom: calc(0.875rem + env(safe-area-inset-bottom));
+    margin: auto;
+    width: min(94%, 31.25rem);
+    border: 1px solid var(--line2);
+    box-shadow: 0 0.1875rem 0.875rem #0001;
+  }
+
+  .switchboard a {
+    flex: 1;
+    min-height: 2.125rem;
+    padding-inline: 0.25rem;
+    font-size: 0.875rem;
+  }
+
+  html:has(.app-shell) { scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
+  .app-shell > main { padding-block: 1.875rem calc(6.875rem + env(safe-area-inset-bottom)); }
+}
+
+@media (max-width: 22.8125em) {
+  .switchboard a { font-size: 0.8125rem; padding-inline: 2px; }
+  .shell-viewer { white-space: normal; }
+}

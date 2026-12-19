@@ -1,67 +1,86 @@
-import { fieldSurface } from '@/components/ui/field-styles'
-import { CalendarDays, Minus, Plus } from 'lucide-react'
 import { useState } from 'react'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/animate-ui/components/radix/popover'
-import { Button } from '@/components/ui/button'
-import { Calendar } from '@/components/ui/calendar'
-import { Input } from '@/components/ui/input'
-import { useFormat, useI18n } from '@/lib/i18n'
+import { Num } from '@/components/bits'
+import { useI18n } from '@/lib/i18n'
 
 const pad = (n: number) => String(n).padStart(2, '0')
+export const isoDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+export const hhmm = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`
 
-/** Date (picker) + time (HH:mm) for one local Date value. */
-export function DateTimeField({ value, onChange, id, label, invalid, empty, onClear }: {
-  value: Date | null
+/** "2230", "22:30", "22.30", "9:05" → [h, m]; anything else → null. */
+export function parseTime(v: string): [number, number] | null {
+  const m = v.trim().match(/^(\d{1,2})[:.]?(\d{2})$/)
+  if (!m || +m[1] > 23 || +m[2] > 59) return null
+  return [+m[1], +m[2]]
+}
+
+/** "2026-12-19" → [y, m, d]. Empty, or a year still being typed ("0020-…") → null. */
+export function parseDay(v: string): [number, number, number] | null {
+  const m = v.match(/^([2-9]\d{3})-(\d{2})-(\d{2})$/)
+  return m && [+m[1], +m[2], +m[3]]
+}
+
+export interface TimeDraft { day: string; time: string }
+
+/**
+ * Date + a typed 24-hour time, with −15 / +15 minute nudges.
+ * The time is plain text (HH:MM), so it never shows AM/PM.
+ *
+ * Text that isn't a date and time is kept as typed and handed to the parent as `draft`.
+ * `value` is then out of date: the parent must not save while a draft is set.
+ */
+export function DateTimeField({ id, label, value, onChange, draft, onDraft, invalid, describedBy }: {
+  id: string
+  label: string
+  value: Date
   onChange: (d: Date) => void
-  id?: string
-  label?: string
+  draft: TimeDraft | null
+  onDraft: (d: TimeDraft | null) => void
   invalid?: boolean
-  empty?: boolean
-  onClear?: () => void
+  describedBy?: string
 }) {
-  const { t, locale, dir } = useI18n()
-  const f = useFormat()
-  const [open, setOpen] = useState(false)
-  const time = value ? `${pad(value.getHours())}:${pad(value.getMinutes())}` : ''
+  const { t } = useI18n()
+  const [text, setText] = useState<TimeDraft>(draft ?? { day: isoDay(value), time: hhmm(value) })
+  const [seen, setSeen] = useState(value)
+  if (seen !== value) {
+    setSeen(value)
+    setText({ day: isoDay(value), time: hhmm(value) })
+  }
 
-  const setDay = (day: Date | undefined) => {
-    if (!day) return
-    const d = new Date(day)
-    d.setHours(value?.getHours() ?? 20, value?.getMinutes() ?? 0, 0, 0)
-    onChange(d)
-    setOpen(false)
-  }
-  const setTime = (v: string) => {
-    if (!v) return onClear?.()
-    const [h, m] = v.split(':').map(Number)
-    if (Number.isNaN(h) || Number.isNaN(m)) return
-    const d = new Date(value ?? new Date())
-    d.setHours(h, m, 0, 0)
+  const set = (d: Date) => {
+    onDraft(null)
     onChange(d)
   }
+  const commit = (next: TimeDraft) => {
+    const day = parseDay(next.day)
+    const time = parseTime(next.time)
+    if (!day || !time) return onDraft(next)
+    const d = new Date(day[0], day[1] - 1, day[2], time[0], time[1])
+    // An untouched field keeps its seconds, so leaving it is not an edit.
+    if (next.day === isoDay(value) && hhmm(d) === hhmm(value)) {
+      setText({ day: next.day, time: hhmm(value) })
+      onDraft(null)
+    } else set(d)
+  }
+  const setDay = (day: string) => {
+    const next = { ...text, day }
+    setText(next)
+    // Picking a day applies at once; a half-typed one waits for blur.
+    if (parseDay(day)) commit(next)
+  }
+  const nudge = (min: number) => set(new Date(value.getTime() + min * 60000))
+  const badDay = !!draft && !parseDay(draft.day)
+  const badTime = !!draft && !parseTime(draft.time)
 
   return (
-    <div className={label ? "grid gap-2" : "flex gap-2"}>
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <Button id={label ? undefined : id} type="button" variant="outline" className={`${fieldSurface} h-11 min-w-0 flex-1 justify-start font-normal`}>
-            <CalendarDays className="opacity-60" />
-            {value ? f.date(value, 'EEE d MMM yyyy') : <span className="text-muted-foreground">{t('dp.pick')}</span>}
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent className="w-auto p-0" align="start">
-          <Calendar mode="single" selected={value ?? undefined} onSelect={setDay} locale={locale} dir={dir} weekStartsOn={0} autoFocus />
-        </PopoverContent>
-      </Popover>
-      <div className={label ? 'flex items-center gap-2' : 'w-28'}>
-        {label && <Button type="button" variant="outline" size="icon" aria-label={t('form.earlier', { label })} disabled={!value || empty}
-          onClick={() => value && onChange(new Date(value.getTime() - 15 * 60000))}><Minus /></Button>}
-        <Input type="time" id={label ? id : undefined} aria-label={label} aria-invalid={invalid} aria-describedby={invalid ? 'time-error' : undefined}
-          className={label ? 'flex-1 bg-card text-center font-semibold tabular-nums md:text-base' : ''}
-          value={empty ? '' : time} onChange={(e) => setTime(e.target.value)} dir="ltr" />
-        {label && <Button type="button" variant="outline" size="icon" aria-label={t('form.later', { label })} disabled={!value || empty}
-          onClick={() => value && onChange(new Date(value.getTime() + 15 * 60000))}><Plus /></Button>}
-      </div>
+    <div className="nudge">
+      <button type="button" className="icon" onClick={() => nudge(-15)} aria-label={t('form.earlier', { label })}><Num>−15</Num></button>
+      <input id={id} type="date" className={`dpart ${badDay ? 'bad' : ''}`} value={text.day} onChange={(e) => setDay(e.target.value)} onBlur={() => commit(text)}
+        aria-label={label} aria-invalid={invalid || badDay || undefined} aria-describedby={describedBy} required />
+      <input type="text" className={`tpart num ${badTime ? 'bad' : ''}`} dir="ltr" inputMode="numeric" maxLength={5} value={text.time}
+        aria-label={`${label} HH:MM`} aria-invalid={invalid || badTime || undefined} aria-describedby={describedBy}
+        onChange={(e) => setText({ ...text, time: e.target.value })} onBlur={() => commit(text)}
+        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); commit(text) } }} />
+      <button type="button" className="icon" onClick={() => nudge(15)} aria-label={t('form.later', { label })}><Num>+15</Num></button>
     </div>
   )
 }

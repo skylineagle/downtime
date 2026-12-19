@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { closePage, extraPage, expect, test } from './fixtures'
-import { authHeaders, login, mail } from './helpers'
+import { authHeaders, login, mail, setAppPassword } from './helpers'
 
 const records = (collection: string) => '/api/collections/' + collection + '/records'
 
@@ -82,7 +82,10 @@ test('large SMTP service lists fit both email layouts and preserve all services 
       await expect(rendered.locator('body')).toHaveCSS('direction', dir)
       await expect(rendered.locator('bdi')).toHaveCount(preview.length)
       expect((await rendered.locator('bdi').allTextContents()).sort()).toEqual([...preview].sort())
-      await expect(rendered.getByText(more, { exact: true })).toBeVisible()
+      // "N more affected services" and the link to all of them read as one line.
+      const moreLine = rendered.locator('p').filter({ hasText: more })
+      await expect(moreLine).toBeVisible()
+      await expect(moreLine.getByRole('link', { name: all })).toBeVisible()
       await expect(rendered.locator('img, script')).toHaveCount(0)
 
       const fullList = rendered.getByRole('link', { name: all })
@@ -143,14 +146,13 @@ test('large SMTP service lists fit both email layouts and preserve all services 
     await guest.getByRole('searchbox', { name: 'Search services' }).fill(remaining.at(-1)!)
     await expect(guest.getByText(remaining.at(-1)!, { exact: true })).toBeVisible()
     await guest.goto(details)
-    await guest.getByRole('tab', { name: 'Email code' }).click()
-    await guest.locator('#otp-email').fill(informed.email)
-    await guest.getByRole('button', { name: 'Email me a code' }).click()
-    const otp = await mail(guest, informed.email, 'OTP')
-    await guest.locator('#otp-code').fill(otp.text.match(/\b\d{6}\b/)![0])
-    await guest.getByRole('button', { name: 'Verify' }).click()
+    await setAppPassword(page, informed.email, 'informed-pass-1')
+    await guest.locator('#login-user').fill(informed.email)
+    await guest.locator('#login-pass').fill('informed-pass-1')
+    await guest.getByRole('button', { name: 'Sign in', exact: true }).click()
     await expect(guest).toHaveURL(details)
     await expect(guest.getByRole('heading', { name: subject })).toBeVisible()
+    await guest.getByRole('heading', { name: "What's affected" }).click()
     await guest.getByRole('searchbox', { name: 'Search services' }).fill(remaining.at(-1)!)
     await expect(guest.getByText(remaining.at(-1)!, { exact: true })).toBeVisible()
     await expect(guest.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0)

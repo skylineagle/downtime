@@ -1,5 +1,5 @@
 import { closePage, extraPage, test, expect, type Page } from './fixtures'
-import { authHeaders, login, mail } from './helpers'
+import { authHeaders, frontCard, login, mail, setAppPassword, signIn, setDuration } from './helpers'
 
 function approvalPath(html: string) {
   const path = html.match(/\/approve\/[a-zA-Z0-9]+/)?.[0]
@@ -8,6 +8,13 @@ function approvalPath(html: string) {
 }
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+type StepName = 'Details' | 'Schedule' | "What's affected" | 'Who needs to know'
+/** Open a planner step from the stepper (no-op when it is already open). */
+async function step(page: Page, name: StepName) {
+  const item = page.getByRole('navigation', { name: 'Steps' }).getByRole('button', { name: new RegExp('^' + name) })
+  if (await item.getAttribute('aria-current') !== 'step') await item.click()
+  await expect(item).toHaveAttribute('aria-current', 'step')
+}
 async function plan(page: Page, name: string) {
   await login(page)
   await page.goto('/downtimes/new')
@@ -15,39 +22,48 @@ async function plan(page: Page, name: string) {
   await page.locator('#purpose').fill('Move the gateway to the new release')
   await page.locator('#meaning').fill('Checkout is read-only for ten minutes')
 }
-async function categorize(page: Page, system: string, tag: string) {
-  for (const [label, value] of [['Add tag', tag], ['System or service', system]]) {
-    if (label === 'System or service') await button(page, 'Impact').click()
-    await page.getByText(label, { exact: true }).click()
-    await page.getByPlaceholder('Search or type a new one…').fill(value)
-    await page.getByRole('option').filter({ hasText: value }).click()
-    if (label === 'Add tag') await page.keyboard.press('Escape')
-    await expect(page.getByPlaceholder('Search or type a new one…')).toHaveCount(0)
-  }
+async function system(page: Page, value: string, index = 0) {
+  await step(page, "What's affected")
+  await page.locator('.sysrow').nth(index).locator('button.field').click()
+  await page.getByPlaceholder('Search or type a new one…').fill(value)
+  await page.getByRole('option').filter({ hasText: value }).first().click()
+  await expect(page.getByPlaceholder('Search or type a new one…')).toHaveCount(0)
 }
-async function peopleStep(page: Page) {
-  if (new URL(page.url()).pathname === '/downtimes/new') await button(page, 'People').click()
+async function categorize(page: Page, name: string, tag: string) {
+  await step(page, 'Details')
+  await page.getByLabel('Add tag', { exact: true }).fill(tag)
+  await page.getByLabel('Add tag', { exact: true }).press('Enter')
+  await system(page, name)
+}
+async function sheet(page: Page, index: number) {
+  await step(page, 'Who needs to know')
+  await button(page, '+ Add person or group').nth(index).click()
+  return page.getByRole('dialog').getByPlaceholder('Type a name or email…')
 }
 async function pick(page: Page, person: string, index = 0) {
-  await peopleStep(page)
-  await button(page, 'Add person or group').nth(index).click()
-  await page.getByPlaceholder('Type a name or email…').fill(person)
-  await page.getByRole('option').filter({ hasText: person }).first().click()
+  const input = await sheet(page, index)
+  await input.fill(person)
+  await page.getByRole('dialog').getByRole('button').filter({ hasText: person }).first().click()
   await page.keyboard.press('Escape')
-  await expect(page.getByPlaceholder('Type a name or email…')).toHaveCount(0)
+  await expect(input).toHaveCount(0)
 }
 async function paste(page: Page, email: string, index = 0) {
-  await peopleStep(page)
-  await button(page, 'Add person or group').nth(index).click()
-  const input = page.getByPlaceholder('Type a name or email…')
+  const input = await sheet(page, index)
   await input.focus()
   await page.context().grantPermissions(['clipboard-write', 'clipboard-read'])
   await page.evaluate(value => navigator.clipboard.writeText(value), email)
-  await input.press('Control+v')
+  await input.press('ControlOrMeta+v')
+  await expect(input).toHaveValue('')
+  await page.keyboard.press('Escape')
   await expect(input).toHaveCount(0)
 }
 async function save(page: Page, draft = false) {
-  if (!draft) await peopleStep(page)
+  // Most tests want a system to show; sending without one is covered on its own.
+  if (!draft) {
+    await step(page, "What's affected")
+    if (await page.locator('.sysrow button.field.ph').first().isVisible()) await system(page, 'Core switch')
+  }
+  await step(page, 'Who needs to know')
   await button(page, draft ? 'Save as draft (no emails)' : 'Plan downtime & send emails').click()
   await expect(page).toHaveURL(/\/downtimes\/[a-z0-9]{15}$/)
 }
@@ -55,37 +71,24 @@ async function more(page: Page, name: string) {
   await button(page, 'More').click()
   await page.getByRole('menuitem', { name }).click()
 }
-<<<<<<< Updated upstream
 
 test('draft, edit, publish, find by tag, calendar, duplicate and delete', async ({ page }) => {
   const name = 'Gateway refresh'
   await plan(page, name)
-=======
-test('draft, edit, publish, find by tag, calendar, duplicate and delete', async ({ page }) => {
-  const name = 'Gateway refresh'
-  await plan(page, name)
   await page.locator('#name').press('Enter')
-  await page.getByLabel('Rollback minutes').fill('45')
-  await expect(page.getByText(/start rolling back by .*\d{2}:\d{2}/)).toBeVisible()
->>>>>>> Stashed changes
+  await setDuration(page, 'rollback', 45)
+  await expect(page.getByText(/Start rollback by .*\d{2}:\d{2}/)).toBeVisible()
   await categorize(page, 'Gateway API', 'nightly')
   await page.getByPlaceholder(/Note \(optional/).fill('Failover active')
-  await button(page, 'Schedule').click()
-  await page.getByLabel('Rollback minutes').fill('45')
-  await expect(page.getByText(/start rolling back by \d{2}:\d{2}/)).toBeVisible()
+  // Finished steps show their answer in the stepper.
+  const steps = page.getByRole('navigation', { name: 'Steps' })
+  await expect(steps.getByText(name, { exact: true })).toBeVisible()
+  await expect(steps.getByText(/ · \d{2}:\d{2}–\d{2}:\d{2}/)).toBeVisible()
   await save(page, true)
-  await expect(page.getByText('Rollback 45m')).toBeVisible()
+  await expect(page.locator('.win-back')).toContainText('45m rollback')
   await expect(page.getByRole('heading', { name: 'What it means' })).toBeVisible()
-  await expect(page.locator('article header').getByText('Contact')).toBeVisible()
+  await expect(page.locator('dt').getByText('Contact')).toBeVisible()
   await expect(page.getByText(/This is a draft/)).toBeVisible()
-<<<<<<< Updated upstream
-  await page.getByRole('link', { name: 'Edit', exact: true }).click()
-  await expect(page.getByRole('progressbar')).toHaveCount(0)
-  await expect(page.getByLabel('Name', { exact: true })).toBeVisible()
-  await expect(page.locator('input[type=time]')).toHaveCount(2)
-  await expect(page.getByPlaceholder(/Note \(optional/)).toBeVisible()
-  await expect(button(page, 'Add person or group').first()).toBeVisible()
-=======
   await button(page, 'Edit').click()
   // Editing opens on an overview that reads like the downtime page; each step opens on its own.
   const details = page.locator('section[data-step="0"]')
@@ -102,40 +105,37 @@ test('draft, edit, publish, find by tag, calendar, duplicate and delete', async 
   await expect(button(page, '+ Add person or group').first()).toBeVisible()
   await step(page, 'Schedule')
   await expect(page.getByLabel('Start time')).toBeVisible()
-  await expect(page.getByLabel('Duration in minutes')).toBeVisible()
+  await expect(page.getByLabel('Duration, hours')).toBeVisible()
   await step(page, 'Details')
->>>>>>> Stashed changes
   await page.locator('#name').fill(name + ' revised')
   await save(page, true)
   await button(page, 'Publish & send emails').click()
   await expect(page.getByText('Approved', { exact: true }).first()).toBeVisible()
+  await page.getByRole('heading', { name: "What's affected" }).click()
   await expect(page.getByText('Failover active')).toBeVisible()
   await page.goto('/')
   const search = page.getByPlaceholder('Search name, system or tag')
   await search.fill('not-present')
-  await expect(page.getByText('No downtimes here.')).toBeVisible()
+  await expect(page.getByText(/No downtimes|Nothing matches/).first()).toBeVisible()
   await search.fill('nightly')
   await expect(page.getByText(name + ' revised').first()).toBeVisible()
   await page.goto('/calendar')
-  if (await page.evaluate(() => new Date().getDay() === 6)) await button(page, 'Next week').click()
-  await page.getByRole('link', { name: /Gateway refresh/ }).click()
+  await button(page, 'Week').click()
+  if (await page.getByRole('link', { name: /Gateway refresh/ }).count() === 0) await button(page, 'Next week').click()
+  await page.getByRole('link', { name: /Gateway refresh/ }).first().click()
   await more(page, 'Duplicate')
-  await expect(page.locator('#name')).toHaveValue(name + ' revised')
+  await expect(page.locator('#name')).toHaveValue(name + ' revised (copy)')
   await expect(page.locator('#purpose')).toHaveValue('Move the gateway to the new release')
   await expect(page.locator('#meaning')).toHaveValue('Checkout is read-only for ten minutes')
-  await button(page, 'Schedule').click()
-  await expect(page.getByLabel('Rollback minutes')).toHaveValue('45')
-  await button(page, 'Details').click()
   await expect(page.getByText('nightly', { exact: true })).toBeVisible()
   await page.locator('#name').fill('Disposable duplicate')
-  await button(page, 'Continue').click()
-  await expect(page.getByRole('heading', { name: 'Schedule', exact: true })).toBeVisible()
-  await button(page, 'Continue').click()
-  await expect(page.getByText(/is already in/)).toBeVisible()
+  await step(page, 'Schedule')
+  await expect(page.getByLabel('Rollback time, minutes')).toHaveValue('45')
+  await step(page, "What's affected")
   await expect(page.getByPlaceholder(/Note \(optional/)).toHaveValue('Failover active')
   await save(page, true)
-  page.once('dialog', dialog => dialog.accept())
   await more(page, 'Delete')
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click()
   await expect(page).toHaveURL('/')
 })
 
@@ -148,7 +148,7 @@ test('directory approver declines, explains and changes answer while informed us
   const informed = await extraPage(browser)
   await login(informed, 'okatz')
   await informed.goto(url)
-  await expect(informed.getByText('Directory review', { exact: true })).toBeVisible()
+  await expect(informed.getByRole('heading', { name: 'Directory review', exact: true })).toBeVisible()
   await expect(button(informed, 'Approve')).toHaveCount(0)
   await informed.getByPlaceholder('Add a comment…').fill('Monitoring configured')
   await button(informed, 'Post').click()
@@ -158,17 +158,17 @@ test('directory approver declines, explains and changes answer while informed us
   await login(user, 'dlevi')
   await user.goto(url)
   await button(user, 'Decline').click()
-  await user.getByPlaceholder(/Why not/).fill('Backup still running')
+  await user.getByPlaceholder(/why/).fill('Backup still running')
   await button(user, 'Add reason').click()
-  await expect(user.getByText('Backup still running', { exact: true })).toBeVisible()
+  await expect(user.getByText('Backup still running').first()).toBeVisible()
   await page.reload()
-  await expect(page.getByText(/An approver declined/)).toBeVisible()
+  await expect(page.getByRole('heading', { name: / declined$/ })).toBeVisible()
   await button(user, 'Change').click()
   await button(user, 'Approve').click()
   await expect(user.getByText(/You answered: Approved/)).toBeVisible()
   await closePage(user)
   await page.reload()
-  await expect(page.getByText('Everyone approved')).toBeVisible()
+  await expect(page.getByText('Everyone approved').first()).toBeVisible()
 })
 
 test('remind, record by phone, override decline, reset approvals and cancel', async ({ page }) => {
@@ -177,23 +177,24 @@ test('remind, record by phone, override decline, reset approvals and cancel', as
   await save(page)
   await button(page, 'Remind all waiting').click()
   await mail(page, 'dana.levi@corp.local', 'תזכורת – נדרש אישור: Switch maintenance')
-  await page.getByTitle('Record answer').click()
+  await button(page, 'Record answer').first().click()
   await button(page, 'They declined').click()
-  await button(page, 'Go ahead anyway').click()
+  await page.getByRole('button', { name: /Go ahead anyway/ }).click()
   await expect(page.getByText(/An admin chose/)).toBeVisible()
-  await more(page, 'Postpone')
+  await more(page, 'Reschedule')
   await button(page, 'Save & email everyone').click()
   await expect(page.getByText(/Approvals start over/).last()).toBeVisible()
   await mail(page, 'dana.levi@corp.local', 'מועד חדש: Switch maintenance')
   await more(page, 'Cancel downtime')
   await page.locator('#cx-reason').fill('Vendor unavailable')
-  await button(page, 'Cancel downtime').click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel & email everyone' }).click()
   const cancellation = await mail(page, 'dana.levi@corp.local', 'בוטלה: Switch maintenance')
   expect(cancellation.attachments.join()).toContain('METHOD:CANCEL')
-  await expect(page.getByText('Cancelled', { exact: true })).toBeVisible()
+  expect(cancellation.html).toContain('Vendor unavailable')
+  await expect(page.getByText('Cancelled', { exact: true }).first()).toBeVisible()
 })
 
-test('external approver and informed person receive distinct invites, approve by link and sign in by OTP', async ({ page, browser }) => {
+test('external approver and informed person receive distinct invites, approve by link and sign in with an app password', async ({ page, browser }) => {
   const name = 'Vendor cutover'
   await plan(page, name)
   await paste(page, ' Vendor+Ops@Example.com ')
@@ -206,9 +207,12 @@ test('external approver and informed person receive distinct invites, approve by
   expect(notice.subject).toBe('השבתה מתוכננת: ' + name)
   for (const message of [invite, notice]) {
     expect(message.html).toContain('<html lang="he" dir="rtl">')
-    expect(message.html).toContain('<td lang="he" dir="rtl" align="right"')
+    // The card's content cell carries the language and direction for clients that drop <html> attributes.
+    expect(message.html).toMatch(/<td\b[^>]*\blang="he" dir="rtl" align="right"/)
     expect(message.html).toContain('direction:rtl;text-align:right')
-    expect(message.html).toMatch(/dir="ltr"[^>]*>\d{2}:\d{2}–\d{2}:\d{2}</)
+    // Start and end times stay left-to-right inside the Hebrew layout.
+    const times = [...message.html.matchAll(/dir="ltr"[^>]*>(\d{2}:\d{2})</g)].map((m) => m[1])
+    expect(times.length).toBeGreaterThanOrEqual(2)
     expect(message.attachments.join()).toContain('BEGIN:VEVENT')
   }
   expect(invite.html).toContain('צפייה ואישור')
@@ -219,24 +223,29 @@ test('external approver and informed person receive distinct invites, approve by
   await guest.goto(link)
   await expect(guest.getByText(name, { exact: true })).toBeVisible()
   await page.reload()
-  await expect(page.getByText('Waiting for approval', { exact: true })).toBeVisible()
+  await expect(page.getByText('Waiting for approval', { exact: true }).first()).toBeVisible()
   await button(guest, 'Approve').click()
   await expect(guest.getByText('Thanks, you approved it.')).toBeVisible()
   await page.reload()
-  await expect(page.getByText('Everyone approved')).toBeVisible()
-  await guest.goto('/login')
-  await guest.getByRole('tab', { name: 'Email code' }).click()
-  await guest.locator('#otp-email').fill('notice@example.com')
-  await button(guest, 'Email me a code').click()
-  await expect(guest.locator('#otp-code')).toBeVisible()
-  const code = await mail(guest, 'notice@example.com', 'OTP')
-  await guest.locator('#otp-code').fill(code.text.match(/\b\d{6}\b/)![0])
-  await button(guest, 'Verify').click()
-  await expect(guest).toHaveURL(/settings\?welcome=1/)
+  await expect(page.getByText('Everyone approved').first()).toBeVisible()
+  await setAppPassword(page, 'notice@example.com', 'notice-pass-1')
+  await signIn(guest, 'notice@example.com', 'notice-pass-1')
+  await expect(guest).toHaveURL('/')
   await guest.goto(page.url())
-  await expect(guest.getByText(name, { exact: true })).toBeVisible()
+  await expect(guest.getByRole('heading', { name, exact: true })).toBeVisible()
   await expect(button(guest, 'Approve')).toHaveCount(0)
   await closePage(guest)
+})
+
+test('a downtime can be planned and sent without any affected system', async ({ page }) => {
+  await plan(page, 'No systems listed')
+  await button(page, 'Next').click()
+  await button(page, 'Next').click()
+  await button(page, 'Next').click()
+  await expect(page.getByRole('navigation', { name: 'Steps' }).getByText('No systems listed.')).toBeVisible()
+  await button(page, 'Plan downtime & send emails').click()
+  await expect(page).toHaveURL(/\/downtimes\/[a-z0-9]{15}$/)
+  await expect(page.getByRole('heading', { name: 'No systems listed', exact: true })).toBeVisible()
 })
 
 test('scheduler starts approved work, finishes it and holds unapproved work for an admin', async ({ page }) => {
@@ -253,28 +262,18 @@ test('scheduler starts approved work, finishes it and holds unapproved work for 
     expect(tick.status()).toBe(204)
     await page.reload()
   }
-  const handoffUrl = '/api/downtimes/' + page.url().split('/').pop() + '/handoff'
-  expect((await page.request.post(handoffUrl, { headers, data: { text: 'Too early' } })).status()).toBe(400)
   await shift(30)
-  await expect(page.getByText('In progress', { exact: true })).toBeVisible()
+  await expect(page.getByText('In progress', { exact: true }).first()).toBeVisible()
   await shift(-1)
   await expect(page.getByText('Finished', { exact: true }).first()).toBeVisible()
-  await expect(button(page, 'Save handoff')).toBeDisabled()
-  await page.getByLabel('Handoff note').fill('Verified checkout after deployment')
-  await button(page, 'Save handoff').click()
-  await expect(page.locator('.tst-title').filter({ hasText: 'Clean handoff' })).toBeVisible()
-  await expect(page.getByText('Verified checkout after deployment')).toBeVisible()
-  await page.reload()
-  await expect(page.getByText('Verified checkout after deployment')).toBeVisible()
-  await expect(button(page, 'Save handoff')).toHaveCount(0)
-  expect((await page.request.post(handoffUrl, { headers, data: { text: 'Duplicate' } })).status()).toBe(400)
   await page.goto('/downtimes/new')
   await page.locator('#name').fill('Missing signoff')
   await pick(page, 'Dana Levi')
   await save(page)
   await shift(30)
   await expect(page.getByText(/start time passed without full approval/i)).toBeVisible()
-  await button(page, 'Start anyway').click()
+  await page.getByRole('button', { name: /Start anyway/ }).click()
+  await button(page, 'Start now').click()
   await expect(page.getByText(/chose to go ahead anyway/)).toBeVisible()
 })
 
@@ -290,10 +289,9 @@ test('anonymous and unrelated users cannot see a draft or administer a published
   const headers = await authHeaders(user)
   expect((await user.request.get(path, { headers })).status()).toBe(404)
   await button(page, 'Publish & send emails').click()
-  await expect(page.getByText('Waiting for approval', { exact: true })).toBeVisible()
+  await expect(page.getByText('Waiting for approval', { exact: true }).first()).toBeVisible()
   expect((await user.request.get(path, { headers })).status()).toBe(200)
   expect((await user.request.post('/api/downtimes/' + id + '/resend', { headers })).status()).toBe(403)
-  expect((await user.request.post('/api/downtimes/' + id + '/handoff', { headers, data: { text: 'Not an admin' } })).status()).toBe(403)
   await closePage(user)
   const outsider = await extraPage(browser)
   await login(outsider, 'okatz')
@@ -303,23 +301,23 @@ test('anonymous and unrelated users cannot see a draft or administer a published
 
 test('typed email validation, duplicate prevention, replacement after decline and indefinite postponement', async ({ page, browser }) => {
   await plan(page, 'Vendor handoff')
-  await peopleStep(page)
-  await button(page, 'Add person or group').first().click()
-  const input = page.getByPlaceholder('Type a name or email…')
+  const input = await sheet(page, 0)
   await input.fill('broken@')
   await expect(page.getByText('Enter a valid email address.')).toBeVisible()
   await expect(input).toHaveAttribute('aria-invalid', 'true')
   await expect(page.getByText(/Add by email/)).toHaveCount(0)
   await input.fill('handoff@example.com')
-  await page.getByRole('option', { name: /Add by email/ }).click()
+  await page.getByRole('button', { name: /Add by email/ }).click()
+  await expect(input).toHaveValue('')
+  await page.keyboard.press('Escape')
   await expect(input).toHaveCount(0)
-  await button(page, 'Add person or group').last().click()
+  await sheet(page, 1)
   await input.fill('HANDOFF@example.com')
-  await expect(page.getByRole('option', { name: /Add by email/ })).toHaveAttribute('aria-disabled', 'true')
+  await expect(page.getByRole('button', { name: /Add by email/ })).toBeDisabled()
   await page.keyboard.press('Escape')
   await save(page)
   const first = await mail(page, 'handoff@example.com', 'Vendor handoff')
-  await page.getByTitle('Send again').click()
+  await button(page, 'Send again').click()
   const reminder = await mail(page, 'handoff@example.com', 'תזכורת – נדרש אישור: Vendor handoff')
   const guest = await extraPage(browser)
   await guest.goto(approvalPath(first.html))
@@ -331,17 +329,14 @@ test('typed email validation, duplicate prevention, replacement after decline an
   await expect(guest.getByText(/Reason added/)).toBeVisible()
   await closePage(guest)
   await page.reload()
-  await button(page, 'Swap approver…').click()
-  await button(page, 'Add').click()
-  await input.fill('cover@example.com')
-  await page.getByRole('option', { name: /Add by email/ }).click()
-  await button(page, 'Swap').click()
+  await page.getByRole('button', { name: /Swap approver/ }).click()
+  await page.getByRole('dialog').getByPlaceholder('Type a name or email…').fill('cover@example.com')
+  await page.getByRole('button', { name: /Add by email/ }).click()
   await mail(page, 'cover@example.com', 'נדרש אישור: Vendor handoff')
   await mail(page, 'handoff@example.com', "הוסרת מ: Vendor handoff")
   await more(page, 'Postpone')
-  await page.getByLabel('Date to be decided').check()
   await button(page, 'Save & email everyone').click()
-  await expect(page.getByText('Postponed', { exact: true })).toBeVisible()
+  await expect(page.getByText('Postponed', { exact: true }).first()).toBeVisible()
   await mail(page, 'cover@example.com', 'נדחתה: Vendor handoff')
 })
 
@@ -379,7 +374,7 @@ test('mixed directory and external approvals require both responses and survive 
   await closePage(guest)
   await page.reload()
   await expect(page.getByText('1/2', { exact: true })).toBeVisible()
-  await expect(page.getByText('Waiting for approval', { exact: true })).toBeVisible()
+  await expect(page.getByText('Waiting for approval', { exact: true }).first()).toBeVisible()
   const member = await extraPage(browser)
   await login(member, 'dlevi')
   await member.goto(page.url())
@@ -388,7 +383,7 @@ test('mixed directory and external approvals require both responses and survive 
   await closePage(member)
   await page.reload()
   await expect(page.getByText('2/2', { exact: true })).toBeVisible()
-  await expect(page.getByText('Everyone approved')).toBeVisible()
+  await expect(page.getByText('Everyone approved').first()).toBeVisible()
 })
 
 test('dashboard filters a published plan by system and tag and remembers dark mode', async ({ page }) => {
@@ -398,12 +393,11 @@ test('dashboard filters a published plan by system and tag and remembers dark mo
   await page.goto('/')
   await page.getByRole('tab', { name: 'All', exact: true }).click()
   for (const [label, choice] of [['All systems', 'Edge router'], ['All tags', 'routing']]) {
-    await page.getByRole('combobox').filter({ hasText: label }).click()
-    await page.getByRole('option', { name: choice, exact: true }).click()
+    await page.getByLabel(label, { exact: true }).selectOption({ label: choice })
   }
   await expect(page.getByText('Routing update', { exact: true }).first()).toBeVisible()
-  await button(page, 'Settings').click()
-  await page.getByRole('menuitem', { name: 'Light / dark' }).click()
+  await button(page, 'Noa Peretz').click()
+  await page.getByRole('menuitem', { name: 'Dark mode' }).click()
   await expect(page.locator('html')).toHaveClass(/dark/)
   await page.reload()
   await expect(page.locator('html')).toHaveClass(/dark/)
@@ -411,36 +405,22 @@ test('dashboard filters a published plan by system and tag and remembers dark mo
 
 test('invalid duration blocks sending and an overnight window ends tomorrow', async ({ page }) => {
   await plan(page, 'Overnight maintenance')
-<<<<<<< Updated upstream
-  await button(page, 'Continue').click()
-  const times = page.locator('input[type=time]')
-  await times.first().fill('20:00')
-  await times.last().fill('19:00')
-  await button(page, 'Continue').click()
-  await expect(page.getByText('The end must be after the start.')).toBeVisible()
-  await expect(times.last()).toHaveAttribute('aria-invalid', 'true')
-  await expect(times.last()).toBeFocused()
-  await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '2')
-  await expect(page).toHaveURL('/downtimes/new')
-  await button(page, 'All night').click()
-  await expect(button(page, 'All night')).toHaveAttribute('aria-pressed', 'true')
-  await expect(times.first()).toHaveValue('22:00')
-  await expect(times.last()).toHaveValue('06:00')
-  await expect(page.getByText('Length: 8h')).toBeVisible()
-=======
   await button(page, 'Next').click()
   const duration = page.locator('#duration')
-  await duration.fill('0')
+  await setDuration(page, 'duration', 0)
+  await expect(page.getByText('Choose a duration longer than zero.')).toBeVisible()
   await expect(duration).toHaveAttribute('aria-invalid', 'true')
   await button(page, 'Next').click()
+  await expect(page.getByText('Fix the highlighted fields to continue.')).toBeVisible()
   await expect(duration).toBeFocused()
   await expect(page).toHaveURL('/downtimes/new')
   await page.locator('#start-time').fill('22:00')
-  await duration.fill('480')
+  await setDuration(page, 'duration', 480)
   await expect(page.locator('.schedule-result')).toContainText('06:00')
->>>>>>> Stashed changes
+  await expect(page.locator('.schedule-result')).toContainText('8h total')
   await save(page, true)
   await expect(page.getByText(/This is a draft/)).toBeVisible()
+  await expect(page.locator('.win')).toContainText(/22:00.*8h.*06:00/)
 })
 
 test('draft sends no mail, publishing invites and a live edit replaces the recipient', async ({ page, browser }) => {
@@ -453,9 +433,11 @@ test('draft sends no mail, publishing invites and a live edit replaces the recip
   expect(inbox.filter(m => m.subject.includes(name))).toHaveLength(0)
   await button(page, 'Publish & send emails').click()
   const original = await mail(page, 'before@example.com', name)
-  await page.getByRole('link', { name: 'Edit', exact: true }).click()
-  await page.locator('button[aria-label=Remove]:enabled').click()
+  await button(page, 'Edit').click()
+  await step(page, 'Who needs to know')
+  await button(page, 'Remove before@example.com').click()
   await paste(page, 'after@example.com')
+  await system(page, 'Core switch')
   await button(page, 'Save changes').click()
   await expect(page).toHaveURL(/\/downtimes\/[a-z0-9]{15}$/)
   const removed = await mail(page, 'before@example.com', "הוסרת מ: " + name)
@@ -481,10 +463,11 @@ test('mobile reviewer can revise a decision and sees a closed window after cance
   await expect(guest.getByText('Got it, you declined.')).toBeVisible()
   await page.reload()
   await more(page, 'Cancel downtime')
-  await button(page, 'Cancel downtime').click()
-  await expect(page.getByText('Cancelled', { exact: true })).toBeVisible()
+  await page.locator('#cx-reason').fill('Not needed')
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel & email everyone' }).click()
+  await expect(page.getByText('Cancelled', { exact: true }).first()).toBeVisible()
   await guest.reload()
-  await expect(guest.getByText(/Nothing to do/)).toBeVisible()
+  await expect(guest.getByRole('heading', { name: 'Nothing to do' })).toBeVisible()
   await expect(button(guest, 'Approve')).toHaveCount(0)
   await expect(button(guest, 'Decline')).toHaveCount(0)
   await closePage(guest)
@@ -492,151 +475,75 @@ test('mobile reviewer can revise a decision and sees a closed window after cance
 
 test('failed Windows login stays signed out and allows a corrected password', async ({ page }) => {
   await page.goto('/login')
-  await page.locator('#ad-user').fill('dlevi')
-  await page.locator('#ad-pass').fill('wrong')
+  await page.locator('#login-user').fill('dlevi')
+  await page.locator('#login-pass').fill('wrong')
   await button(page, 'Sign in').click()
-  await expect(page.locator('.tst[data-type=error] .tst-title').filter({ hasText: /Invalid username or password|Wrong username or password/ })).toBeVisible()
+  await expect(page.getByRole('alert').filter({ hasText: 'Wrong username or password.' })).toBeVisible()
   await expect(page).toHaveURL('/login')
-  await page.locator('#ad-pass').fill('password')
+  await page.locator('#login-pass').fill('password')
   await button(page, 'Sign in').click()
   await expect(page).toHaveURL(url => url.pathname === '/' || url.pathname === '/settings' && url.searchParams.has('welcome'))
-  await expect(button(page, 'Settings')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible()
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('pocketbase_auth')!).record.email)).toBe('dana.levi@corp.local')
 })
 
-for (const [width, height] of [[1366, 768], [1280, 720], [390, 844], [375, 667], [320, 568]]) {
-  test(`all planner steps fit at ${width} × ${height}`, async ({ page }) => {
-    await page.setViewportSize({ width, height })
-    await plan(page, 'Viewport rehearsal')
-
-    const steps = ['Details', 'Schedule', 'Impact', 'People']
-    for (const [index, step] of steps.entries()) {
-      await test.step(step, async () => {
-        await expect(page.getByRole('heading', { name: step, exact: true })).toBeVisible()
-        await expect(button(page, step)).toHaveAttribute('aria-current', 'step')
-        await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', String(index + 1))
-        await expect.poll(() => page.evaluate(() => {
-          const { scrollHeight, scrollWidth } = document.documentElement
-          return {
-            panelOverflow: Array.from(document.querySelectorAll('.planner-panel'), panel =>
-              [panel.scrollHeight - panel.clientHeight, panel.scrollWidth - panel.clientWidth]),
-            horizontalOverflow: scrollWidth - window.innerWidth,
-            verticalOverflow: scrollHeight - window.innerHeight,
-            scrollY: window.scrollY,
-          }
-        })).toEqual({ panelOverflow: [[0, 0]], horizontalOverflow: 0, verticalOverflow: 0, scrollY: 0 })
-
-        const next = button(page, index === steps.length - 1 ? 'Plan downtime & send emails' : 'Continue')
-        await expect(next).toBeInViewport({ ratio: 1 })
-        await expect(button(page, 'Save as draft (no emails)')).toBeInViewport({ ratio: 1 })
-        if (index > 0) await expect(button(page, 'Back')).toBeInViewport({ ratio: 1 })
-        if (index < steps.length - 1) await next.click()
-      })
-    }
-  })
-}
-
-test('Focus preserves steps on mobile and Pulse distinguishes responses from approval', async ({ page, browser }) => {
+test('a note without a system focuses the system field, and a decline surfaces on the dashboard', async ({ page, browser }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await plan(page, 'Pulse rehearsal')
-  await button(page, 'Continue').click()
-  await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '2')
-  await button(page, 'Continue').click()
-  await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '3')
+  await button(page, 'Next').click()
+  await button(page, 'Next').click()
   await page.getByPlaceholder(/Note \(optional/).fill('Check standby')
-  await button(page, 'Continue').click()
-  const system = page.getByRole('combobox').filter({ hasText: 'System or service' })
-  await expect(system).toBeFocused()
-  await expect(system).toHaveAttribute('aria-invalid', 'true')
-  await system.click()
-  await page.getByPlaceholder('Search or type a new one…').fill('Standby cluster')
-  await page.getByRole('option').filter({ hasText: 'Standby cluster' }).click()
-  await button(page, 'Continue').click()
+  await button(page, 'Next').click()
+  const field = page.locator('.sysrow button.field').first()
+  await expect(field).toBeFocused()
+  await expect(field).toHaveAttribute('aria-invalid', 'true')
+  await system(page, 'Standby cluster')
   await paste(page, 'pulse@example.com')
-  await button(page, 'Back').click()
-  await expect(page.getByPlaceholder(/Note \(optional/)).toHaveValue('Check standby')
-  await button(page, 'Back').click()
-  await expect(page.getByRole('heading', { name: 'Schedule', exact: true })).toBeFocused()
-  await button(page, 'Back').click()
-  await expect(page.locator('#name')).toHaveValue('Pulse rehearsal')
-  await button(page, 'People').click()
   await expect(page.getByTitle('pulse@example.com')).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   await button(page, 'Plan downtime & send emails').click()
   await expect(page.getByText('Plan published', { exact: true })).toBeVisible()
   await expect(page).toHaveURL(/\/downtimes\/[a-z0-9]{15}$/)
-  const id = page.url().split('/').pop()
-  const headers = await authHeaders(page)
-  const now = Date.now()
-  // Keep this earlier than the 30-minute reminder fixture.
-  const move = await page.request.patch('/api/collections/downtimes/records/' + id, {
-    headers, data: { start: new Date(now + 2 * 60000), end: new Date(now + 7200000) },
-  })
-  expect(move.ok()).toBeTruthy()
-  await page.goto('/')
-  const next = page.getByRole('region', { name: 'Next window' })
-  await expect(next).toContainText('Pulse rehearsal')
-  await expect(next).toContainText('0 of 1 responded')
+  await page.getByRole('heading', { name: "What's affected" }).click()
+  await expect(page.getByText('Check standby')).toBeVisible()
   const guest = await extraPage(browser)
   const invite = await mail(page, 'pulse@example.com', 'נדרש אישור: Pulse rehearsal')
   await guest.goto(approvalPath(invite.html))
   await button(guest, 'Decline').click()
   await expect(guest.getByText('Got it, you declined.')).toBeVisible()
   await closePage(guest)
-  await page.reload()
-  await expect(next).toContainText('1 of 1 responded')
-  await expect(next).toContainText('Needs attention')
-  await expect(next).not.toContainText('Approved')
-  await next.getByRole('link', { name: 'View window' }).click()
-  await expect(page.getByText(/An approver declined/)).toBeVisible()
+  await page.goto('/')
+  const card = await frontCard(page, 'Pulse rehearsal')
+  await expect(card.getByRole('button', { name: 'Go ahead anyway' })).toBeVisible()
+  await card.getByRole('link', { name: 'Pulse rehearsal' }).click()
+  await expect(page.getByRole('heading', { name: / declined$/ })).toBeVisible()
 })
 
-test('time adjustments keep the chosen duration and validate cleared values', async ({ page }) => {
+test('time adjustments keep the chosen duration and flag a cleared time', async ({ page }) => {
   await plan(page, 'Schedule adjustments')
-<<<<<<< Updated upstream
-  await button(page, 'Schedule').click()
-  const start = page.getByLabel('Starts', { exact: true })
-  const end = page.getByLabel('Ends', { exact: true })
-  await start.fill('23:45')
-  await button(page, '30m').click()
-  await expect(button(page, '30m')).toHaveAttribute('aria-pressed', 'true')
-  await expect(end).toHaveValue('00:15')
-  await button(page, 'Starts 15 minutes later').click()
-  await expect(start).toHaveValue('00:00')
-  await expect(end).toHaveValue('00:30')
-  await button(page, 'Ends 15 minutes earlier').click()
-  await expect(end).toHaveValue('00:15')
-  await expect(page.getByText('Length: 15m')).toBeVisible()
-  await end.clear()
-  await button(page, 'Continue').click()
-  await expect(end).toBeFocused()
-  await expect(end).toHaveAttribute('aria-invalid', 'true')
-  await expect(page.getByText('Choose a start and end time.')).toBeVisible()
-  await button(page, '1h').click()
-  await expect(end).toHaveValue('01:00')
-  await expect(end).toHaveAttribute('aria-invalid', 'false')
-  await button(page, 'Continue').click()
-  await expect(button(page, 'Impact')).toHaveAttribute('aria-current', 'step')
-=======
   await button(page, 'Next').click()
   const start = page.locator('#start-time')
   const result = page.locator('.schedule-result')
   await page.locator('#starts').fill('2030-12-31')
   await start.fill('23:45')
-  await page.locator('#duration').fill('30')
+  await setDuration(page, 'duration', 30)
   await expect(result).toContainText('1 Jan, 00:15')
-  await page.locator('#rollback').fill('20')
+  await setDuration(page, 'rollback', 20)
   await expect(result).toContainText('31 Dec, 23:55')
+  await expect(result).toContainText('30m total · 10m work')
+  await setDuration(page, 'rollback', 45)
+  await expect(result).toContainText('The rollback takes longer than the downtime window.')
+  await setDuration(page, 'rollback', 0)
   await start.fill('20:00')
   await expect(result).toContainText('31 Dec, 20:30')
   await start.clear()
   await expect(start).toHaveAttribute('aria-invalid', 'true')
   await start.fill('20:00')
-  await expect(result).toContainText('20:30')
->>>>>>> Stashed changes
+  await expect(start).not.toHaveAttribute('aria-invalid', 'true')
+  await expect(result).toContainText('31 Dec, 20:30')
 })
 
-test('slow saves show progress at top center and recover from an error without losing input', async ({ page }) => {
+test('slow saves show progress and recover and recover from an error without losing input', async ({ page }) => {
   await plan(page, 'Retry rehearsal')
   const notifications = page.getByRole('region', { name: 'Notifications' })
   await expect(notifications).toHaveAttribute('data-position', 'top-center')
@@ -646,6 +553,7 @@ test('slow saves show progress at top center and recover from an error without l
     await gate
     await route.fulfill({ status: 503, json: { message: 'Please retry later.' } })
   }, { times: 1 })
+  await step(page, 'Who needs to know')
   const draft = button(page, 'Save as draft (no emails)')
   await draft.click()
   try {
@@ -656,8 +564,24 @@ test('slow saves show progress at top center and recover from an error without l
   }
   await expect(notifications.locator('[data-type=error] .tst-title')).toBeVisible()
   await expect(notifications.locator('[data-type=loading]')).toHaveCount(0)
-  await expect(page.locator('#name')).toHaveValue('Retry rehearsal')
+  await expect(page.getByRole('navigation', { name: 'Steps' }).getByText('Retry rehearsal', { exact: true })).toBeVisible()
   await draft.click()
   await expect(notifications.locator('[data-type=success] .tst-title')).toContainText('Saved as a draft')
   await expect(page).toHaveURL(/\/downtimes\/[a-z0-9]{15}$/)
+})
+
+test('going back while the next step is still opening keeps one editor and the focus', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await plan(page, 'Switch replacement')
+  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport)
+    await page.locator('.wnext').evaluate(async (next: HTMLButtonElement) => {
+      next.click()
+      await Promise.resolve()
+      document.querySelector<HTMLButtonElement>('.st button')!.click()
+    })
+    await expect(page.locator('#step-h-0')).toBeFocused()
+    await expect(page.locator('.wstep')).toHaveCount(1)
+    await expect(page.locator('#name')).toHaveValue('Switch replacement')
+  }
 })

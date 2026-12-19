@@ -48,6 +48,17 @@ routerAdd("POST", "/api/participants/{id}/reason", (e) => {
   return e.json(200, p)
 }, $apis.requireAuth("users"))
 
+// Take back an answer. The approver can undo their own; an admin can undo one they
+// (or another admin) recorded for someone. Only while the window is still open.
+routerAdd("POST", "/api/participants/{id}/undo", (e) => {
+  const lib = require(`${__hooks}/lib.js`)
+  const p = lib.findParticipant(e.request.pathValue("id"))
+  const own = p.getString("user") === e.auth.id
+  if (!own && !(lib.isAdmin(e) && p.getString("via") === "manual")) throw new NotFoundError("")
+  lib.undoDecision(p, e.auth.id)
+  return e.json(200, p)
+}, $apis.requireAuth("users"))
+
 // An admin records an answer given by phone or in person.
 routerAdd("POST", "/api/participants/{id}/record", (e) => {
   const lib = require(`${__hooks}/lib.js`)
@@ -130,19 +141,31 @@ routerAdd("POST", "/api/downtimes/{id}/resolve", (e) => {
   const action = e.requestInfo().body.action
   if (action === "proceed") {
     if (lib.OPEN.indexOf(d.getString("status")) < 0) throw new BadRequestError("Nothing to resolve.")
+    if (lib.windowEnded(d)) throw new BadRequestError("The window has already ended.")
     d.set("override", true)
     d.set("status", "approved")
     d.set("attention_reason", "")
     $app.unsafeWithoutHooks().save(d)
     lib.log(d.id, "override", e.auth.id)
     // The cron starts it within a minute if the start time has passed.
+  } else if (action === "undo_proceed") {
+    // Only before the window starts: after that the cron may already have started it.
+    if (!d.getBool("override") || d.getString("status") !== "approved") throw new BadRequestError("Nothing to undo.")
+    if (lib.toDate(d.getString("start")).getTime() <= Date.now()) throw new BadRequestError("The window has already started.")
+    d.set("override", false)
+    $app.unsafeWithoutHooks().save(d)
+    lib.log(d.id, "override_undone", e.auth.id)
+    lib.recomputeStatus(d.id)
   } else if (action === "cancel") {
     if (["finished", "cancelled"].indexOf(d.getString("status")) >= 0) throw new BadRequestError("Already over.")
     const wasDraft = d.getString("status") === "draft"
+    const body = e.requestInfo().body
+    const reason = String(body.reason || "").trim().slice(0, 500)
+    const quiet = body.notify === false // anything else emails, as it always did
     d.set("status", "cancelled")
     $app.unsafeWithoutHooks().save(d)
-    lib.log(d.id, "cancelled", e.auth.id, "", String(e.requestInfo().body.reason || ""))
-    if (!wasDraft) lib.notifyAll(d, "cancelled")
+    lib.log(d.id, "cancelled", e.auth.id, "", reason, quiet && !wasDraft ? { quiet: true } : null)
+    if (!wasDraft && !quiet) lib.notifyAll(d, "cancelled", { reason })
   } else {
     throw new BadRequestError("Unknown action.")
   }
@@ -208,26 +231,4 @@ routerAdd("POST", "/api/me/password", (e) => {
   u.set("password_set", true)
   $app.save(u)
   return $apis.recordAuthResponse(e, u, "password")
-}, $apis.requireAuth("users"))
-
-// A single, attributed closing note for a finished window. Comments stay separate.
-routerAdd("POST", "/api/downtimes/{id}/handoff", (e) => {
-  const lib = require(`${__hooks}/lib.js`)
-  lib.adminOnly(e)
-  const id = e.request.pathValue("id")
-  const text = String(e.requestInfo().body.text || "").trim()
-  if (!text || text.length > 2000) throw new BadRequestError("Enter a note of up to 2000 characters.")
-  $app.runInTransaction((app) => {
-    const d = app.findRecordById("downtimes", id)
-    if (d.getString("status") !== "finished") throw new BadRequestError("The window has not finished.")
-    const notes = app.findRecordsByFilter("activity", "downtime = {:id} && type = 'handoff'", "", 1, 0, { id })
-    if (notes.length) throw new BadRequestError("A handoff has already been saved.")
-    const note = new Record(app.findCollectionByNameOrId("activity"))
-    note.set("downtime", id)
-    note.set("actor", e.auth.id)
-    note.set("type", "handoff")
-    note.set("text", text)
-    app.save(note)
-  })
-  return e.noContent(204)
 }, $apis.requireAuth("users"))
