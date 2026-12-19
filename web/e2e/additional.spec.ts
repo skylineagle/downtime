@@ -227,7 +227,7 @@ test('email approver adds a decline reason that remains visible to the approver 
     await guest.reload()
     await expect(guest.getByText(/Reason added\. Thank you\./)).toContainText(reason)
     await page.reload()
-    await expect(page.getByRole('heading', { name: /An approver declined/ })).toBeVisible()
+    await expect(page.getByRole('heading', { name: / declined$/ })).toBeVisible()
     await expect(page.getByText(reason, { exact: true }).first()).toBeVisible()
   } finally {
     await closePage(guest)

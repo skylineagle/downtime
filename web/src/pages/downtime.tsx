@@ -334,27 +334,36 @@ function AdminBar({ d, onSheet }: { d: Downtime; onSheet: (k: SheetKind) => void
   )
 }
 
+/** Someone's own words: a bar beside them says it is a quote, so there are no quotation marks. */
+function Quote({ children, by }: { children: string; by?: string }) {
+  return <q className="quote">{by && <small><bdi>{by}</bdi></small>}<bdi>{children}</bdi></q>
+}
+
+/** What went wrong in large words, the reason given, then one suggested way on and the others as links. */
 function AttentionPanel({ d, onSheet }: { d: Downtime; onSheet: (k: SheetKind) => void }) {
   const { t } = useI18n()
   const { choices, busy, ended, rejected } = useAttentionChoices(d, onSheet)
   const aps = approvers(d)
+  const no = aps.filter((p) => p.state === 'rejected')
   const title = ended
     ? rejected ? t('attn.endedDeclined') : t('attn.ended', { ok: aps.filter((p) => p.state === 'approved').length, of: aps.length })
-    : t(d.attention_reason === 'unapproved' ? 'detail.attentionUnapproved' : 'detail.attentionDeclined')
+    : d.attention_reason === 'unapproved' || !no.length ? t('detail.attentionUnapproved')
+    : t('dash.declinedBy', { who: no.map((p) => `\u2068${p.expand?.user?.name || p.expand?.user?.email || ''}\u2069`).join(', ') })
+  const main = choices.find((c) => c.key === 'reschedule')
+  const ordered = [...(main ? [main] : []), ...choices.filter((c) => c !== main)]
   return (
-    <section className="panel attn" aria-labelledby="attn-h">
-      <h2 id="attn-h">{title}</h2>
-      {!ended && rejected?.reason && <p className="attn-why"><bdi>{rejected.expand?.user?.name}</bdi>: <q dir="auto">{rejected.reason}</q></p>}
-      <div className={`choices ${ended ? 'two' : ''}`}>
-        {choices.map((c) => (
+    <section className="attn" aria-labelledby="attn-h">
+      <h2 id="attn-h"><Icon name="warn" /><span>{title}</span></h2>
+      {!ended && no.filter((p) => p.reason).map((p) => <Quote key={p.id} by={no.length > 1 ? p.expand?.user?.name : undefined}>{p.reason!}</Quote>)}
+      <div className="choices">
+        {ordered.map((c) => (
           <Tooltip key={c.key}>
             <TooltipTrigger asChild>
-              <button type="button" className={`choice ${c.key === 'cancel' ? 'danger' : ''}`} onClick={c.on} disabled={busy}>
-                <Icon name={c.key} /><b>{c.label}</b><small>{c.desc}</small>
+              <button type="button" className={`choice ${c === main ? 'btn' : `link ${c.key === 'cancel' ? 'danger' : ''}`}`} onClick={c.on} disabled={busy}>
+                {c === main && <Icon name={c.key} />}{c.label}
               </button>
             </TooltipTrigger>
-            {/* Below this width the sentence is printed in the button. */}
-            <TooltipContent sideOffset={6} className="max-[62.4375em]:hidden">{c.desc}</TooltipContent>
+            <TooltipContent sideOffset={6}>{c.desc}</TooltipContent>
           </Tooltip>
         ))}
       </div>
@@ -426,7 +435,7 @@ function MyDecision({ d }: { d: Downtime }) {
           <button className="btn" disabled={busy === 'reason' || !reason.trim()}>{t('ap.reasonSend')}</button>
         </form>
       )}
-      {me.reason && <q className="myq">{me.reason}</q>}
+      {me.reason && <Quote>{me.reason}</Quote>}
     </section>
   )
 }
@@ -478,7 +487,7 @@ function PersonRow({ p, d, onRecord }: { p: Participant; d: Downtime; onRecord?:
       <span className="pm">
         <b><bdi>{u?.name || u?.email}</bdi>{p.user === user?.id && <> <small>({t('common.you')})</small></>}</b>
         <small>{line.map((x, i) => <Fragment key={i}><span className="p-bit">{x}{i < line.length - 1 && ' ·'}</span>{' '}</Fragment>)}</small>
-        {state === 'rejected' && p.reason && <q dir="auto">{p.reason}</q>}
+        {state === 'rejected' && p.reason && <Quote>{p.reason}</Quote>}
       </span>
       {(canAct || canUndo) && (
         <span className="p-acts">
@@ -632,7 +641,7 @@ function ActivityFeed({ d, activity }: { d: Downtime; activity: Activity[] }) {
                     <span className="a-t">
                       {added.length > 1 ? t('ev.addedMany', { actor: a.expand?.actor?.name ?? t('ev.system'), n: added.length }) : describe(a)}
                       {added.length > 1 && <small>{added.map((n) => `\u2068${n}\u2069`).join(', ')}</small>}
-                      {a.text && <small dir="auto">{a.type === 'comment' ? a.text : `“${a.text}”`}</small>}
+                      {a.text && (a.type === 'comment' ? <small dir="auto">{a.text}</small> : <Quote>{a.text}</Quote>)}
                     </span>
                     <time dateTime={a.created}><Num>{f.hm(a.created)}</Num></time>
                   </li>

@@ -70,9 +70,9 @@ test('admin undoes a recorded answer and going ahead anyway', async ({ page }) =
   await page.goto('/downtimes/' + id)
   await button(page, 'Record answer').first().click()
   await button(page, 'They declined').click()
-  await expect(page.getByText(/An approver declined/)).toBeVisible()
+  await expect(page.getByRole('heading', { name: / declined$/ })).toBeVisible()
   await button(page, 'Undo answer').click()
-  await expect(page.getByText(/An approver declined/)).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: / declined$/ })).toHaveCount(0)
   await expect(page.getByText(/undid Dana Levi's recorded answer/)).toBeVisible()
   await expect.poll(() => state(page, p)).toBe('pending')
 
@@ -81,7 +81,7 @@ test('admin undoes a recorded answer and going ahead anyway', async ({ page }) =
   await page.getByRole('button', { name: /Go ahead anyway/ }).click()
   await expect(page.getByText(/An admin chose/)).toBeVisible()
   await page.locator('.tst-action').filter({ hasText: 'Undo' }).last().click()
-  await expect(page.getByText(/An approver declined/)).toBeVisible()
+  await expect(page.getByRole('heading', { name: / declined$/ })).toBeVisible()
   await expect(page.getByText(/took back going ahead anyway/)).toBeVisible()
 })
 

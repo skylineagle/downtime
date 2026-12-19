@@ -166,3 +166,29 @@ test('the comment button is always there, and leads to the field when it is empt
   await post.click()
   await expect(page.locator('.feed')).toContainText('Vendor confirmed')
 })
+
+test('a decline stands out by its words, with the reason as a quote and every way on one click away', async ({ page }) => {
+  await login(page)
+  const headers = await authHeaders(page)
+  const start = Date.now() + 5 * 86400000
+  const people = await (await page.request.get(url('users') + '?perPage=2', { headers })).json()
+  const made = await (await page.request.post(url('downtimes'), { headers, data: { name: 'Held back', status: 'draft', start: new Date(start), end: new Date(start + 3600000) } })).json()
+  const held = {
+    ...made, status: 'attention', attention_reason: 'declined',
+    expand: { downtime_participants_via_downtime: people.items.slice(0, 1).map((u: { id: string }) => ({
+      id: 'declinedperson1', downtime: made.id, user: u.id, kind: 'approve', state: 'rejected', via: 'app', reason: 'Month-end close', expand: { user: { ...u, name: 'Dana Levi' } },
+    })) },
+  }
+  await page.route('**/api/collections/downtimes/records/' + made.id + '**', (r) => r.fulfill({ json: held }))
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto('/downtimes/' + made.id)
+    const block = page.locator('.attn')
+    await expect(block.getByRole('heading')).toHaveText(/Dana Levi.* declined$/)
+    await expect(block.locator('.quote')).toHaveText('Month-end close')
+    await expect(block.getByRole('button')).toHaveText(['Reschedule', 'Go ahead anyway', 'Swap approver', 'Cancel downtime'])
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
+  }
+  await page.locator('.attn').getByRole('button', { name: 'Swap approver' }).click()
+  await expect(page.getByRole('dialog')).toContainText('Swap an approver')
+})

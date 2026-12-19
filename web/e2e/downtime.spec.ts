@@ -163,7 +163,7 @@ test('directory approver declines, explains and changes answer while informed us
   await button(user, 'Add reason').click()
   await expect(user.getByText('Backup still running').first()).toBeVisible()
   await page.reload()
-  await expect(page.getByText(/An approver declined/)).toBeVisible()
+  await expect(page.getByRole('heading', { name: / declined$/ })).toBeVisible()
   await button(user, 'Change').click()
   await button(user, 'Approve').click()
   await expect(user.getByText(/You answered: Approved/)).toBeVisible()
@@ -519,7 +519,7 @@ test('a note without a system focuses the system field, and a decline surfaces o
   const card = await frontCard(page, 'Pulse rehearsal')
   await expect(card.getByRole('button', { name: 'Go ahead anyway' })).toBeVisible()
   await card.getByRole('link', { name: 'Pulse rehearsal' }).click()
-  await expect(page.getByText(/An approver declined/)).toBeVisible()
+  await expect(page.getByRole('heading', { name: / declined$/ })).toBeVisible()
 })
 
 test('time adjustments keep the chosen duration and flag a cleared time', async ({ page }) => {
