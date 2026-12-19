@@ -84,6 +84,18 @@ export interface Participant extends RecordModel {
   expand?: { user?: User; recorded_by?: User }
 }
 
+/** An approver's emailed answer, waiting for an admin to say what it means. Admins only. */
+export interface MailReply extends RecordModel {
+  downtime: string
+  participant: string
+  from_email: string
+  subject: string
+  text: string
+  outdated: boolean
+  received_at: string
+  handled: '' | 'approved' | 'rejected' | 'dismissed' | 'superseded'
+}
+
 export interface Affected extends RecordModel {
   downtime: string
   target: string

@@ -34,6 +34,7 @@ const STR = {
     viewBtn: "View downtime details",
     services: "Affected services",
     approveNote: "The button opens a confirmation page. No login needed.",
+    replyNote: "Can't open it? Reply to this email with your answer.",
     affectedMoreOne: "1 more affected service",
     affectedMore: "{count} more affected services",
     affectedAll: "View all affected services",
@@ -103,6 +104,7 @@ const STR = {
     viewBtn: "לפרטי ההשבתה",
     services: "שירותים מושפעים",
     approveNote: "הכפתור פותח עמוד אישור. לא צריך להתחבר.",
+    replyNote: "העמוד לא נפתח? אפשר להשיב למייל הזה עם התשובה.",
     affectedMoreOne: "שירות מושפע נוסף אחד",
     affectedMore: "{count} שירותים מושפעים נוספים",
     affectedAll: "לכל השירותים המושפעים",
@@ -311,7 +313,7 @@ ${text("purpose", o.purpose)}${text("meaning", o.meaning)}
 ${affected ? `<p style="margin:22px 0 0">${label("services")} <span style="color:${mute};font-size:13px">(${rows.length})</span></p>
 <table role="presentation" dir="${dir}" width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed;font-size:14px;text-align:${align}">${affected}</table>${affectedMore}` : ""}
 ${facts ? `<div style="margin-top:14px">${facts}</div>` : ""}
-<div style="margin-top:28px;text-align:center">${action}${o.approveUrl ? note("approveNote") : ""}${o.ics ? note("icsNote") : ""}</div>
+<div style="margin-top:28px;text-align:center">${action}${o.approveUrl ? note("approveNote") : ""}${o.approveUrl && readsReplies() ? note("replyNote") : ""}${o.ics ? note("icsNote") : ""}</div>
 </td></tr></table></td></tr>
 ${o.approveUrl ? `<tr><td align="center" style="padding:18px 4px 0;font-size:13px"><a href="${esc(link)}" style="color:${mute}">${esc(t(lang, "footer"))}</a></td></tr>` : ""}
 </table></td></tr></table></body></html>`
@@ -364,13 +366,22 @@ function icsFor(d, u, method, affected) {
 
 // ---------------------------------------------------------------- sending
 
-function send(u, subject, html, ics) {
+// Set when the server reads a mailbox for answers (inbox.go).
+const readsReplies = () => !!$os.getenv("IMAP_HOST")
+
+function send(u, subject, html, ics, replyKey) {
   const meta = $app.settings().meta
   const msg = {
     from: { address: meta.senderAddress, name: settings().senderName },
     to: [{ address: u.email(), name: u.getString("name") }],
     subject,
     html,
+  }
+  // Mail programs put this id in a reply, which tells us which request it answers.
+  if (replyKey) {
+    msg.headers = { "Message-ID": `<dt.${replyKey}.${$security.randomString(12)}@${meta.senderAddress.split("@")[1] || "downtime"}>` }
+    const replyTo = $os.getenv("REPLY_TO")
+    if (replyTo && readsReplies()) msg.headers["Reply-To"] = replyTo
   }
   if (ics) msg.attachments = { "invite.ics": $textReader(ics) }
   $app.newMailClient().send(new MailerMessage(msg))
@@ -428,6 +439,10 @@ function notify(p, kind, extra) {
     p.set("token_hash", $security.sha256(token))
     o.approveUrl = settings().appUrl + "/approve/" + token
   }
+  if (isApprover && kind !== "removed" && !p.getString("reply_key")) {
+    p.set("reply_key", $security.randomString(24))
+    $app.unsafeWithoutHooks().saveNoValidate(p)
+  }
   o.heading = t(lang, key + ".heading", vars)
   o.intro = t(lang, (kind === "rescheduled" && needsAnswer ? "rescheduledApprove" : key) + ".intro", vars)
   if (extra.reason) o.quote = { label: "reason", text: extra.reason }
@@ -440,7 +455,7 @@ function notify(p, kind, extra) {
   }
   if (["cancelled", "removed", "postponed"].indexOf(kind) >= 0) ics = icsFor(extra.icsDowntime || d, u, "CANCEL", o.affected)
 
-  send(u, subject, emailHtml(o, lang), ics)
+  send(u, subject, emailHtml(o, lang), ics, isApprover ? p.getString("reply_key") : "")
   if (["invite", "resend", "rescheduled"].indexOf(kind) >= 0) {
     p.set("last_emailed", new DateTime())
     $app.unsafeWithoutHooks().saveNoValidate(p) // don't re-trigger update hooks
@@ -546,12 +561,55 @@ function setDecision(p, decision, via, recordedBy, reason) {
   p.set("decided_at", new DateTime())
   if (reason !== undefined) p.set("reason", reason || "")
   $app.unsafeWithoutHooks().save(p)
+  // Their own later answer replaces an email nobody has read yet.
+  if (via !== "manual") closeReplies(p, "superseded")
   log(d.id, recordedBy ? "recorded" : decision === "approved" ? "approved" : "declined",
     recordedBy || p.getString("user"), p.getString("user"), reason || "", { decision, via })
   recomputeStatus(d.id)
   if (decision === "rejected" && before !== "rejected" && !d.getBool("override")) {
     const who = userById(p.getString("user"))
     notifyAdmins(d, "declined", { who: who ? who.getString("name") : "" })
+  }
+}
+
+// ---------------------------------------------------------------- emailed replies
+
+// Close this person's waiting replies, up to and including one when given. A newer one that the
+// admin has not seen stays.
+function closeReplies(p, outcome, adminId, upTo) {
+  const at = new DateTime()
+  const rows = $app.findRecordsByFilter("mail_replies", "participant = {:p} && handled = ''" + (upTo ? " && created <= {:c}" : ""),
+    "", 0, 0, { p: p.id, c: upTo ? upTo.getString("created") : "" })
+  for (const r of rows) {
+    r.set("handled", outcome); r.set("handled_by", adminId || ""); r.set("handled_at", at)
+    $app.save(r) // with hooks: open browsers refresh
+  }
+}
+
+// An admin read a reply and says what it means: approved, rejected, or dismissed (not an answer).
+function handleReply(r, outcome, adminId) {
+  if (["approved", "rejected", "dismissed"].indexOf(outcome) < 0) throw new BadRequestError("Unknown action.")
+  if (r.getString("handled")) throw new BadRequestError("This reply was already handled.")
+  const p = findParticipant(r.getString("participant"))
+  if (outcome !== "dismissed") {
+    const text = r.getString("text") || r.getString("subject")
+    setDecision(p, outcome, "manual", adminId, outcome === "rejected" ? text.slice(0, 1000) : "")
+    log(r.getString("downtime"), "recorded_how", adminId, p.getString("user"), text.slice(0, 2000), { how: "email" })
+  }
+  closeReplies(p, outcome, adminId, r)
+}
+
+// Undo: the answer is pending again and the reply is back with the admins.
+function reopenReply(r, adminId) {
+  const was = r.getString("handled")
+  if (["approved", "rejected", "dismissed"].indexOf(was) < 0) throw new BadRequestError("Nothing to undo.")
+  const p = findParticipant(r.getString("participant"))
+  if (was !== "dismissed" && p.getString("via") === "manual" && p.getString("state") === was) undoDecision(p, adminId)
+  const rows = $app.findRecordsByFilter("mail_replies", "participant = {:p} && handled_at = {:at}", "", 0, 0,
+    { p: p.id, at: r.getString("handled_at") })
+  for (const x of rows) {
+    x.set("handled", ""); x.set("handled_by", ""); x.set("handled_at", "")
+    $app.save(x)
   }
 }
 
@@ -582,6 +640,8 @@ function resetApprovals(d) {
     if (p.getString("kind") === "approve") {
       p.set("state", "pending"); p.set("via", ""); p.set("recorded_by", ""); p.set("decided_at", ""); p.set("reason", "")
       p.set("token_hash", "")
+      p.set("reply_key", "") // a reply to the old request is then marked as outdated
+      closeReplies(p, "superseded")
       $app.unsafeWithoutHooks().saveNoValidate(p)
     }
     const sent = $app.findRecordsByFilter("reminders_sent", "participant = {:p}", "", 0, 0, { p: p.id })
@@ -640,5 +700,5 @@ const isAdmin = (e) => !!e.auth && e.auth.getString("role") === "admin"
 
 module.exports = {
   settings, prefs, toDate, notify, notifyAll, notifyAdmins, log, recomputeStatus, setDecision,
-  undoDecision, resetApprovals, participantByToken, findParticipant, findDowntime, adminOnly, addReason, approvalView, isAdmin, userById, OPEN, windowEnded,
+  undoDecision, resetApprovals, participantByToken, findParticipant, findDowntime, adminOnly, addReason, approvalView, handleReply, reopenReply, isAdmin, userById, OPEN, windowEnded,
 }

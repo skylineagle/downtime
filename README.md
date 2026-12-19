@@ -47,6 +47,7 @@ make dev
 | PocketBase dashboard | `http://<tailscale-ip>:5173/_/` | `admin@dev.local` / `devpassword123` |
 
 - The mock directory stands in for AD/Outlook. Users: `nperetz`, `dlevi`, `okatz`, `ymizrahi`, `mcohen`, `afriedman` (all `@corp.local`). Groups: "IT Infra Managers", "Network Team".
+- Mailpit can't reply. `make reply TEXT="Yes, go ahead"` answers the newest approval email as its recipient; add `FROM=dana.levi@corp.local` to pick whose. The card shows up within 30 seconds.
 - Noa Peretz is made an app admin. To pick someone else: `DEV_ADMIN_EMAIL=dana.levi@corp.local make dev`.
 - SMTP, the superuser and the app URL are set up by `server/dev.go` from `DEV_*` variables. These are dev only; production never sets them.
 - Localhost only, without Tailscale: `make dev-server` and `make dev-web`.
@@ -189,6 +190,27 @@ Checks after setup:
 - Plan a test downtime with yourself as approver. The invite arrives with an **`invite.ics`** attachment. Opening it adds the downtime to your Outlook calendar, and later changes or cancellations update that same calendar entry.
 - If mail lands in Junk, ask the Exchange admin to allow the sender address, or add it to safe senders through policy.
 - If emails don't arrive, check `docker compose logs downtime` for SMTP errors. Most problems are a relay connector that doesn't include the host IP, or a sender address the account may not send as.
+
+### Answers by email (IMAP)
+
+Approvers outside your network can't open the approval page, so they can answer by replying to the email. Downtime reads the mailbox those replies land in and shows each one to admins as a **Needs you** card, with the text and three choices: they approve, they decline, or it isn't an answer. An email never decides anything by itself. Recorded answers can be undone.
+
+Set these in `.env` and restart. Without `IMAP_HOST`, nothing is read and the emails don't mention replying.
+
+| Variable | What it is |
+|---|---|
+| `IMAP_HOST` | The mail server, e.g. `mail.corp.local`. |
+| `IMAP_USER` / `IMAP_PASSWORD` | Login for the mailbox. |
+| `IMAP_SECURITY` | `tls` (default, port 993), `starttls` or `none` (port 143). |
+| `IMAP_PORT`, `IMAP_FOLDER` | Only if they differ from the defaults (`INBOX`). |
+| `IMAP_CA_FILE` | Internal root CA in PEM format. `IMAP_INSECURE_SKIP_VERIFY=true` skips the check; testing only. |
+| `REPLY_TO` | Address replies should go to, when it isn't the sender address. |
+
+- The address must accept mail **from outside** the organization, and the mailbox must allow IMAP with a username and password. On-prem Exchange has the IMAP4 service turned off by default. Exchange Online only accepts OAuth for IMAP, which isn't supported.
+- The mailbox is checked every 30 seconds and opened read-only: nothing is marked as read, moved or deleted.
+- A reply is matched by the email it answers, the approval link it quotes, or its sender. Out-of-office messages and bounces are skipped. Mail that fits no open request stays in the mailbox and is noted in the dashboard's **Logs**, so someone should still look there now and then.
+- Sender addresses can be faked. The card shows the address when it isn't the approver's own; check with the person when an answer looks odd.
+
 
 ### 7. Active Directory and Outlook groups
 

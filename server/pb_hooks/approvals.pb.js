@@ -71,6 +71,18 @@ routerAdd("POST", "/api/participants/{id}/record", (e) => {
   return e.json(200, p)
 }, $apis.requireAuth("users"))
 
+// An admin says what an emailed reply means, or takes that back ("reopen").
+routerAdd("POST", "/api/replies/{id}/handle", (e) => {
+  const lib = require(`${__hooks}/lib.js`)
+  lib.adminOnly(e)
+  let r
+  try { r = $app.findRecordById("mail_replies", e.request.pathValue("id")) } catch (_) { throw new NotFoundError("") }
+  const action = e.requestInfo().body.action
+  if (action === "reopen") lib.reopenReply(r, e.auth.id)
+  else lib.handleReply(r, action, e.auth.id)
+  return e.noContent(204)
+}, $apis.requireAuth("users"))
+
 // Re-send emails (default: approvers who haven't answered).
 routerAdd("POST", "/api/downtimes/{id}/resend", (e) => {
   const lib = require(`${__hooks}/lib.js`)
