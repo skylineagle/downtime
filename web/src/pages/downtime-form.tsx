@@ -1,10 +1,4 @@
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
-import { celebrate } from '@/lib/celebrate'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, ArrowLeft, ArrowRight, Check, Loader2, Mail, Plus, Sparkles, Trash2, Undo2, UserRoundPen } from 'lucide-react'
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { toast } from '@yusufceng1z/ding-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
@@ -173,14 +167,6 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
     members.length > 0 && members.every((m) => list.some((p) => normalizeEmail(p.email) === normalizeEmail(m.email))) || list.some((p) => p.group === gName)
 
   const minutes = timesTyped ? Math.round((end.getTime() - start.getTime()) / 60000) : 0
-  const visibleSuggestions = suggestions.filter((s) => {
-    const g = groups.find((x) => x.id === s.groupId)
-    if (!g) return false
-    const list = s.kind === 'approve' ? approvers : informed
-    return !(g.expand?.members ?? []).every((m) => list.some((p) => normalizeEmail(p.email) === normalizeEmail(m.email)))
-  })
-
-  const minutes = start && end ? Math.round((end.getTime() - start.getTime()) / 60000) : 0
   const quick = (m: number | 'night') => {
     setEndDraft(null)
     if (m === 'night') {
@@ -195,7 +181,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
     } else setEnd(new Date(start.getTime() + m * 60000))
   }
   const night = start.getHours() === 22 && start.getMinutes() === 0 && end.getHours() === 6 && end.getMinutes() === 0 && minutes > 0 && minutes < 1440
-  
+
   const filled = rows.filter((r) => r.target.trim())
   const needsTarget = (row: AffectedRow) => !!row.note.trim() && !row.target.trim()
   const errors = {
@@ -219,15 +205,6 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   const transition = (to: { step: Step; kind: 'heading' | 'error' }) => {
     focusNext.current = to
     setAttempt((n) => n + 1) // a second failed try on the same step must focus again
-  const impactError = rows.some(needsTarget) ? 'form.needTarget'
-    : filled.some((r) => !r.severity) ? 'form.needSeverity' : undefined
-  const errors = [nameError, scheduleError, impactError]
-  const invalid = (index: number) => checked.includes(index) && !!errors[index]
-
-  function showError(index: number) {
-    setChecked((previous) => previous.includes(index) ? previous : [...previous, index])
-    if (!editing) setStep(index)
-    requestAnimationFrame(() => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus())
   }
   useLayoutEffect(() => {
     const to = focusNext.current
@@ -367,9 +344,6 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
     else toast.success(editing && !asDraft ? t('common.saved') : t('form.drafted'))
   }
 
-  const isDraft = !editing || existing?.status === 'draft'
-  const targetName = (tid: string) => targets.find((x) => x.id === tid)?.name ?? ''
-
   function submit(e: FormEvent) {
     e.preventDefault()
     if (saving) return
@@ -438,27 +412,6 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
         <div className={`f ${timesBad && timesTyped ? 'bad' : ''}`}>
           <label htmlFor="starts">{t('form.starts')}</label>
           <DateTimeField id="starts" label={t('form.starts')} value={start} onChange={setStartKeep} draft={startDraft} onDraft={setStartDraft} describedBy={startDraft ? 'time-error' : undefined} />
-  const schedule = (
-    <section className="space-y-4 rounded-3xl border bg-card p-4 sm:p-6">
-      <div className="flex items-center justify-between gap-2">
-        {heading(1, 'focus.schedule')}
-        <span className="text-xs text-muted-foreground">{Intl.DateTimeFormat().resolvedOptions().timeZone.replaceAll('_', ' ')}</span>
-      </div>
-      <div className="schedule-fields grid items-center gap-2 sm:grid-cols-[1fr_auto_1fr]">
-        <div className="min-w-0 space-y-2 rounded-2xl bg-muted/60 p-3">
-          <Label className="font-bold" htmlFor="starts">{t('form.starts')}</Label>
-          <DateTimeField
-            id="starts" label={t('form.starts')} empty={missing.start}
-            onClear={() => setMissing({ ...missing, start: true })}
-            invalid={invalid(1) && (!start || missing.start)}
-            value={start}
-            onChange={(s) => {
-              setMissing({ start: false, end: false })
-              const len = start && end ? end.getTime() - start.getTime() : 2 * 3600_000
-              setStart(s)
-              setEnd(new Date(s.getTime() + Math.max(len, 15 * 60000)))
-            }}
-          />
         </div>
         <div className={`f ${timesBad && timesTyped ? 'bad' : ''}`}>
           <label htmlFor="ends">{t('form.ends')}</label>
@@ -488,15 +441,6 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
           <input id="rollback" className="mini" type="number" min={0} step={5} inputMode="numeric" aria-label={t('form.rollbackCustom')}
             placeholder={t('x.other')} value={ROLLBACK.includes(rollback) ? '' : rollback}
             onChange={(e) => setRollback(Math.max(0, Math.round(Number(e.target.value) || 0)))} />
-            ))}
-          </div>
-          <span className="inline-flex items-center gap-1.5 text-xs max-sm:ms-auto">
-            <Input id="rollback" type="number" inputMode="numeric" min={0} step={5} aria-describedby="rollback-hint rollback-note"
-              aria-label={t('form.rollbackCustom')} className="w-24 text-center"
-              value={rollback || ''} placeholder="0"
-              onChange={(e) => setRollback(Math.max(0, Math.round(Number(e.target.value) || 0)))} />
-            <span className="text-muted-foreground">{t('form.minutes')}</span>
-          </span>
         </div>
         <p className={`hint ${rollback > minutes && minutes > 0 ? 'warn' : ''}`} aria-live="polite">
           {rollback > minutes && minutes > 0 ? t('form.rollbackTooLong')
