@@ -1,3 +1,5 @@
+import { iconButton, segmentedControl, pageHeading } from '@/components/ui/control-styles'
+import { Button } from '@/components/ui/button'
 import { addDays, addMilliseconds, addMonths, addWeeks, isSameDay, startOfDay, startOfMonth, startOfWeek } from 'date-fns'
 import FullCalendar from '@fullcalendar/react'
 import dayGrid from '@fullcalendar/daygrid'
@@ -8,7 +10,6 @@ import { LoadError, Num, SevDot } from '@/components/bits'
 import { useFormat, useI18n } from '@/lib/i18n'
 import { affected, type Downtime } from '@/lib/pb'
 import { useDowntimes, useSeverities } from '@/lib/queries'
-import './calendar.css'
 
 type View = 'week' | 'month'
 const VIEW_KEY = 'downtime.calendar.view'
@@ -39,10 +40,23 @@ function Ev({ d, on }: { d: Downtime; on?: Date }) {
   const label = [d.name, f.range(d.start, d.end), f.status(d.status), f.severity(top)].filter(Boolean).join(', ')
   return (
     <span className="evw" style={{ '--c': sevColor(d) } as CSSProperties}>
-      <Link to={`/downtimes/${d.id}`} className={`ev st-${d.status}`} title={d.name} aria-label={label}>
+      <Link to={`/downtimes/${d.id}`} className={`ev block text-[0.78125rem] leading-[1.35] py-[0.1875rem] px-1.5 rounded-[0.25rem] bg-(--soft)
+        [border-inline-start:0.1875rem_solid_var(--c)] whitespace-nowrap overflow-hidden text-ellipsis
+        [transition:background_0.15s] text-(--ink) hover:bg-(--hover)! [&_bdi]:text-(--mute)
+        [&.st-draft:not(:focus-visible)]:[background:none]
+        [&.st-draft:not(:focus-visible)]:[outline:1px_dashed_var(--mute)]
+        [&.st-draft:not(:focus-visible)]:[outline-offset:-1px] [&.st-cancelled]:text-(--mute)
+        [&.st-finished]:text-(--mute) focus-visible:[outline-offset:-2px] [&.st-attention]:text-(--acc)
+        [.daylist_&]:text-[0.9375rem] [.daylist_&]:py-[0.5625rem] [.daylist_&]:px-3 [.daylist_&]:mb-1.5
+        [.daylist_&]:whitespace-normal [.daylist_&]:bg-(--panel) [.daylist_&]:border [.daylist_&]:border-(--line)
+        [.daylist_&]:[border-inline-start:0.1875rem_solid_var(--c)] [.week_&]:text-[0.9375rem] [.week_&]:py-[0.5625rem]
+        [.week_&]:px-3 [.week_&]:mb-1.5 [.week_&]:whitespace-normal [.week_&]:bg-(--panel) [.week_&]:border
+        [.week_&]:border-(--line) [.week_&]:[border-inline-start:0.1875rem_solid_var(--c)] [.daylist_&_small]:block
+        [.daylist_&_small]:text-[0.8125rem] [.daylist_&_small]:mt-[2px] [.week_&_small]:block
+        [.week_&_small]:text-[0.8125rem] [.week_&_small]:mt-[2px] st-${d.status}`} title={d.name} aria-label={label}>
         {on ? (oneDay ? <Num>{f.hm(d.start)}–{f.hm(d.end)}</Num> : <span className="ev-span">{f.range(d.start, d.end)}</span>) : <Num>{f.hm(d.start)}</Num>}{' '}
-        <span className="ev-n">{d.name}</span>
-        {on && <small className="muted">{[continued && t('cal.continues', { day: f.day(d.start) }), f.status(d.status), systems].filter(Boolean).join(' · ')}</small>}
+        <span className="ev-n [.ev.st-cancelled_&]:line-through [:is(.daylist,.week)_&]:font-[600]">{d.name}</span>
+        {on && <small className="muted text-(--mute)">{[continued && t('cal.continues', { day: f.day(d.start) }), f.status(d.status), systems].filter(Boolean).join(' · ')}</small>}
       </Link>
     </span>
   )
@@ -97,15 +111,22 @@ export default function CalendarPage() {
 
   return (
     <div className="page cal">
-      <header className="pagehead"><h1>{t('cal.title')}</h1></header>
-      <div className="calbar">
-        <div className="mnav">
-          <button type="button" className="icon" onClick={() => step(-1)} aria-label={t(month ? 'cal.prevMonth' : 'cal.prev')}><span aria-hidden="true">‹</span></button>
-          <button type="button" className="icon" onClick={() => step(1)} aria-label={t(month ? 'cal.nextMonth' : 'cal.next')}><span aria-hidden="true">›</span></button>
-          <b className="cal-l" aria-live="polite">{label}</b>
-          <button type="button" className="btn sm" onClick={today}>{t('cal.today')}</button>
+      <header className={pageHeading}><h1>{t('cal.title')}</h1></header>
+      <div className="calbar flex justify-between items-center flex-wrap gap-3 mb-4 [@media(max-width:43.75em)]:flex-col-reverse
+        [@media(max-width:43.75em)]:items-stretch [@media(max-width:43.75em)]:[&_.seg]:flex
+        [@media(max-width:43.75em)]:[&_.seg_button]:flex-1 [@media(max-width:43.75em)]:[&_.seg_button]:justify-center">
+        <div className="mnav flex items-center gap-1 [&_.icon]:border [&_.icon]:border-(--line2) [@media(max-width:43.75em)]:grid
+          [@media(max-width:43.75em)]:grid-cols-[auto_1fr_auto_auto] [@media(max-width:43.75em)]:gap-1.5
+          [@media(max-width:43.75em)]:[&_.prev]:[grid-column:1] [@media(max-width:43.75em)]:[&_.prev]:[grid-row:1]
+          [@media(max-width:43.75em)]:[&_.next]:[grid-column:3] [@media(max-width:43.75em)]:[&_.next]:[grid-row:1]">
+          <button type="button" className={iconButton} onClick={() => step(-1)} aria-label={t(month ? 'cal.prevMonth' : 'cal.prev')}><span aria-hidden="true">‹</span></button>
+          <button type="button" className={iconButton} onClick={() => step(1)} aria-label={t(month ? 'cal.nextMonth' : 'cal.next')}><span aria-hidden="true">›</span></button>
+          <b className="cal-l font-[600] text-[1.0625rem] [margin-inline:0.625rem_0.75rem] [@media(max-width:43.75em)]:text-center
+            [@media(max-width:43.75em)]:text-[1rem] [@media(max-width:43.75em)]:m-0
+            [@media(max-width:43.75em)]:[grid-column:2] [@media(max-width:43.75em)]:[grid-row:1]" aria-live="polite">{label}</b>
+          <Button type="button" size="sm" onClick={today}>{t('cal.today')}</Button>
         </div>
-        <div className="seg" role="group">
+        <div className={segmentedControl} role="group">
           {(['month', 'week'] as const).map((v) => (
             <button key={v} type="button" aria-pressed={view === v} className={view === v ? 'on' : ''} onClick={() => setView(v)}>
               {t(v === 'week' ? 'cal.viewWeek' : 'cal.viewMonth')}
@@ -116,7 +137,7 @@ export default function CalendarPage() {
 
       <LoadError q={downtimes} />
       {overlaps.length > 0 && (
-        <p className="ovl-note">
+        <p className="ovl-note text-[0.875rem] text-(--acc) mb-3 [&::before]:content-['⚠_']">
           {t(month ? 'cal.overlapsMonth' : 'cal.overlaps')}: {overlaps.map((o, i) => <span key={i}>{i > 0 && '; '}<span>{o}</span></span>)}
         </p>
       )}
@@ -144,33 +165,36 @@ export default function CalendarPage() {
               eventContent={({ event }) => <Ev d={event.extendedProps.d} />}
             />
           </div>
-          <section className="daylist" aria-live="polite">
-            <h2 className="sec-h">{f.day(day)}</h2>
-            {dayList.length ? dayList.map((d) => <Ev key={d.id} d={d} on={day} />) : known && <p className="muted">{t('cal.emptyDay')}</p>}
+          <section className="daylist mt-5" aria-live="polite">
+            <h2 className="sec-h [font:600_0.9375rem/1.4_var(--sans)] text-(--ink) [margin:0_0_0.75rem]">{f.day(day)}</h2>
+            {dayList.length ? dayList.map((d) => <Ev key={d.id} d={d} on={day} />) : known && <p className="muted text-(--mute)">{t('cal.emptyDay')}</p>}
           </section>
-          {known && !anyInRange && <p className="cal-empty muted">{t('cal.emptyMonth')}</p>}
+          {known && !anyInRange && <p className="cal-empty mt-4 text-center muted text-(--mute)">{t('cal.emptyMonth')}</p>}
         </>
       ) : (
         <>
-          <ol className="week">
+          <ol className="week [border-top:1px_solid_var(--line)] [&>li]:grid [&>li]:grid-cols-[8em_1fr] [&>li]:gap-4 [&>li]:py-3
+            [&>li]:px-0 [&>li]:[border-bottom:1px_solid_var(--line)] [&>li]:[align-items:start]
+            [@media(max-width:43.75em)]:[&>li]:grid-cols-[1fr] [@media(max-width:43.75em)]:[&>li]:gap-1">
             {Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)).map((wd) => {
               const list = runsOn(wd)
               return (
                 <li key={wd.toISOString()} className={isSameDay(wd, now) ? 'today' : ''}>
-                  <span className="wdl"><b>{f.date(wd, 'EEE')}</b> <Num>{f.date(wd, 'd MMM')}</Num></span>
-                  <div>{list.length ? list.map((d) => <Ev key={d.id} d={d} on={wd} />) : <span className="none">—</span>}</div>
+                  <span className="wdl [.week_&]:pt-2 [.week_&]:text-[0.9375rem] [.week_&_b]:font-[600] [.week_&_.num]:text-(--mute)
+                    [.week>li.today_&_b]:text-(--acc) [@media(max-width:43.75em)]:[.week_&]:pt-0"><b>{f.date(wd, 'EEE')}</b> <Num>{f.date(wd, 'd MMM')}</Num></span>
+                  <div>{list.length ? list.map((d) => <Ev key={d.id} d={d} on={wd} />) : <span className="none [.week_&]:text-(--mute) [.week_&]:block [.week_&]:pt-2 [@media(max-width:43.75em)]:[.week_&]:hidden">—</span>}</div>
                 </li>
               )
             })}
           </ol>
-          {known && !anyInRange && <p className="cal-empty muted">{t('cal.empty')}</p>}
+          {known && !anyInRange && <p className="cal-empty mt-4 text-center muted text-(--mute)">{t('cal.empty')}</p>}
         </>
       )}
 
-      <div className="legend">
+      <div className="legend flex flex-wrap gap-4 mt-5 text-[0.8125rem] text-(--mute) [&_span]:inline-flex [&_span]:items-center [&_span]:gap-1.5">
         {severities.map((s) => <span key={s.id}><SevDot color={s.color} /> {f.severity(s)}</span>)}
-        <span className="lg-d">{f.status('draft')}</span>
-        <span className="lg-c">{f.status('cancelled')}</span>
+        <span className="lg-d [&::before]:content-[''] [&::before]:w-3.5 [&::before]:h-2.5 [&::before]:[outline:1px_dashed_var(--mute)] [&::before]:rounded-[2px]">{f.status('draft')}</span>
+        <span className="lg-c line-through">{f.status('cancelled')}</span>
       </div>
     </div>
   )

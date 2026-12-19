@@ -1,9 +1,9 @@
+import { textButton } from '@/components/ui/control-styles'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { initials, Menu } from '@/components/bits'
 import { isAdmin, logout, updateMe, useUser } from '@/lib/auth'
 import { useI18n, type MessageKey } from '@/lib/i18n'
-import './app-shell.css'
 
 const THEME_KEY = 'downtime.theme'
 
@@ -60,7 +60,7 @@ export function useSwitchLang() {
   }
 }
 
-export function LanguageButton({ className = 'link sm' }: { className?: string }) {
+export function LanguageButton({ className = `${textButton} sm` }: { className?: string }) {
   const { lang } = useI18n()
   const sw = useSwitchLang()
   return (
@@ -134,11 +134,48 @@ export function AppShell({ children }: { children: ReactNode }) {
   const onDowntime = loc.pathname.startsWith('/downtimes')
 
   return (
-    <div className="app-shell">
-      <header ref={barRef} className="shell-bar">
-        <div className="shell-in">
-          <Link to="/" className="shell-brand"><Logo className="shell-logo" /></Link>
-          <nav className="switchboard" aria-label={t('app')}>
+    <div className="app-shell [&>main]:pt-10
+      [@media(max-width:61.25em)]:[&>main]:[padding-block:1.875rem_calc(6.875rem_+_env(safe-area-inset-bottom))]
+      overflow-x-clip
+      [@media(max-width:61.25em)]:[&>main:has(.wiz-page)]:[padding-block:0.875rem_calc(0.875rem_+_env(safe-area-inset-bottom))]
+      [@media(min-height:31.25em)]:[&:has(.wiz-page)]:h-[100dvh] [@media(min-height:31.25em)]:[&:has(.wiz-page)]:flex
+      [@media(min-height:31.25em)]:[&:has(.wiz-page)]:flex-col
+      [@media(min-height:31.25em)]:[&:has(.wiz-page)>header]:flex-none
+      [@media(min-height:31.25em)]:[&>main:has(.wiz-page)]:flex-1
+      [@media(min-height:31.25em)]:[&>main:has(.wiz-page)]:min-h-0
+      [@media(min-height:31.25em)]:[&>main:has(.wiz-page)]:w-full
+      [@media(min-height:31.25em)]:[&>main:has(.wiz-page)]:flex
+      [@media(min-height:31.25em)]:[&>main:has(.wiz-page)]:flex-col
+      [@media(min-width:61.3125em)]:[&>main:has(.wiz-page)]:[padding-block:clamp(0.75rem,_3.5vh,_2.5rem)_1.5rem]">
+      <header ref={barRef} className="shell-bar sticky top-0 z-[20] [&::before]:content-[''] [&::before]:absolute [&::before]:inset-0
+        [&::before]:pointer-events-none [&::before]:[background:color-mix(in_srgb,_var(--bg)_86%,_transparent)]
+        [&::before]:[-webkit-backdrop-filter:blur(0.875rem)_saturate(1.4)]
+        [&::before]:[backdrop-filter:blur(0.875rem)_saturate(1.4)]
+        [&::before]:[box-shadow:0_1px_0_var(--line),_0_0.5rem_1.25rem_-1.125rem_#1812084d] [&::before]:opacity-[0]
+        [.dark_&::before]:[box-shadow:0_1px_0_var(--line),_0_0.5rem_1.25rem_-1rem_#000c]
+        [&[data-stuck]::before]:opacity-[1]
+        [@media(prefers-reduced-motion:no-preference)]:[&_a]:[transition:background-color_150ms,_color_150ms,_box-shadow_150ms]
+        [@media(prefers-reduced-motion:no-preference)]:[&::before]:[transition:opacity_200ms_var(--ease-enter)]
+        [@media(max-width:61.25em)]:relative [@media(max-width:61.25em)]:[&::before]:hidden">
+        <div className="shell-in relative grid grid-cols-[1fr_auto_1fr] items-center gap-[0.9375rem] [max-width:var(--shell-w)] m-auto
+          py-0 px-9 [height:var(--shell-h)] [@media(max-width:61.25em)]:flex [@media(max-width:61.25em)]:justify-between
+          [@media(max-width:61.25em)]:[padding:0.875rem_1.125rem_0] [@media(max-width:61.25em)]:h-auto
+          [@media(max-width:61.25em)]:gap-2">
+          <Link to="/" className="shell-brand [justify-self:start] text-[1.25rem] font-[650] tracking-[-0.015em] leading-[1] [@media(max-width:61.25em)]:text-[1.125rem]"><Logo className="shell-logo [&_svg]:w-8 [&_svg]:h-8 [&_svg]:[margin-inline:-0.375rem_-0.25em]" /></Link>
+          <nav className="switchboard flex p-1 bg-(--soft) rounded-(--pill) [&_a]:flex [&_a]:items-center [&_a]:whitespace-nowrap
+            [&_a]:justify-center [&_a]:min-h-9.5 [&_a]:px-[1.0625rem] [&_a]:text-(--mute) [&_a]:font-[500]
+            [&_a]:rounded-(--pill) [&_a:hover]:text-(--ink) [&_a:hover]:bg-(--hover) [&_a[aria-current]]:text-(--ink)
+            [&_a[aria-current]]:bg-(--panel) [&_a[aria-current]]:font-[650]
+            [&_a[aria-current]]:[box-shadow:0_1px_0.25rem_#18120818] [@media(max-width:61.25em)]:fixed
+            [@media(max-width:61.25em)]:[inset-inline:0]
+            [@media(max-width:61.25em)]:[bottom:calc(0.875rem_+_env(safe-area-inset-bottom))]
+            [@media(max-width:61.25em)]:m-auto [@media(max-width:61.25em)]:[width:min(94%,_31.25rem)]
+            [@media(max-width:61.25em)]:border [@media(max-width:61.25em)]:border-(--line2)
+            [@media(max-width:61.25em)]:[box-shadow:0_0.1875rem_0.875rem_#0001] [@media(max-width:61.25em)]:[&_a]:flex-1
+            [@media(max-width:61.25em)]:[&_a]:min-h-8.5 [@media(max-width:61.25em)]:[&_a]:px-[0.25rem]
+            [@media(max-width:61.25em)]:[&_a]:text-[0.875rem] [@media(max-width:22.8125em)]:[&_a]:text-[0.8125rem]
+            [@media(max-width:22.8125em)]:[&_a]:[padding-inline:2px]
+            [@media(max-width:61.25em)]:[.app-shell:has(.wiz-page)_&]:hidden" aria-label={t('app')}>
             {NAV.filter((n) => !n.admin || admin).map(({ to, key }) => {
               const current = loc.pathname === to || (to === '/' ? onDowntime : loc.pathname.startsWith(to + '/'))
               return (
@@ -148,10 +185,13 @@ export function AppShell({ children }: { children: ReactNode }) {
               )
             })}
           </nav>
-          <div className="shell-account">
-            {user?.role === 'viewer' && <span className="shell-viewer">{t('role.viewerBadge')}</span>}
+          <div className="shell-account flex items-center whitespace-nowrap [justify-self:end] gap-5 [@media(max-width:61.25em)]:gap-2.5">
+            {user?.role === 'viewer' && <span className="shell-viewer py-1 px-[0.5625rem] rounded-[0.375rem] bg-(--soft) text-(--mute) text-[0.9375rem]
+              [@media(max-width:61.25em)]:text-[0.75rem] [@media(max-width:22.8125em)]:whitespace-normal">{t('role.viewerBadge')}</span>}
             {admin && (
-              <Link to="/downtimes/new" className="shell-plan" aria-label={t('nav.plan')}>
+              <Link to="/downtimes/new" className="shell-plan flex items-center whitespace-nowrap gap-2 justify-center h-[2.4375rem] px-[1rem] rounded-(--r)
+                bg-(--btn) text-(--btn-ink) font-[600] hover:bg-(--ink2) [@media(max-width:61.25em)]:w-9
+                [@media(max-width:61.25em)]:h-9 [@media(max-width:61.25em)]:p-0 [@media(max-width:61.25em)]:[&_span]:hidden" aria-label={t('nav.plan')}>
                 <ShellIcon name="plan" />
                 <span>{t('nav.plan')}</span>
               </Link>
@@ -159,7 +199,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Menu
               header={<>{user?.name}<small><bdi dir="ltr">{user?.email}</bdi> · {user ? t(`role.${user.role}`) : ''}</small></>}
               trigger={
-                <button type="button" className="avatar" aria-label={user?.name || t('nav.settings')}>
+                <button type="button" className="avatar w-8.5 h-8.5 rounded-[50%] bg-(--soft) border border-(--line) text-[0.8125rem] font-[600] text-(--ink2)
+                  grid place-items-center hover:border-(--mute) [.shell-account_&]:w-9 [.shell-account_&]:h-9
+                  [.shell-account_&]:text-[0.875rem] [.shell-account_&]:font-[650] [.shell-account_&]:text-(--ink)
+                  [.shell-account_&[aria-expanded=true]]:bg-(--hover)
+                  [@media(prefers-reduced-motion:no-preference)]:[.shell-bar_&]:[transition:background-color_150ms,_color_150ms,_box-shadow_150ms]" aria-label={user?.name || t('nav.settings')}>
                   {initials(user?.name)}
                 </button>
               }
@@ -173,7 +217,13 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
-      <main key={loc.pathname} className="frame view enter">{children}</main>
+      <main key={loc.pathname} className="frame max-w-[55rem] my-0 mx-auto [padding:0_2rem_7.5rem]
+        [@media(max-width:47.5em)]:[padding:0_1.125rem_6.875rem]
+        [@media(min-width:61.25em)]:[&:has(.home-two)]:[max-width:calc(var(--shell-w)_-_0.5rem)]
+        [&:has(.detail-page)]:[max-width:calc(var(--shell-w)_-_0.5rem)] [&:has(.detail-page)]:pt-3
+        [&:has(.detail-page)]:pb-10 [@media(max-width:61.25em)]:[&:has(.detail-page)]:pt-2
+        [@media(max-width:61.25em)]:[&:has(.detail-page)]:[padding-bottom:calc(6rem_+_env(safe-area-inset-bottom))]
+        [&:has(.wiz-page)]:max-w-[65rem] view enter [animation:dt-enter_var(--t-page)_var(--ease-enter)]">{children}</main>
     </div>
   )
 }

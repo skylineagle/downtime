@@ -1,3 +1,6 @@
+import { textButton, iconButton } from '@/components/ui/control-styles'
+import { Input } from '@/components/ui/input'
+import { Button } from '@/components/ui/button'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from '@yusufceng1z/ding-react'
 import { AnimatePresence, motion, useIsPresent, usePresenceData, useReducedMotion, type Variants } from 'motion/react'
@@ -13,7 +16,6 @@ import { errorText } from '@/lib/errors'
 import { useI18n } from '@/lib/i18n'
 import { approvers, participants, windowEnded, type Downtime, type MailReply, type Participant } from '@/lib/pb'
 import { addReason, decide, handleReply, undoDecision, useMailReplies } from '@/lib/queries'
-import './needs-you.css'
 
 // p: my own pending approval. mail: an approver's emailed answer for an admin to read. Neither: an admin decision.
 type Item = { key: string; d: Downtime; p?: Participant; mail?: { from: Participant; replies: MailReply[] } }
@@ -247,22 +249,31 @@ export function NeedsYou({ data, now }: { data: Downtime[]; now: number }) {
   const shown = Array.from({ length: Math.min(DEPTH, total) }, (_, i) => items[(index + i) % total])
 
   return (
-    <section className="needs" aria-labelledby="needs-h">
-      <div className="deck-h">
-        <h2 className="sec-h" id="needs-h">{t('x.needsYou')} {total > 0 && <span className="count">{total}</span>}</h2>
+    <section className="needs mt-8 [container:needs_/_inline-size]" aria-labelledby="needs-h">
+      <div className="deck-h flex items-center justify-between gap-4 min-h-8.5 mb-2 [&_.sec-h]:m-0">
+        <h2 className="sec-h [font:600_0.9375rem/1.4_var(--sans)] text-(--ink) [margin:0_0_0.75rem]" id="needs-h">{t('x.needsYou')} {total > 0 && <span className="count font-[500] text-(--mute) tabular-nums ms-1 [.sec-h_&]:text-(--mute) [.sec-h_&]:font-[500] [.sec-h_&]:ms-1">{total}</span>}</h2>
         {total > 1 && (
-          <div className="deck-nav">
-            <button type="button" className="icon" aria-label={t('deck.prev')} onClick={() => step(-1)}><span aria-hidden="true">‹</span></button>
+          <div className="deck-nav flex items-center gap-[2px] text-[0.875rem] text-(--mute) [&_.icon]:text-[1.375rem]
+            [&_.icon]:leading-[1] [&_.icon]:text-(--ink2) [&_.num]:min-w-[4.5em] [&_.num]:text-center">
+            <button type="button" className={iconButton} aria-label={t('deck.prev')} onClick={() => step(-1)}><span aria-hidden="true">‹</span></button>
             <span className="num" role="status">{t('deck.pos', { n: index + 1, total })}</span>
-            <button type="button" className="icon" aria-label={t('deck.next')} onClick={() => step(1)}><span aria-hidden="true">›</span></button>
+            <button type="button" className={iconButton} aria-label={t('deck.next')} onClick={() => step(1)}><span aria-hidden="true">›</span></button>
           </div>
         )}
       </div>
-      <div className="deck-box" style={{ height }}>
-        <ul className="deck" ref={deck} style={{ paddingBottom: Math.max(0, Math.min(total, DEPTH) - 1) * PEEK }}>
+      <div className="deck-box [transition:height_0.26s_var(--ease-enter)]" style={{ height }}>
+        <ul className="deck grid [&>*]:[grid-area:1_/_1] [&>*]:min-w-0 [&_.need-k]:block [&_.need-name]:text-[1.1875rem]
+          [&_.need-name]:leading-[1.35] [&_.need-name]:[align-self:start] [&_.need-name]:[display:-webkit-box]
+          [&_.need-name]:[-webkit-box-orient:vertical] [&_.need-name]:[-webkit-line-clamp:2]
+          [&_.need-name]:overflow-hidden [&_.need-m]:[display:-webkit-box] [&_.need-m]:[-webkit-box-orient:vertical]
+          [&_.need-m]:[-webkit-line-clamp:2] [&_.need-m]:overflow-hidden [&_.need-m]:wrap-anywhere [&_.need-act]:gap-2.5
+          [&_.need-act]:flex-nowrap [@media(hover:none)]:[&_.need-act]:[align-items:start]
+          [@container_needs_(max-width:38.75rem)]:[&_.need-act]:justify-start" ref={deck} style={{ paddingBottom: Math.max(0, Math.min(total, DEPTH) - 1) * PEEK }}>
           <AnimatePresence initial={false} custom={{ move: last, outcome } satisfies Deal}>
             {total === 0 && (
-              <motion.li key="clear" className="allclear" tabIndex={-1} data-front="" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
+              <motion.li key="clear" className="allclear text-(--mute) py-4 px-5 [border:1px_dashed_var(--line2)] rounded-(--rl) [.deck>&]:[align-self:start]
+                [.deck>&]:outline-none [.deck>&]:flex [.deck>&]:items-center [.deck>&]:gap-2.5 [&_svg]:w-5 [&_svg]:h-5
+                [&_svg]:flex-none [&_svg]:text-(--ok)" tabIndex={-1} data-front="" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, transition: { duration: 0.12 } }} transition={{ delay: LIFT_AT, duration: 0.28, ease: OUT }}>
                 <Icon name="approve" />{t('x.allClear')}
               </motion.li>
@@ -313,7 +324,18 @@ function Card({ x, depth, move, children }: { x: Item; depth: number; move: Move
   }
 
   return (
-    <motion.li className={`need ${x.p || x.mail ? '' : 'attn-card'} ${x.mail ? 'mail-card' : ''}`} style={{ zIndex: away ? DEPTH + 1 : DEPTH - depth }}
+    <motion.li className={`need grid grid-cols-[1fr_auto] [gap:0.75rem_1.5rem] items-center py-4.5 px-5 border border-(--line)
+      rounded-(--rl) bg-(--panel) [transition:border-color_0.15s,_opacity_0.2s,_background_0.2s] [&_b]:font-[600]
+      [&_b]:text-[1.03125rem] [&_b]:wrap-anywhere [&_.muted]:text-[0.90625rem]
+      [@media(max-width:43.75em)]:grid-cols-[1fr] [@media(max-width:43.75em)]:p-4 [.deck>&]:relative
+      [.deck>&]:min-h-37 [.deck>&]:[transform-origin:50%_100%] [.deck>&]:[align-content:center] [.deck>&]:py-5
+      [.deck>&]:px-6 [.deck>&]:[box-shadow:0_1px_2px_#1812080a,_0_0.625rem_1.5rem_-1.125rem_#18120840]
+      [.dark_.deck>&]:[box-shadow:0_0.625rem_1.5rem_-1rem_#000a] [.deck>&:focus]:outline-none
+      [.deck>&:focus-visible]:[outline:2px_solid_var(--acc)] [.deck>&:focus-visible]:[outline-offset:2px]
+      [@container_needs_(max-width:38.75rem)]:[.deck>&]:grid-cols-[minmax(0,_1fr)]
+      [@container_needs_(max-width:38.75rem)]:[.deck>&]:min-h-58
+      [@container_needs_(max-width:38.75rem)]:[.deck>&]:p-4.5
+      [@container_needs_(max-width:38.75rem)]:[.deck>&]:[align-content:space-between] ${x.p || x.mail ? '' : 'attn-card [.need&]:[border-color:color-mix(in_srgb,_var(--acc)_40%,_var(--line))]'} ${x.mail ? 'mail-card' : ''}`} style={{ zIndex: away ? DEPTH + 1 : DEPTH - depth }}
       custom={deal} variants={cardVariants(x, depth)} initial="enter" animate="rest" exit="leave"
       // The stack moves up as the handled card lifts off it, not while it is still covered.
       transition={{ type: 'spring', duration: 0.45, bounce: 0.12, delay: move.by === 'handled' ? LIFT_AT : 0 }}
@@ -321,7 +343,12 @@ function Card({ x, depth, move, children }: { x: Item; depth: number; move: Move
       inert={depth > 0 || !here} data-front={depth === 0 ? '' : undefined} tabIndex={-1} aria-labelledby={`need-${x.key}`}>
       {children}
       {ended && (
-        <motion.div className={`need-done ${OUTCOMES[ended].tone}`} aria-hidden="true"
+        <motion.div className={`need-done absolute inset-[-1px] [border-radius:inherit] flex items-center justify-center gap-2.5 bg-(--soft)
+          text-(--ink) text-[1.1875rem] [&.yes]:[background:color-mix(in_srgb,_var(--ok)_14%,_var(--panel))]
+          [&.yes]:[color:color-mix(in_srgb,_var(--ok)_80%,_var(--ink))]
+          [&.no]:[background:color-mix(in_srgb,_var(--danger)_9%,_var(--panel))] [&.no]:text-(--danger) [&_svg]:w-6.5
+          [&_svg]:h-6.5 [&_svg]:[fill:none] [&_svg]:[stroke:currentColor] [&_svg]:[stroke-width:2]
+          [&_svg]:[stroke-linecap:round] [&_svg]:[stroke-linejoin:round] ${OUTCOMES[ended].tone}`} aria-hidden="true"
           initial={still ? { opacity: 0 } : { clipPath: `circle(1.4rem at ${from})` }}
           animate={still ? { opacity: 1 } : { clipPath: `circle(150% at ${from})` }}
           transition={{ duration: FILL, ease: OUT }}>
@@ -345,19 +372,19 @@ function MailCard({ d, mail, titleId, onFile }: {
   const person = from.expand?.user
   return (
     <>
-      <div className="need-txt">
-        <span className="need-k">{t('mail.replied', { name: `\u2068${person?.name || last.from_email}\u2069` })}</span>
-        <Link to={`/downtimes/${d.id}`} className="need-name" id={titleId}><bdi>{d.name}</bdi></Link>
-        <span className="muted"><When d={d} /></span>
+      <div className="need-txt flex flex-col gap-[2px] min-w-0">
+        <span className="need-k text-[0.8125rem] font-[500] text-(--mute)">{t('mail.replied', { name: `\u2068${person?.name || last.from_email}\u2069` })}</span>
+        <Link to={`/downtimes/${d.id}`} className="need-name font-[600] text-[1.03125rem] wrap-anywhere hover:underline hover:underline-offset-[0.1875rem] hover:decoration-(--line2)" id={titleId}><bdi>{d.name}</bdi></Link>
+        <span className="muted text-(--mute)"><When d={d} /></span>
         {/* The whole email can be read here; a long one scrolls. */}
-        <div className="mail-text" tabIndex={0} role="group" aria-label={t('mail.replied', { name: person?.name || last.from_email })}>
+        <div className="mail-text max-h-38 overflow-y-auto rounded-[0.25rem] focus-visible:outline-offset-2 [.deck_&_.quote>bdi]:block" tabIndex={0} role="group" aria-label={t('mail.replied', { name: person?.name || last.from_email })}>
           {replies.map((r) => <Quote key={r.id}>{r.text || r.subject || t('mail.empty')}</Quote>)}
         </div>
-        {last.outdated && <span className="mail-note acc">{t('mail.outdated')}</span>}
-        {from.state !== 'pending' && from.state && <span className="mail-note">{t('mail.already', { answer: t(`pstate.${from.state}`) })}</span>}
-        {last.from_email !== person?.email?.toLowerCase() && <span className="mail-note">{t('mail.from', { email: `\u2068${last.from_email}\u2069` })}</span>}
+        {last.outdated && <span className="mail-note acc block mt-1 text-[0.875rem] wrap-anywhere text-(--acc)">{t('mail.outdated')}</span>}
+        {from.state !== 'pending' && from.state && <span className="mail-note block mt-1 text-[0.875rem] wrap-anywhere text-(--ink2)">{t('mail.already', { answer: t(`pstate.${from.state}`) })}</span>}
+        {last.from_email !== person?.email?.toLowerCase() && <span className="mail-note block mt-1 text-[0.875rem] wrap-anywhere text-(--ink2)">{t('mail.from', { email: `\u2068${last.from_email}\u2069` })}</span>}
       </div>
-      <div className="need-act">
+      <div className="need-act flex gap-2 items-center justify-end flex-wrap [@media(max-width:43.75em)]:justify-start">
         <Act icon="approve" tone="yes" label={t('mail.yes')} desc={t('mail.yesText')} onClick={() => onFile('approved')} />
         <Act icon="decline" tone="no" label={t('mail.no')} desc={t('mail.noText')} onClick={() => onFile('rejected')} />
         <Act icon="mailOff" label={t('mail.other')} desc={t('mail.otherText')} onClick={() => onFile('dismissed')} />
@@ -380,18 +407,18 @@ function HeldCard({ d, titleId, tooSoon, onAct, onSheet }: {
   const why = no.find((p) => p.reason)
   return (
     <>
-      <div className="need-txt">
-        <span className="need-k acc">{t('dash.attentionTitle')}</span>
-        <Link to={`/downtimes/${d.id}`} className="need-name" id={titleId}><bdi>{d.name}</bdi></Link>
-        <span className="muted"><When d={d} /></span>
-        <span className="need-m">
+      <div className="need-txt flex flex-col gap-[2px] min-w-0">
+        <span className="need-k text-[0.8125rem] font-[500] text-(--mute) acc text-(--acc) [.need-k&]:text-(--acc)">{t('dash.attentionTitle')}</span>
+        <Link to={`/downtimes/${d.id}`} className="need-name font-[600] text-[1.03125rem] wrap-anywhere hover:underline hover:underline-offset-[0.1875rem] hover:decoration-(--line2)" id={titleId}><bdi>{d.name}</bdi></Link>
+        <span className="muted text-(--mute)"><When d={d} /></span>
+        <span className="need-m text-[0.90625rem] text-(--ink2) mt-1.5 max-w-[60ch]">
           {ended ? t('attn.endedShort') : d.attention_reason === 'unapproved'
             ? t('dash.unapprovedText', { ok: aps.filter((p) => p.state === 'approved').length, of: aps.length })
             : t('dash.declinedBy', { who: no.map((p) => p.expand?.user?.name).filter(Boolean).join(', ') })}
         </span>
         {!ended && why && <Quote by={no.length > 1 ? why.expand?.user?.name : undefined}>{why.reason!}</Quote>}
       </div>
-      <div className="need-act">
+      <div className="need-act flex gap-2 items-center justify-end flex-wrap [@media(max-width:43.75em)]:justify-start">
         {choices.map((c, i) => (
           <Act key={c.key} icon={c.key} label={c.label} desc={c.desc} disabled={busy}
             tone={i === 0 ? 'main' : c.key === 'cancel' ? 'no' : undefined} onClick={() => { if (!tooSoon()) { onAct(); c.on() } }} />
@@ -441,22 +468,23 @@ function AskCard({ d, p, declined, titleId, onAnswer, onUndo, onClose }: {
 
   return (
     <>
-      <div className="need-txt">
+      <div className="need-txt flex flex-col gap-[2px] min-w-0">
         {declined
-          ? <span className="need-k neg" role="status">{t('x.youDeclined')} · <button type="button" className="link" onClick={onUndo}>{t('x.undo')}</button></span>
-          : <span className="need-k">{t('x.askedYou', { name: by })}</span>}
-        <Link to={`/downtimes/${d.id}`} className="need-name" id={titleId}><bdi>{d.name}</bdi></Link>
-        <span className="muted"><When d={d} />{sys && <> · <bdi>{sys}</bdi></>}</span>
-        {!declined && d.meaning?.trim() && <span className="need-m">{d.meaning}</span>}
+          ? <span className="need-k text-[0.8125rem] font-[500] text-(--mute) neg text-(--danger)" role="status">{t('x.youDeclined')} · <button type="button" className={textButton} onClick={onUndo}>{t('x.undo')}</button></span>
+          : <span className="need-k text-[0.8125rem] font-[500] text-(--mute)">{t('x.askedYou', { name: by })}</span>}
+        <Link to={`/downtimes/${d.id}`} className="need-name font-[600] text-[1.03125rem] wrap-anywhere hover:underline hover:underline-offset-[0.1875rem] hover:decoration-(--line2)" id={titleId}><bdi>{d.name}</bdi></Link>
+        <span className="muted text-(--mute)"><When d={d} />{sys && <> · <bdi>{sys}</bdi></>}</span>
+        {!declined && d.meaning?.trim() && <span className="need-m text-[0.90625rem] text-(--ink2) mt-1.5 max-w-[60ch]">{d.meaning}</span>}
       </div>
       {declined ? (
-        <form className="need-why" onSubmit={send}>
-          <input ref={field} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('x.whyPh', { name: by })} aria-label={t('ap.reasonLabel')} />
-          <button className="btn primary" disabled={saving || !reason.trim()}>{t('ap.reasonSend')}</button>
-          <button type="button" className="btn ghost" onClick={onClose}>{t('deck.skipReason')}</button>
+        <form className="need-why [grid-column:1_/_-1] flex gap-2 [&_input]:flex-1 [&_input]:min-w-0
+          [@container_needs_(max-width:38.75rem)]:flex-wrap [@container_needs_(max-width:38.75rem)]:[&_input]:basis-full" onSubmit={send}>
+          <Input ref={field} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('x.whyPh', { name: by })} aria-label={t('ap.reasonLabel')} />
+          <Button variant="default" disabled={saving || !reason.trim()}>{t('ap.reasonSend')}</Button>
+          <Button type="button" variant="ghost" onClick={onClose}>{t('deck.skipReason')}</Button>
         </form>
       ) : (
-        <div className="need-act">
+        <div className="need-act flex gap-2 items-center justify-end flex-wrap [@media(max-width:43.75em)]:justify-start">
           <Act icon="approve" tone="yes" label={t('act.approve')} desc={t('deck.approve')} onClick={() => onAnswer('approved')} />
           <Act icon="decline" tone="no" label={t('act.decline')} desc={t('deck.decline')} onClick={() => onAnswer('rejected')} />
         </div>
@@ -482,13 +510,29 @@ function Act({ icon, label, desc, tone, disabled, onClick }: {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <button type="button" className={`act ${tone ? `act-${tone}` : ''}`} aria-label={label} aria-disabled={disabled || undefined}
+        <button type="button" className={`act grid [justify-items:center] gap-[0.3125rem] rounded-[0.875rem] text-(--ink)
+          [-webkit-tap-highlight-color:transparent] [&_svg]:w-5.5 [&_svg]:h-5.5 [&_svg]:[fill:none]
+          [&_svg]:[stroke:currentColor] [&_svg]:[stroke-width:1.8] [&_svg]:[stroke-linecap:round]
+          [&_svg]:[stroke-linejoin:round] focus-visible:outline-none [&[aria-disabled]]:opacity-[0.5]
+          [&[aria-disabled]]:cursor-default [@media(hover:none)]:w-18.5 [@media(hover:none)]:[align-content:start] ${tone ? `act-${tone}` : ''}`} aria-label={label} aria-disabled={disabled || undefined}
           onClick={() => { if (!disabled) onClick() }}>
-          <span className="act-i"><Icon name={icon} /></span>
-          <span className="act-l" aria-hidden="true">{label}</span>
+          <span className="act-i grid place-items-center w-11.5 h-11.5 rounded-[50%] border border-(--line2) bg-(--panel)
+            [transition:transform_0.16s_var(--ease-enter),_background_0.15s,_border-color_0.15s,_color_0.15s]
+            [.act:focus-visible_&]:[outline:2px_solid_var(--acc)] [.act:focus-visible_&]:[outline-offset:2px]
+            [.act:active:not([aria-disabled])_&]:[transform:scale(0.96)] [.act-yes_&]:bg-(--ok) [.act-yes_&]:border-(--ok)
+            [.act-yes_&]:text-(--btn-ink) [.act-main_&]:bg-(--btn) [.act-main_&]:border-(--btn)
+            [.act-main_&]:text-(--btn-ink) [.act-no_&]:text-(--danger)
+            [@media(hover:hover)]:[.act:hover:not([aria-disabled])_&]:[transform:scale(1.07)]
+            [@media(hover:hover)]:[.act:hover:not([aria-disabled])_&]:border-(--ink)
+            [@media(hover:hover)]:[.act-yes:hover:not([aria-disabled])_&]:border-(--ok)
+            [@media(hover:hover)]:[.act-no:hover:not([aria-disabled])_&]:bg-(--danger)
+            [@media(hover:hover)]:[.act-no:hover:not([aria-disabled])_&]:border-(--danger)
+            [@media(hover:hover)]:[.act-no:hover:not([aria-disabled])_&]:text-(--btn-ink)"><Icon name={icon} /></span>
+          <span className="act-l hidden text-[0.78125rem] leading-[1.2] text-(--ink2) text-center [@media(hover:none)]:block" aria-hidden="true">{label}</span>
         </button>
       </TooltipTrigger>
-      <TooltipContent sideOffset={6} className="tip"><b>{label}</b><span>{desc}</span></TooltipContent>
+      <TooltipContent sideOffset={6} className="tip flex-col [align-items:flex-start]! [gap:1px]! text-[0.8125rem] leading-[1.4] py-[0.4375rem] px-[0.6875rem]
+        [&_b]:font-[600] [&_span:not([role])]:opacity-[0.8]"><b>{label}</b><span>{desc}</span></TooltipContent>
     </Tooltip>
   )
 }

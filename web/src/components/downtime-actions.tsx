@@ -1,3 +1,6 @@
+import { segmentedControl, fieldGroup, noticeStyles, buttonRow } from '@/components/ui/control-styles'
+import { Input, Select } from '@/components/ui/input'
+import { Button } from '@/components/ui/button'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from '@yusufceng1z/ding-react'
 import { useState } from 'react'
@@ -123,31 +126,31 @@ function RecordSheet({ d, open, person, onClose }: SheetProps & { person: Partic
   }
   return (
     <Sheet open={open} onOpenChange={close(onClose)} title={t('rec.title', { name: p?.expand?.user?.name ?? '' })}>
-      <p className="muted">{t('rec.text')}</p>
+      <p className="muted text-(--mute)">{t('rec.text')}</p>
       {!person && waiting.length > 1 && (
-        <label className="f">
+        <label className={fieldGroup}>
           <span>{t('x.whoAnswered')}</span>
-          <select value={who} onChange={(e) => setWho(e.target.value)}>
+          <Select value={who} onChange={(e) => setWho(e.target.value)}>
             {waiting.map((w) => <option key={w.id} value={w.id}>{w.expand?.user?.name}</option>)}
-          </select>
+          </Select>
         </label>
       )}
-      <div className="f">
+      <div className={fieldGroup}>
         <span id="rec-how">{t('rec.how')}</span>
-        <div className="seg" role="radiogroup" aria-labelledby="rec-how">
+        <div className={segmentedControl} role="radiogroup" aria-labelledby="rec-how">
           {(['phone', 'in_person', 'other'] as const).map((h) => (
             <button key={h} type="button" role="radio" aria-checked={how === h} aria-pressed={how === h} onClick={() => setHow(h)}>{t(`how.${h}`)}</button>
           ))}
         </div>
       </div>
-      <label className="f">
+      <label className={fieldGroup}>
         <span>{t('rec.note')} <small>{t('common.optional')}</small></span>
-        <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('rec.notePh')} />
+        <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('rec.notePh')} />
       </label>
-      <div className="btns">
-        <button type="button" className="btn primary" disabled={!!busy || !p} onClick={() => submit('approved')}>{t('rec.yes')}</button>
-        <button type="button" className="btn" disabled={!!busy || !p} onClick={() => submit('rejected')}>{t('rec.no')}</button>
-        <button type="button" className="btn ghost" onClick={onClose}>{t('common.cancel')}</button>
+      <div className={buttonRow}>
+        <Button type="button" variant="default" disabled={!!busy || !p} onClick={() => submit('approved')}>{t('rec.yes')}</Button>
+        <Button type="button" disabled={!!busy || !p} onClick={() => submit('rejected')}>{t('rec.no')}</Button>
+        <Button type="button" variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
       </div>
     </Sheet>
   )
@@ -198,24 +201,24 @@ function RescheduleSheet({ d, open, mode, onClose }: SheetProps & { mode: 'resch
   }
   return (
     <Sheet open={open} onOpenChange={close(onClose)} title={t(postpone ? 'rs.titlePostpone' : 'rs.titleReschedule', { name: d.name })}>
-      <p className="muted">{t('rs.text')}</p>
+      <p className="muted text-(--mute)">{t('rs.text')}</p>
       {postpone ? (
-        <p className="note">{t('rs.tbd')}</p>
+        <p className={noticeStyles}>{t('rs.tbd')}</p>
       ) : (
         <>
-          <div className="f">
+          <div className={fieldGroup}>
             <label htmlFor="rs-start">{t('x.newStart')}</label>
             <DateTimeField id="rs-start" label={t('x.newStart')} value={start} onChange={moveStart} draft={draft} onDraft={setDraft} describedBy={draft ? 'rs-err' : undefined} />
-            {draft && <p className="ferr" id="rs-err" role="alert">{t('form.badTime')}</p>}
+            {draft && <p className="ferr text-(--danger) text-[0.875rem] [margin:-2px_0_0.5rem] empty:hidden" id="rs-err" role="alert">{t('form.badTime')}</p>}
           </div>
-          <div className="f">
+          <div className={fieldGroup}>
             <label htmlFor="rs-end">{t('x.newEnd')}</label>
             <DateTimeField id="rs-end" label={t('x.newEnd')} value={end} onChange={setEnd} draft={endDraft} onDraft={setEndDraft} invalid={backwards}
               describedBy={endDraft || backwards ? 'rs-end-err' : 'rs-len'} />
             {endDraft || backwards
-              ? <p className="ferr" id="rs-end-err" role="alert">{t(endDraft ? 'form.badTime' : 'form.needTimes')}</p>
+              ? <p className="ferr text-(--danger) text-[0.875rem] [margin:-2px_0_0.5rem] empty:hidden" id="rs-end-err" role="alert">{t(endDraft ? 'form.badTime' : 'form.needTimes')}</p>
               : !draft && (
-                <p className="hint" id="rs-len" aria-live="polite">
+                <p className="hint text-(--mute) text-[0.875rem] mt-1.5 [.f_&]:mt-0" id="rs-len" aria-live="polite">
                   {d.start && newLength !== lengthMin
                     ? t('x.lengthWas', { len: f.duration(newLength), was: f.duration(lengthMin) })
                     : t('form.length', { len: f.duration(newLength) })}
@@ -224,13 +227,13 @@ function RescheduleSheet({ d, open, mode, onClose }: SheetProps & { mode: 'resch
           </div>
         </>
       )}
-      <label className="f">
+      <label className={fieldGroup}>
         <span>{t('rs.reason')} <small>{t('common.optional')}</small></span>
-        <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('rs.reasonPh')} />
+        <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('rs.reasonPh')} />
       </label>
-      <div className="btns">
-        <button type="button" className="btn primary" disabled={!!busy} onClick={submit}>{t('rs.submit')}</button>
-        <button type="button" className="btn ghost" onClick={onClose}>{t('common.cancel')}</button>
+      <div className={buttonRow}>
+        <Button type="button" variant="default" disabled={!!busy} onClick={submit}>{t('rs.submit')}</Button>
+        <Button type="button" variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
       </div>
     </Sheet>
   )
@@ -265,14 +268,14 @@ function SwapSheet({ d, open, onClose }: SheetProps) {
   }
   return (
     <Sheet open={open} onOpenChange={close(onClose)} title={t('swap.title')}>
-      {fromP && <p className="muted">{t('swap.text', { name: fromP.expand?.user?.name ?? '' })}</p>}
+      {fromP && <p className="muted text-(--mute)">{t('swap.text', { name: fromP.expand?.user?.name ?? '' })}</p>}
       {ps.length > 1 && (
-        <fieldset className="f">
+        <fieldset className={fieldGroup}>
           <legend className="mb-1.5 font-medium">{t('x.swapWho')}</legend>
-          <div className="radios">
+          <div className="grid gap-2">
             {ps.map((p) => (
-              <label key={p.id} className="radio">
-                <input type="radio" name="swap-from" checked={from === p.id} onChange={() => setFrom(p.id)} />
+              <label key={p.id} className="radio flex gap-2.5 items-center py-2 px-3 border border-(--line2) rounded-(--r) cursor-pointer [&:has(input:checked)]:border-(--ink)">
+                <Input type="radio" name="swap-from" checked={from === p.id} onChange={() => setFrom(p.id)} />
                 <span className="min-w-0 flex-1"><bdi>{p.expand?.user?.name}</bdi></span>
                 <small>{t(`pstate.${p.state || 'pending'}`)}</small>
               </label>
@@ -280,13 +283,13 @@ function SwapSheet({ d, open, onClose }: SheetProps) {
           </div>
         </fieldset>
       )}
-      <div className="f" style={{ marginBottom: 0 }}>
+      <div className={fieldGroup} style={{ marginBottom: 0 }}>
         <span>{t('swap.pick')}</span>
         <PeopleList taken={taken} withGroups={false} autoFocus={ps.length <= 1}
           onPick={(people) => people[0] && swap(people[0])} />
       </div>
-      <div className="btns">
-        <button type="button" className="btn ghost" onClick={onClose}>{t('common.cancel')}</button>
+      <div className={buttonRow}>
+        <Button type="button" variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
       </div>
     </Sheet>
   )
@@ -316,24 +319,24 @@ function CancelSheet({ d, open, onClose }: SheetProps) {
   return (
     <Sheet open={open} onOpenChange={close(onClose)} title={title}>
       <p>{t('act.confirmCancel', { name: d.name })}</p>
-      <label className={`f ${err ? 'bad' : ''}`}>
+      <label className={`${fieldGroup} ${err ? 'bad' : ''}`}>
         <span>{t(draft ? 'cx.reason' : 'act.cancelReason')}{draft && <> <small>{t('common.optional')}</small></>}</span>
-        <input id="cx-reason" value={reason} onChange={(e) => { setReason(e.target.value); setErr(false) }}
+        <Input id="cx-reason" value={reason} onChange={(e) => { setReason(e.target.value); setErr(false) }}
           aria-invalid={err || undefined} aria-describedby={err ? 'cx-err' : undefined} />
       </label>
-      {err && <p className="ferr" id="cx-err" role="alert">{t('x.reasonNeeded')}</p>}
-      <div className={`btns ${draft ? '' : 'cx-btns'}`}>
+      {err && <p className="ferr text-(--danger) text-[0.875rem] [margin:-2px_0_0.5rem] empty:hidden" id="cx-err" role="alert">{t('x.reasonNeeded')}</p>}
+      <div className={`${buttonRow} ${draft ? '' : 'cx-btns grid grid-cols-[repeat(auto-fit,_minmax(11.875rem,_1fr))] [&_.ghost]:[grid-column:1_/_-1]'}`}>
         {draft ? (
-          <button type="button" className="btn danger-btn" disabled={!!busy} onClick={() => void submit(false)}>{title}</button>
+          <Button type="button" variant="destructive" disabled={!!busy} onClick={() => void submit(false)}>{title}</Button>
         ) : (
           <>
-            <button type="button" className="btn danger-btn" disabled={!!busy} onClick={() => void submit(true)}><Icon name="mail" />{t('cx.withEmail')}</button>
-            <button type="button" className="btn" disabled={!!busy} aria-describedby="cx-quiet" onClick={() => void submit(false)}><Icon name="mailOff" />{t('cx.noEmail')}</button>
+            <Button type="button" variant="destructive" disabled={!!busy} onClick={() => void submit(true)}><Icon name="mail" />{t('cx.withEmail')}</Button>
+            <Button type="button" disabled={!!busy} aria-describedby="cx-quiet" onClick={() => void submit(false)}><Icon name="mailOff" />{t('cx.noEmail')}</Button>
           </>
         )}
-        <button type="button" className="btn ghost" onClick={onClose}>{t('x.keepIt')}</button>
+        <Button type="button" variant="ghost" onClick={onClose}>{t('x.keepIt')}</Button>
       </div>
-      {!draft && <p className="hint cx-quiet" id="cx-quiet">{t('cx.quietHint')}</p>}
+      {!draft && <p className="hint text-(--mute) text-[0.875rem] mt-1.5 [.f_&]:mt-0 cx-quiet [.sheet_&]:[margin:0.5rem_0_0] [.sheet_&]:text-center" id="cx-quiet">{t('cx.quietHint')}</p>}
     </Sheet>
   )
 }
@@ -354,16 +357,16 @@ function LateStartSheet({ d, open, onClose }: SheetProps) {
   if (left <= 0) {
     return (
       <Sheet open={open} onOpenChange={close(onClose)} title={t('attn.endedShort')}>
-        <div className="btns"><button type="button" className="btn" onClick={onClose}>{t('common.close')}</button></div>
+        <div className={buttonRow}><Button type="button" onClick={onClose}>{t('common.close')}</Button></div>
       </Sheet>
     )
   }
   return (
     <Sheet open={open} onOpenChange={close(onClose)} title={t('attn.lateTitle', { left: f.duration(left) })}>
       <p>{t('attn.lateText')}</p>
-      <div className="btns">
-        <button type="button" className="btn primary" disabled={!!busy} onClick={submit}>{t('attn.lateGo')}</button>
-        <button type="button" className="btn ghost" onClick={onClose}>{t('common.cancel')}</button>
+      <div className={buttonRow}>
+        <Button type="button" variant="default" disabled={!!busy} onClick={submit}>{t('attn.lateGo')}</Button>
+        <Button type="button" variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
       </div>
     </Sheet>
   )
@@ -385,9 +388,9 @@ function DeleteSheet({ d, open, onClose }: SheetProps) {
   return (
     <Sheet open={open} onOpenChange={close(onClose)} title={t('act.delete')}>
       <p>{t('act.confirmDelete', { name: d.name })}</p>
-      <div className="btns">
-        <button type="button" className="btn danger-btn" disabled={!!busy} onClick={submit}>{t('common.delete')}</button>
-        <button type="button" className="btn ghost" onClick={onClose}>{t('common.cancel')}</button>
+      <div className={buttonRow}>
+        <Button type="button" variant="destructive" disabled={!!busy} onClick={submit}>{t('common.delete')}</Button>
+        <Button type="button" variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
       </div>
     </Sheet>
   )
