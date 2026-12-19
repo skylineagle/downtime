@@ -416,7 +416,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
       {timesBad ? <p className="ferr" id="time-error" role="alert">{errors.times}</p> : (
         <div className="schedule-result num" aria-live="polite">
           <span><bdi>{scheduleTime(start)}</bdi> <span className="flip">→</span> <bdi>{scheduleTime(end)}</bdi></span>
-          <span>{t('form.totalMinutes', { n: minutes })}{rollback > 0 && rollback <= minutes && <> · {t('form.workMinutes', { n: minutes - rollback })}</>}</span>
+          <span>{t('form.totalLength', { len: f.duration(minutes) })}{rollback > 0 && rollback < minutes && <> · {t('form.workLength', { len: f.duration(minutes - rollback) })}</>}</span>
           {rollback > 0 && <strong>{rollback > minutes ? t('form.rollbackTooLong') : t('form.startRollbackBy', { time: rollbackStart })}</strong>}
         </div>
       )}
