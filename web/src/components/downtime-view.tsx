@@ -76,19 +76,18 @@ export function SystemItem({ name, color, severity, note }: { name: ReactNode; c
 }
 
 /** Purpose and what it means, each under its own small heading. Renders nothing when both are empty. */
-export function Prose({ purpose, meaning, as: H = 'h2', clamp, icons }: {
+export function Prose({ purpose, meaning, as: H = 'h2', clamp }: {
   purpose?: string
   meaning?: string
   as?: 'h2' | 'h3'
   clamp?: string
-  icons?: boolean
 }) {
   const { t } = useI18n()
   if (!purpose?.trim() && !meaning?.trim()) return null
   return (
     <section className="prose-d">
-      {purpose?.trim() && <div><H className="sec-h">{icons && <Icon name="purpose" />}{t('detail.purpose')}</H><MoreText text={purpose} clamp={clamp} /></div>}
-      {meaning?.trim() && <div><H className="sec-h">{icons && <Icon name="impact" />}{t('detail.meaning')}</H><MoreText text={meaning} clamp={clamp} /></div>}
+      {purpose?.trim() && <div><H className="sec-h">{t('detail.purpose')}</H><MoreText text={purpose} clamp={clamp} /></div>}
+      {meaning?.trim() && <div><H className="sec-h">{t('detail.meaning')}</H><MoreText text={meaning} clamp={clamp} /></div>}
     </section>
   )
 }

@@ -2,7 +2,7 @@ import { test, expect, type Page } from './fixtures'
 import { authHeaders, login } from './helpers'
 
 const url = (c: string) => `/api/collections/${c}/records`
-const columns = (page: Page) => page.locator('.d-main, .d-people').evaluateAll(els =>
+const columns = (page: Page) => page.locator('.d-story, .d-people').evaluateAll(els =>
   new Set(els.map(e => Math.round(e.getBoundingClientRect().left))).size)
 
 test('the downtime page shows everything, in as many columns as the screen has room for', async ({ page }) => {
@@ -32,24 +32,33 @@ test('the downtime page shows everything, in as many columns as the screen has r
   await page.goto('/downtimes/' + downtime)
   const people = page.locator('.d-people')
   for (const [width, height, cols, whole] of [
-    [2560, 1440, 2, true], [1920, 1080, 2, true], [1440, 900, 2, true], [1280, 800, 2, true], [1024, 768, 2, true], [768, 1024, 2, false], [390, 844, 1, false], [320, 568, 1, false],
+    [2560, 1440, 2, true], [1920, 1080, 2, true], [1440, 900, 2, true], [1280, 800, 2, true], [1024, 768, 2, true], [768, 1024, 1, false], [390, 844, 1, false], [320, 568, 1, false],
   ] as const) {
     await page.setViewportSize({ width, height })
     const where = `${width}x${height}`
     expect(await columns(page), where).toBe(cols)
     const over = await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.documentElement.scrollHeight - innerHeight])
     expect(over[0], where).toBeLessThanOrEqual(0)
-    // The activity comes after both columns; on a desktop its heading is already in sight.
-    expect(await page.evaluate(() => document.querySelector('.d-activity')!.getBoundingClientRect().top - document.querySelector('.d-body')!.getBoundingClientRect().bottom), where).toBeGreaterThanOrEqual(0)
+    // Most important first: name, dates, status, purpose, approvals. Side by side, the approvals start level with the name.
+    const tops = await page.locator('.d-title, .d-when, .big-st, .prose-d, .d-people').evaluateAll(els => els.map(e => Math.round(e.getBoundingClientRect().top)))
+    if (cols === 2) expect(Math.abs(tops.pop()! - tops[0]), where).toBeLessThanOrEqual(2)
+    expect(tops, where).toEqual([...tops].sort((a, b) => a - b))
     if (whole) await expect(page.getByRole('heading', { name: /^Activity/ }), where).toBeInViewport({ ratio: 1 })
-    for (const text of ['Replace the failing controller in rack 4.', 'File shares are read-only for about an hour.', 'File shares note', 'Backup jobs note'])
-      await expect(page.locator('.d-main').getByText(text)).toBeVisible()
+    for (const text of ['Replace the failing controller in rack 4.', 'File shares are read-only for about an hour.'])
+      await expect(page.locator('.d-story').getByText(text)).toBeVisible()
+    // Folded, the affected systems are still named; opened, each shows its note.
+    const systems = page.locator('.d-sys')
+    for (const name of ['File shares', 'Backup jobs']) await expect(systems.locator('summary').getByText(name)).toBeVisible()
+    await expect(systems.getByText('File shares note')).toBeHidden()
+    for (const s of await page.locator('.fold > summary').all()) await s.click()
+    for (const note of ['File shares note', 'Backup jobs note']) await expect(systems.getByText(note)).toBeVisible()
     for (const c of ['when', 'contact']) await expect(page.locator('.d-' + c)).toBeVisible()
     for (const u of users) await expect(people.getByText(u.name, { exact: true })).toBeVisible()
     await expect(page.locator('.win')).toContainText(/\d\d:\d\d.*3h.*45m rollback.*\d\d:\d\d/)
     await expect(page.locator('.ap-bar i')).toHaveCount(3)
     await expect(page.locator('.feed li').first()).toBeVisible()
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/detail-${width}.png` })
+    for (const s of await page.locator('.fold > summary').all()) await s.click()
   }
   // Sizes follow the reader's text size, and grow on screens above 1920x1080.
   const size = () => page.locator('.d-title').evaluate(el => parseFloat(getComputedStyle(el).fontSize))

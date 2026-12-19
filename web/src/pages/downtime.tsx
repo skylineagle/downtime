@@ -3,7 +3,7 @@ import { ClientResponseError } from 'pocketbase'
 import { toast } from '@yusufceng1z/ding-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { Av, LoadError, Menu, Num, Scroller, Skel, useStatusText, type MenuItem } from '@/components/bits'
+import { Av, LoadError, Menu, Num, Scroller, SevDot, Skel, useStatusText, type MenuItem } from '@/components/bits'
 import { Icon, type IconName } from '@/components/icons'
 import { GroupedPeople, InformedChips, Prose, SystemsList } from '@/components/downtime-view'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -64,68 +64,75 @@ function Detail({ d, failed }: { d: Downtime; failed: ReactNode }) {
   return (
     <div className="page detail-page">
       <article className="detail">
-        <header className="d-head">
+        <div className="d-bar">
           <Link to="/" className="back"><span className="flip">←</span> {t('detail.back')}</Link>
-          <div className="d-id">
-            <BigStatus d={d} />
-            <h1 className="d-title" id="d-name"><bdi>{d.name}</bdi></h1>
-            <ContactAndTags d={d} />
-          </div>
           <div className="d-head-acts">
             <MyDecision d={d} />
             {admin && <AdminBar d={d} onSheet={open} />}
           </div>
-          <div className="d-when" role="group" aria-label={t('x.when')}>
-            {/* A postponed downtime's old times no longer mean anything. */}
-            {d.start && d.status !== 'postponed' ? <Window start={d.start} end={d.end} rollback={d.rollback_minutes ?? 0} /> : (
-              <p className="no-date">
-                <span className="cal-page" aria-hidden="true"><i /><b>?</b></span>
-                {t(d.status === 'postponed' ? 'x.postponedNote' : 'common.tbd')}
+        </div>
+        {failed}
+
+        {/* In reading order. On a wide screen the approvals move beside the rest, level with the name. */}
+        <div className="d-grid">
+          <div className="d-story">
+            <header className="d-head">
+              <h1 className="d-title"><bdi>{d.name}</bdi></h1>
+              <div className="d-key">
+                <div className="d-when" role="group" aria-label={t('x.when')}>
+                  {/* A postponed downtime's old times no longer mean anything. */}
+                  {d.start && d.status !== 'postponed' ? <Window start={d.start} end={d.end} rollback={d.rollback_minutes ?? 0} /> : (
+                    <p className="no-date">
+                      <span className="cal-page" aria-hidden="true"><i /><b>?</b></span>
+                      {t(d.status === 'postponed' ? 'x.postponedNote' : 'common.tbd')}
+                    </p>
+                  )}
+                </div>
+                <div className="d-side">
+                  <BigStatus d={d} />
+                  <ContactAndTags d={d} />
+                </div>
+              </div>
+            </header>
+
+            {d.status === 'draft' && <p className="note">{t('detail.draftNote')}</p>}
+            {d.override && ['approved', 'started'].includes(d.status) && <p className="note">{t(aps.some((p) => p.state === 'rejected') ? 'detail.overridden' : 'attn.overriddenMissing')}</p>}
+            {cancelled && (
+              <p className="note">
+                {t(cancelled.data?.quiet ? 'ev.cancelledQuiet' : 'ev.cancelled', { actor: cancelled.expand?.actor?.name ?? t('ev.system') })}{cancelled.text ? ` — ${cancelled.text}` : ''}
               </p>
             )}
+            {admin && d.status === 'attention' && <AttentionPanel d={d} onSheet={open} />}
+
+            <Prose purpose={d.purpose} meaning={d.meaning} clamp="line-clamp-6" />
           </div>
-        </header>
 
-        {failed}
-        {d.status === 'draft' && <p className="note">{t('detail.draftNote')}</p>}
-        {d.override && ['approved', 'started'].includes(d.status) && <p className="note">{t(aps.some((p) => p.state === 'rejected') ? 'detail.overridden' : 'attn.overriddenMissing')}</p>}
-        {cancelled && (
-          <p className="note">
-            {t(cancelled.data?.quiet ? 'ev.cancelledQuiet' : 'ev.cancelled', { actor: cancelled.expand?.actor?.name ?? t('ev.system') })}{cancelled.text ? ` — ${cancelled.text}` : ''}
-          </p>
-        )}
-        {admin && d.status === 'attention' && <AttentionPanel d={d} onSheet={open} />}
+          <div className="d-people">
+            <Approvals d={d} onRecord={(p) => open('record', p)} />
+            <Informed d={d} />
+          </div>
 
-        <div className="d-body">
-          <div className="d-main">
-            {(d.purpose?.trim() || d.meaning?.trim()) && (
-              <Scroller className="d-prose" labelledBy="d-name"><Prose purpose={d.purpose} meaning={d.meaning} clamp="line-clamp-30" icons /></Scroller>
-            )}
-
+          <div className="d-more">
             {systems.length > 0 && (
-              <section className="d-sec" aria-labelledby="sys-h">
-                <h2 className="sec-h" id="sys-h"><Icon name="systems" />{t('detail.whatsAffected')} <span className="count">{systems.length}</span></h2>
-                <Scroller labelledBy="sys-h">
+              <section className="d-sys">
+                <Fold title={t('detail.whatsAffected')} count={systems.length} preview={<SystemNames systems={systems} />}>
+                  <SystemsList size={20} rows={systems.map((a) => ({
+                    key: a.id, name: a.expand?.target?.name ?? '', color: a.expand?.severity?.color, severity: f.severity(a.expand?.severity), note: a.note,
+                    search: [a.expand?.target?.name, a.note, a.expand?.severity?.name_en, a.expand?.severity?.name_he].join(' '),
+                  }))} />
+                </Fold>
+                {/* Clashes stay in sight while the list is folded. */}
                 <LoadError q={overlapCheck} text={t('load.overlaps')} />
                 {overlaps.map((o) => (
                   <Link key={o.id + o.target} to={`/downtimes/${o.id}`} className="ovl">
                     <Icon name="warn" />{t('detail.overlap', { target: systems.find((a) => a.target === o.target)?.expand?.target?.name ?? '', name: o.name, when: f.day(o.start) })}
                   </Link>
                 ))}
-                <SystemsList size={20} rows={systems.map((a) => ({
-                  key: a.id, name: a.expand?.target?.name ?? '', color: a.expand?.severity?.color, severity: f.severity(a.expand?.severity), note: a.note,
-                  search: [a.expand?.target?.name, a.note, a.expand?.severity?.name_en, a.expand?.severity?.name_he].join(' '),
-                }))} />
-                </Scroller>
               </section>
             )}
-          </div>
-          <div className="d-people">
-            <Approvals d={d} onRecord={(p) => open('record', p)} />
-            <Informed d={d} />
+            <ActivityFeed d={d} activity={activity} />
           </div>
         </div>
-        <ActivityFeed d={d} activity={activity} />
       </article>
       <ActionSheets d={d} open={sheet} person={person} onClose={() => setSheet(null)} />
     </div>
@@ -138,7 +145,33 @@ const STATUS_ICON: Record<Status, IconName> = {
   draft: 'edit', pending: 'clock', approved: 'approve', attention: 'warn', started: 'go', finished: 'flag', postponed: 'calendar', cancelled: 'decline',
 }
 
-/** The first thing to read: the status, with the one fact that goes with it. */
+/** A section that opens on request: its heading and count, and a short preview while it is closed. */
+function Fold({ title, count, preview, children }: { title: string; count: number; preview?: ReactNode; children: ReactNode }) {
+  return (
+    <details className="fold">
+      <summary>
+        <h2 className="sec-h">{title} <span className="count">{count}</span></h2>
+        <Icon name="chevron" />
+        {preview}
+      </summary>
+      <div className="fold-in">{children}</div>
+    </details>
+  )
+}
+
+const NAMES = 5
+
+/** The affected systems in one line: each name with the colour of its severity. */
+function SystemNames({ systems }: { systems: ReturnType<typeof affected> }) {
+  return (
+    <span className="sys-names">
+      {systems.slice(0, NAMES).map((a) => <span key={a.id}><SevDot color={a.expand?.severity?.color} /><bdi>{a.expand?.target?.name}</bdi></span>)}
+      {systems.length > NAMES && <span dir="ltr">+{systems.length - NAMES}</span>}
+    </span>
+  )
+}
+
+/** The status, with the one fact that goes with it. */
 function BigStatus({ d }: { d: Downtime }) {
   const { t } = useI18n()
   const f = useFormat()
@@ -179,7 +212,7 @@ function ContactAndTags({ d }: { d: Downtime }) {
       {tags.length > 0 && (
         <div className="d-tags">
           <dt className="sr">{t('form.tags')}</dt>
-          {tags.map((tg) => <dd key={tg.id} className="tag"><bdi>{tg.name}</bdi></dd>)}
+          {tags.map((tg) => <dd key={tg.id} ><bdi>{tg.name}</bdi></dd>)}
         </div>
       )}
     </dl>
@@ -415,7 +448,7 @@ function PersonRow({ p, d, onRecord }: { p: Participant; d: Downtime; onRecord?:
     line = [t('x.notEmailed')]
   }
   if (!u?.last_seen && state === 'pending') line.push(<span className="warn">{t('p.neverSignedIn')}</span>)
-  line = line.filter(Boolean)
+  line = [<span key="state" className="p-st">{t(`pstate.${state}` as MessageKey)}</span>, ...line.filter(Boolean)]
   const canAct = admin && live && state === 'pending' && p.user !== user?.id
   // A recorded answer can be taken back by an admin while the window is still open.
   const canUndo = admin && live && state !== 'pending' && p.via === 'manual'
@@ -435,11 +468,7 @@ function PersonRow({ p, d, onRecord }: { p: Participant; d: Downtime; onRecord?:
       <Av name={u?.name} />
       <span className="pm">
         <b><bdi>{u?.name || u?.email}</bdi>{p.user === user?.id && <> <small>({t('common.you')})</small></>}</b>
-        {line.length > 0 && (
-          <small>
-            <span>{line.map((x, i) => <span key={i}>{i > 0 && ' · '}{x}</span>)}</span>
-          </small>
-        )}
+        <small>{line.map((x, i) => <span key={i}>{i > 0 && ' · '}{x}</span>)}</small>
         {state === 'rejected' && p.reason && <q dir="auto">{p.reason}</q>}
       </span>
       {(canAct || canUndo) && (
@@ -449,7 +478,7 @@ function PersonRow({ p, d, onRecord }: { p: Participant; d: Downtime; onRecord?:
           {canUndo && <MiniAct icon="undo" label={t('x.undoRecorded')} disabled={!!busy} onClick={undoRecorded} />}
         </span>
       )}
-      <span className={`pst ps-${state}`}><Icon name={state === 'approved' ? 'approve' : state === 'rejected' ? 'decline' : 'clock'} />{t(`pstate.${state}` as MessageKey)}</span>
+      <span className={`pst ps-${state}`}><Icon name={state === 'approved' ? 'approve' : state === 'rejected' ? 'decline' : 'clock'} /></span>
     </li>
   )
 }
@@ -477,7 +506,7 @@ function Approvals({ d, onRecord }: { d: Downtime; onRecord: (p: Participant) =>
   if (!aps.length) return null
   return (
     <section className="d-sec" aria-labelledby="ap-h">
-      <h2 className="sec-h" id="ap-h"><Icon name="approve" />{t('detail.approvals')} <span className="count">{ok}/{aps.length}</span></h2>
+      <h2 className="sec-h" id="ap-h">{t('detail.approvals')} <span className="count">{ok}/{aps.length}</span></h2>
       <ApprovalBar ok={ok} no={aps.filter((p) => p.state === 'rejected').length} total={aps.length} />
       <Scroller labelledBy="ap-h"><GroupedPeople size={20} openUpTo={6} people={aps} keyOf={(p) => p.id} groupOf={(p) => p.group_name || undefined}
         searchOf={(p) => [p.expand?.user?.name, p.expand?.user?.email].join(' ')}
@@ -500,9 +529,10 @@ function Informed({ d }: { d: Downtime }) {
   const inf = participants(d).filter((p) => p.kind === 'inform')
   if (!inf.length) return null
   return (
-    <section className="d-sec d-informed" aria-labelledby="inf-h">
-      <h2 className="sec-h" id="inf-h"><Icon name="mail" />{t('detail.informed')}</h2>
-      <Scroller labelledBy="inf-h"><InformedChips size={24} namesUpTo={6} people={inf.map((p) => ({ key: p.id, name: p.expand?.user?.name ?? '', email: p.expand?.user?.email, group: p.group_name || undefined }))} /></Scroller>
+    <section className="d-informed">
+      <Fold title={t('detail.informed')} count={inf.length}>
+        <InformedChips size={24} namesUpTo={6} people={inf.map((p) => ({ key: p.id, name: p.expand?.user?.name ?? '', email: p.expand?.user?.email, group: p.group_name || undefined }))} />
+      </Fold>
     </section>
   )
 }
@@ -573,7 +603,7 @@ function ActivityFeed({ d, activity }: { d: Downtime; activity: Activity[] }) {
 
   return (
     <section className="d-activity" aria-labelledby="act-h">
-        <h2 className="sec-h" id="act-h"><Icon name="clock" />{t('detail.activity')} {activity.length > 0 && <span className="count">{activity.length}</span>}</h2>
+        <h2 className="sec-h" id="act-h">{t('detail.activity')} {activity.length > 0 && <span className="count">{activity.length}</span>}</h2>
         {user?.role !== 'viewer' || participants(d).some((p) => p.user === user?.id) ? (
           <form className="comment" onSubmit={post}>
             <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t('detail.commentPh')} aria-label={t('detail.commentPh')} />

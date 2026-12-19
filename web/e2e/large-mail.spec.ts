@@ -152,6 +152,7 @@ test('large SMTP service lists fit both email layouts and preserve all services 
     await guest.getByRole('button', { name: 'Sign in', exact: true }).click()
     await expect(guest).toHaveURL(details)
     await expect(guest.getByRole('heading', { name: subject })).toBeVisible()
+    await guest.getByRole('heading', { name: "What's affected" }).click()
     await guest.getByRole('searchbox', { name: 'Search services' }).fill(remaining.at(-1)!)
     await expect(guest.getByText(remaining.at(-1)!, { exact: true })).toBeVisible()
     await expect(guest.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0)

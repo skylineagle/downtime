@@ -42,6 +42,7 @@ test('large detail keeps decisions, full text and off-page people accessible', a
   expect(await header.evaluate(node => node.scrollHeight)).toBeGreaterThan(3000)
   await header.getByRole('button', { name: 'Show less' }).click()
   await expect(header.getByRole('button', { name: 'Read more' })).toHaveAttribute('aria-expanded', 'false')
+  for (const s of await page.locator('.fold > summary').all()) await s.click()
   const services = page.getByRole('group', { name: 'Search services' })
   await services.getByRole('button', { name: 'Next page' }).click()
   await expect(services.getByRole('status')).toContainText('21–40 of 80')
@@ -61,7 +62,7 @@ test('large detail keeps decisions, full text and off-page people accessible', a
   await expect(informed.getByText('Customer operations · 69')).toBeVisible()
 })
 
-test('a huge held downtime keeps both columns on screen; its lists scroll inside themselves', async ({ page }) => {
+test('a huge held downtime keeps what matters on screen; its approvers scroll inside their column', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await login(page)
   await page.route('**/api/collections/downtimes/records/' + id + '**', r => r.fulfill({ json: { ...data, status: 'attention', attention_reason: 'declined', rollback_minutes: 45, meaning: 'Payments stop. '.repeat(60) } }))
@@ -72,8 +73,8 @@ test('a huge held downtime keeps both columns on screen; its lists scroll inside
     await page.setViewportSize({ width, height })
     const where = `${width}x${height}`
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth), where).toBe(0)
-    expect(await page.locator('.d-body').evaluate(el => el.getBoundingClientRect().bottom - innerHeight), where).toBeLessThanOrEqual(0)
-    for (const name of [/^Purpose/, /What's affected/, /^Approvals/, /Kept informed/])
+    expect(await page.locator('.d-people').evaluate(el => el.getBoundingClientRect().bottom - innerHeight), where).toBeLessThanOrEqual(0)
+    for (const name of [/^Purpose/, /^Approvals/, /Kept informed/])
       await expect(page.getByRole('heading', { name }), where).toBeInViewport({ ratio: 1 })
     for (const name of ['Go ahead anyway', 'Reschedule', 'Swap approver', 'Cancel downtime'])
       await expect(page.locator('.choice', { hasText: name }), where).toBeInViewport({ ratio: 1 })
