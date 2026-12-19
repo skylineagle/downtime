@@ -11,11 +11,13 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { isAdmin, useUser } from '@/lib/auth'
 import { errorText } from '@/lib/errors'
 import { useI18n } from '@/lib/i18n'
-import { approvers, participants, windowEnded, type Downtime, type Participant } from '@/lib/pb'
-import { addReason, decide, undoDecision } from '@/lib/queries'
+import { approvers, participants, windowEnded, type Downtime, type MailReply, type Participant } from '@/lib/pb'
+import { addReason, decide, handleReply, undoDecision, useMailReplies } from '@/lib/queries'
 import './needs-you.css'
 
-type Item = { key: string; d: Downtime; p?: Participant } // p: my own pending approval; without it, an admin decision
+// p: my own pending approval. mail: an approver's emailed answer for an admin to read. Neither: an admin decision.
+type Item = { key: string; d: Downtime; p?: Participant; mail?: { from: Participant; replies: MailReply[] } }
+type Meaning = 'approved' | 'rejected' | 'dismissed'
 
 /* ------------------------------------------------------------------ motion */
 
@@ -29,7 +31,7 @@ const LIFT = 0.22
 /** The next card takes no answers until the one above it is out of the way. */
 const SETTLED = (LIFT_AT + LIFT * 0.75) * 1000
 
-type Outcome = 'approved' | 'rejected' | 'go' | 'moved' | 'swapped' | 'cancelled'
+type Outcome = Meaning | 'go' | 'moved' | 'swapped' | 'cancelled'
 /** Why the front card changed: browsing slides sideways, everything else moves up and down. */
 type Move = { by: 'handled' | 'undo' } | { by: 'browse'; side: number; from?: string; to: string }
 /** Reaches cards that already left too, so they can say how they ended. */
@@ -60,9 +62,10 @@ export function NeedsYou({ data, now }: { data: Downtime[]; now: number }) {
   const user = useUser()
   const { t, dir } = useI18n()
   const qc = useQueryClient()
+  const { data: replies = [] } = useMailReplies(isAdmin(user))
   const [sheet, setSheet] = useState<{ kind: SheetKind | null; d: Downtime } | null>(null)
   // Answered here, but the list hasn't caught up yet.
-  const [sent, setSent] = useState<ReadonlyMap<string, 'approved' | 'rejected'>>(new Map())
+  const [sent, setSent] = useState<ReadonlyMap<string, Meaning>>(new Map())
   // Declined here: the card stays in front for an optional reason.
   const [declined, setDeclined] = useState<Item | null>(null)
   const [at, setAt] = useState<{ key: string; index: number }>({ key: '', index: 0 })
@@ -80,9 +83,16 @@ export function NeedsYou({ data, now }: { data: Downtime[]; now: number }) {
     .filter((d) => ['pending', 'attention'].includes(d.status) && mine(d)?.state === 'pending' && !windowEnded(d, now))
     .sort(soonest).map((d): Item => ({ key: `ask-${d.id}`, d, p: mine(d) }))
   const held = isAdmin(user) ? data.filter((d) => d.status === 'attention').sort(soonest).map((d): Item => ({ key: `held-${d.id}`, d })) : []
-  const waiting = [...held, ...asked].filter((x) => !sent.has(x.key) && x.key !== declined?.key)
+  // One card per person: what they wrote last can change what they wrote before.
+  const mails = data
+    .filter((d) => ['pending', 'approved', 'attention', 'started'].includes(d.status) && !windowEnded(d, now))
+    .sort(soonest).flatMap((d) => approvers(d).flatMap((from): Item[] => {
+      const own = replies.filter((r) => r.participant === from.id)
+      return own.length ? [{ key: `mail-${own[own.length - 1].id}`, d, mail: { from, replies: own } }] : []
+    }))
+  const waiting = [...mails, ...held, ...asked].filter((x) => !sent.has(x.key) && x.key !== declined?.key)
   // Forget a sent answer once the list agrees, so the same downtime can ask again later.
-  const catching = [...sent].filter(([k]) => asked.some((x) => x.key === k))
+  const catching = [...sent].filter(([k]) => [...asked, ...mails].some((x) => x.key === k))
   if (catching.length < sent.size) setSent(new Map(catching))
 
   const items = [...waiting]
@@ -124,6 +134,7 @@ export function NeedsYou({ data, now }: { data: Downtime[]; now: number }) {
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ['downtimes'] })
     qc.invalidateQueries({ queryKey: ['activity'] })
+    qc.invalidateQueries({ queryKey: ['mail_replies'] })
   }
   const unsend = (key: string) => setSent((s) => new Map([...s].filter(([k]) => k !== key)))
   const failed = (e: unknown) => void toast.error(errorText(e, t('common.error')))
@@ -182,12 +193,44 @@ export function NeedsYou({ data, now }: { data: Downtime[]; now: number }) {
     refresh()
     toast.success(t('x.undone'))
   }
+  /** An admin says what an emailed reply means. */
+  const file = async (x: Item, meaning: Meaning) => {
+    if (!x.mail || tooSoon()) return
+    const id = x.mail.replies[x.mail.replies.length - 1].id
+    const back = () => {
+      setLast({ by: 'undo' })
+      unsend(x.key)
+      setWanted(x.key)
+      refresh()
+    }
+    handled()
+    setSent((m) => new Map(m).set(x.key, meaning))
+    try {
+      await handleReply(id, meaning)
+    } catch (e) {
+      back()
+      return failed(e)
+    }
+    refresh()
+    toast.success(t(meaning === 'dismissed' ? 'mail.putAway' : 'x.recorded'), {
+      id: `reply-${id}`,
+      description: x.d.name,
+      action: {
+        label: t('x.undo'),
+        onClick: () => {
+          toast.dismiss(`reply-${id}`)
+          void handleReply(id, 'reopen').then(() => { back(); toast.success(t('mail.back')) }, failed)
+        },
+      },
+    })
+  }
   const closeDeclined = () => {
     handled()
     skipReason()
   }
   // Read from the latest list, so it is also right when a colleague got there first.
   const outcome = (x: Item): Outcome | null => {
+    if (x.mail) return sent.get(x.key) ?? null
     const d = data.find((y) => y.id === x.d.id)
     if (x.p) {
       const answer = sent.get(x.key) ?? (d && mine(d)?.state)
@@ -229,6 +272,7 @@ export function NeedsYou({ data, now }: { data: Downtime[]; now: number }) {
                 {x.p
                   ? <AskCard d={x.d} p={x.p} declined={x.key === declined?.key} titleId={`need-${x.key}`}
                       onAnswer={(v) => void answer(x, v)} onUndo={() => void undo(x)} onClose={closeDeclined} />
+                  : x.mail ? <MailCard d={x.d} mail={x.mail} titleId={`need-${x.key}`} onFile={(v) => void file(x, v)} />
                   : <HeldCard d={x.d} titleId={`need-${x.key}`} tooSoon={tooSoon} onAct={() => setLast({ by: 'handled' })} onSheet={(kind) => setSheet({ kind, d: x.d })} />}
               </Card>
             ))}
@@ -245,6 +289,7 @@ export function NeedsYou({ data, now }: { data: Downtime[]; now: number }) {
 const OUTCOMES = {
   approved: { icon: 'approve', tone: 'yes' },
   rejected: { icon: 'decline', tone: 'no' },
+  dismissed: { icon: 'mailOff', tone: '' },
   go: { icon: 'go', tone: 'yes' },
   moved: { icon: 'reschedule', tone: '' },
   swapped: { icon: 'swap', tone: '' },
@@ -268,7 +313,7 @@ function Card({ x, depth, move, children }: { x: Item; depth: number; move: Move
   }
 
   return (
-    <motion.li className={`need ${x.p ? '' : 'attn-card'}`} style={{ zIndex: away ? DEPTH + 1 : DEPTH - depth }}
+    <motion.li className={`need ${x.p || x.mail ? '' : 'attn-card'} ${x.mail ? 'mail-card' : ''}`} style={{ zIndex: away ? DEPTH + 1 : DEPTH - depth }}
       custom={deal} variants={cardVariants(x, depth)} initial="enter" animate="rest" exit="leave"
       // The stack moves up as the handled card lifts off it, not while it is still covered.
       transition={{ type: 'spring', duration: 0.45, bounce: 0.12, delay: move.by === 'handled' ? LIFT_AT : 0 }}
@@ -285,6 +330,39 @@ function Card({ x, depth, move, children }: { x: Item; depth: number; move: Move
         </motion.div>
       )}
     </motion.li>
+  )
+}
+
+function MailCard({ d, mail, titleId, onFile }: {
+  d: Downtime
+  mail: NonNullable<Item['mail']>
+  titleId: string
+  onFile: (v: Meaning) => void
+}) {
+  const { t } = useI18n()
+  const { from, replies } = mail
+  const last = replies[replies.length - 1]
+  const person = from.expand?.user
+  return (
+    <>
+      <div className="need-txt">
+        <span className="need-k">{t('mail.replied', { name: `\u2068${person?.name || last.from_email}\u2069` })}</span>
+        <Link to={`/downtimes/${d.id}`} className="need-name" id={titleId}><bdi>{d.name}</bdi></Link>
+        <span className="muted"><When d={d} /></span>
+        {/* The whole email can be read here; a long one scrolls. */}
+        <div className="mail-text" tabIndex={0} role="group" aria-label={t('mail.replied', { name: person?.name || last.from_email })}>
+          {replies.map((r) => <Quote key={r.id}>{r.text || r.subject || t('mail.empty')}</Quote>)}
+        </div>
+        {last.outdated && <span className="mail-note acc">{t('mail.outdated')}</span>}
+        {from.state !== 'pending' && from.state && <span className="mail-note">{t('mail.already', { answer: t(`pstate.${from.state}`) })}</span>}
+        {last.from_email !== person?.email?.toLowerCase() && <span className="mail-note">{t('mail.from', { email: `\u2068${last.from_email}\u2069` })}</span>}
+      </div>
+      <div className="need-act">
+        <Act icon="approve" tone="yes" label={t('mail.yes')} desc={t('mail.yesText')} onClick={() => onFile('approved')} />
+        <Act icon="decline" tone="no" label={t('mail.no')} desc={t('mail.noText')} onClick={() => onFile('rejected')} />
+        <Act icon="mailOff" label={t('mail.other')} desc={t('mail.otherText')} onClick={() => onFile('dismissed')} />
+      </div>
+    </>
   )
 }
 

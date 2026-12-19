@@ -27,6 +27,12 @@
 .deck .quote::before { background: var(--acc); }
 .deck .quote > bdi { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .deck .need-act { gap: 0.625rem; flex-wrap: nowrap; }
+/* Someone's whole email: it has to be readable before it is judged, so it scrolls instead of being cut. */
+.mail-text { max-height: 9.5rem; overflow-y: auto; border-radius: 0.25rem; }
+.mail-text:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.deck .mail-text .quote > bdi { display: block; }
+.mail-note { display: block; margin-top: 0.25rem; font-size: 0.875rem; color: var(--ink2); overflow-wrap: anywhere; }
+.mail-note.acc { color: var(--acc); }
 
 .need-done {
   position: absolute; inset: -1px; border-radius: inherit; display: flex; align-items: center; justify-content: center; gap: 0.625rem;

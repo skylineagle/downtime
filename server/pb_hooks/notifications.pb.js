@@ -90,6 +90,15 @@ onRecordDeleteRequest((e) => {
   }
 }, "downtime_participants")
 
+// ---------------------------------------------------------------- an approver answered by email
+
+onRecordAfterCreateSuccess((e) => {
+  e.next()
+  try { require(`${__hooks}/lib.js`).notifyReply(e.record) } catch (err) {
+    $app.logger().error("reply notice failed", "reply", e.record.id, "error", String(err))
+  }
+}, "mail_replies")
+
 // ---------------------------------------------------------------- users: block disabled, track last seen
 
 onRecordAuthRequest((e) => {

@@ -5,7 +5,7 @@ import { useI18n } from './i18n'
 import { useEffect } from 'react'
 import {
   DOWNTIME_EXPAND, pb, SETTINGS_ID,
-  type Activity, type Affected, type AppSettings, type Downtime, type Group, type Participant, type Severity, type Tag, type Target, type User,
+  type Activity, type Affected, type AppSettings, type Downtime, type Group, type MailReply, type Participant, type Severity, type Tag, type Target, type User,
 } from './pb'
 
 /** Refetch whenever these collections change (PocketBase realtime). */
@@ -59,6 +59,16 @@ export function useDowntime(id: string | undefined) {
     queryKey: ['downtimes', id],
     enabled: !!id,
     queryFn: () => pb.collection('downtimes').getOne<Downtime>(id!, { expand: DOWNTIME_EXPAND }).then(completeWindow),
+  })
+}
+
+/** Emailed answers nobody has read yet, oldest first. */
+export function useMailReplies(enabled: boolean) {
+  useRealtime(enabled ? ['mail_replies'] : [], [['mail_replies']])
+  return useQuery({
+    queryKey: ['mail_replies'],
+    enabled,
+    queryFn: () => pb.collection('mail_replies').getFullList<MailReply>({ filter: "handled = ''", sort: 'created' }),
   })
 }
 
@@ -127,6 +137,10 @@ export const addReason = (participantId: string, reason: string) =>
 
 export const recordAnswer = (participantId: string, decision: 'approved' | 'rejected', how: string, note: string) =>
   pb.send(`/api/participants/${participantId}/record`, { method: 'POST', body: { decision, how, note } })
+
+/** Say what an emailed reply means; 'reopen' takes that back. */
+export const handleReply = (replyId: string, action: 'approved' | 'rejected' | 'dismissed' | 'reopen') =>
+  pb.send(`/api/replies/${replyId}/handle`, { method: 'POST', body: { action } })
 
 export const resend = (downtimeId: string, participantIds?: string[]) =>
   pb.send<{ sent: number }>(`/api/downtimes/${downtimeId}/resend`, { method: 'POST', body: { participantIds } })
