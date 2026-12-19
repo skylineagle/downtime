@@ -122,6 +122,7 @@ func ensurePickedUsers(e *core.RequestEvent, dir directory) error {
 }
 
 func registerRoutes(app core.App, dir directory) {
+	registerMCP(app)
 	limiter := newLoginLimiter()
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
 		r := se.Router
