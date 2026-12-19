@@ -23,6 +23,9 @@
 .deck .need-k { display: block; }
 .deck .need-name { font-size: 1.1875rem; line-height: 1.35; align-self: start; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .deck .need-m { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.deck .need-txt .quote { margin-top: 0.25rem; font-size: 0.90625rem; }
+.deck .quote::before { background: var(--acc); }
+.deck .quote > bdi { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .deck .need-act { gap: 0.625rem; flex-wrap: nowrap; }
 
 .need-done {

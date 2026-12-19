@@ -3,7 +3,7 @@ import { ClientResponseError } from 'pocketbase'
 import { toast } from '@yusufceng1z/ding-react'
 import { Fragment, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { Av, LoadError, Menu, Num, Scroller, SevDot, Skel, useStatusText, type MenuItem } from '@/components/bits'
+import { Av, LoadError, Menu, Num, Quote, Scroller, SevDot, Skel, useStatusText, type MenuItem } from '@/components/bits'
 import { Icon, type IconName } from '@/components/icons'
 import { GroupedPeople, InformedChips, Prose, SystemsList } from '@/components/downtime-view'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -94,9 +94,10 @@ function Detail({ d, failed }: { d: Downtime; failed: ReactNode }) {
             {d.status === 'draft' && <p className="note">{t('detail.draftNote')}</p>}
             {d.override && ['approved', 'started'].includes(d.status) && <p className="note">{t(aps.some((p) => p.state === 'rejected') ? 'detail.overridden' : 'attn.overriddenMissing')}</p>}
             {cancelled && (
-              <p className="note">
-                {t(cancelled.data?.quiet ? 'ev.cancelledQuiet' : 'ev.cancelled', { actor: cancelled.expand?.actor?.name ?? t('ev.system') })}{cancelled.text ? ` — ${cancelled.text}` : ''}
-              </p>
+              <div className="note">
+                {t(cancelled.data?.quiet ? 'ev.cancelledQuiet' : 'ev.cancelled', { actor: cancelled.expand?.actor?.name ?? t('ev.system') })}
+                {cancelled.text && <Quote>{cancelled.text}</Quote>}
+              </div>
             )}
             {admin && d.status === 'attention' && <AttentionPanel d={d} onSheet={open} />}
 
@@ -332,11 +333,6 @@ function AdminBar({ d, onSheet }: { d: Downtime; onSheet: (k: SheetKind) => void
       )}
     </div>
   )
-}
-
-/** Someone's own words: a bar beside them says it is a quote, so there are no quotation marks. */
-function Quote({ children, by }: { children: string; by?: string }) {
-  return <q className="quote">{by && <small><bdi>{by}</bdi></small>}<bdi>{children}</bdi></q>
 }
 
 /** What went wrong in large words, the reason given, then one suggested way on and the others as links. */

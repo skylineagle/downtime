@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useIsPresent, usePresenceData, useReducedMotio
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ActionSheets, useAttentionChoices, type SheetKind } from '@/components/downtime-actions'
+import { Quote } from '@/components/bits'
 import { systemsOf, When } from '@/components/downtime-view'
 import { Icon, type IconName } from '@/components/icons'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -298,7 +299,7 @@ function HeldCard({ d, titleId, tooSoon, onAct, onSheet }: {
   const { choices, busy, ended } = useAttentionChoices(d, onSheet)
   const aps = approvers(d)
   const no = aps.filter((p) => p.state === 'rejected')
-  const why = no.find((p) => p.reason)?.reason
+  const why = no.find((p) => p.reason)
   return (
     <>
       <div className="need-txt">
@@ -309,8 +310,8 @@ function HeldCard({ d, titleId, tooSoon, onAct, onSheet }: {
           {ended ? t('attn.endedShort') : d.attention_reason === 'unapproved'
             ? t('dash.unapprovedText', { ok: aps.filter((p) => p.state === 'approved').length, of: aps.length })
             : t('dash.declinedBy', { who: no.map((p) => p.expand?.user?.name).filter(Boolean).join(', ') })}
-          {!ended && why && <>: <q dir="auto">{why}</q></>}
         </span>
+        {!ended && why && <Quote by={no.length > 1 ? why.expand?.user?.name : undefined}>{why.reason!}</Quote>}
       </div>
       <div className="need-act">
         {choices.map((c, i) => (

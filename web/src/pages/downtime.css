@@ -98,16 +98,6 @@ button.no-date:focus-visible { outline: 2px solid var(--acc); outline-offset: 0.
 .choice.link { min-height: 2.5rem; }
 .choice.danger { color: var(--danger); }
 
-/* someone's own words */
-.quote {
-  quotes: none; position: relative; display: block; width: fit-content; max-width: min(100%, 60ch); padding-inline-start: 0.875rem;
-  color: var(--ink); line-height: 1.5; overflow-wrap: anywhere; text-wrap: pretty;
-}
-.quote::before { content: ''; position: absolute; inset-block: 0.1875rem; inset-inline-start: 0; width: 0.1875rem; border-radius: 1rem; background: var(--line2); }
-.quote::after { content: none; }
-.quote > bdi { display: block; text-align: left; white-space: pre-line; }
-[dir='rtl'] .quote > bdi { text-align: right; }
-.quote > small { display: block; }
 .attn .quote::before { background: var(--acc); }
 .a-t .quote { margin-top: 0.125rem; color: var(--mute); font-size: 0.875rem; }
 

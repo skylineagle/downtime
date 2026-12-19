@@ -58,6 +58,11 @@ export function Num({ children }: { children: ReactNode }) {
   return <bdi className="num" dir="ltr">{children}</bdi>
 }
 
+/** Someone's own words: a bar beside them says it is a quote, so there are no quotation marks. */
+export function Quote({ children, by }: { children: string; by?: string }) {
+  return <q className="quote">{by && <small><bdi>{by}</bdi></small>}<bdi>{children}</bdi></q>
+}
+
 export function Empty({ children }: { children: ReactNode }) {
   return <div className="empty">{children}</div>
 }

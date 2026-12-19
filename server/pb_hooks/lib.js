@@ -59,14 +59,14 @@ const STR = {
     "changed.intro": "the time of a downtime you're listed on has changed.",
     "rescheduled.subject": "Rescheduled: {dt}",
     "rescheduled.heading": "A downtime was rescheduled",
-    "rescheduled.intro": "this downtime has a new date. {reason}",
-    "rescheduledApprove.intro": "this downtime has a new date and needs your approval again. {reason}",
+    "rescheduled.intro": "this downtime has a new date.",
+    "rescheduledApprove.intro": "this downtime has a new date and needs your approval again.",
     "postponed.subject": "Postponed: {dt}",
     "postponed.heading": "A downtime was postponed",
-    "postponed.intro": "this downtime was postponed. A new date will be sent when it is set. {reason}",
+    "postponed.intro": "this downtime was postponed. A new date will be sent when it is set.",
     "cancelled.subject": "Cancelled: {dt}",
     "cancelled.heading": "A downtime was cancelled",
-    "cancelled.intro": "this downtime will not happen. {reason}",
+    "cancelled.intro": "this downtime will not happen.",
     "removed.subject": "You're no longer on: {dt}",
     "removed.heading": "You were removed from a downtime",
     "removed.intro": "you no longer need to follow this downtime.",
@@ -84,7 +84,7 @@ const STR = {
     "declined.intro": "{who} declined this downtime. Open it to go ahead anyway, reschedule, swap the approver or cancel.",
     "declineReason.subject": "Decline reason: {dt}",
     "declineReason.heading": "Reason for the decline",
-    "declineReason.intro": "{who} wrote: “{reason}”",
+    "declineReason.intro": "{who} wrote:",
     "declineWithdrawn.subject": "Decline withdrawn: {dt}",
     "declineWithdrawn.heading": "The decline was withdrawn",
     "declineWithdrawn.intro": "{who}'s decline was taken back. Their answer is pending again, so there is nothing to decide for now.",
@@ -92,7 +92,7 @@ const STR = {
     "unapproved.heading": "Start time reached without full approval",
     "unapproved.intro": "this downtime did not start because not all approvers approved. Open it to start it anyway, reschedule or cancel.",
     tbd: "Date to be decided",
-    reasonPrefix: "Reason: ",
+    reason: "Reason",
     days: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
     months: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
     min: (n) => (n === 1 ? "1 minute" : `${n} minutes`), hour: (n) => (n === 1 ? "1 hour" : `${n} hours`), day: (n) => (n === 1 ? "1 day" : `${n} days`),
@@ -128,14 +128,14 @@ const STR = {
     "changed.intro": "מועד ההשבתה שאת/ה רשום/ה אליה השתנה.",
     "rescheduled.subject": "מועד חדש: {dt}",
     "rescheduled.heading": "נקבע מועד חדש להשבתה",
-    "rescheduled.intro": "להשבתה נקבע מועד חדש. {reason}",
-    "rescheduledApprove.intro": "להשבתה נקבע מועד חדש והיא צריכה את אישורך שוב. {reason}",
+    "rescheduled.intro": "להשבתה נקבע מועד חדש.",
+    "rescheduledApprove.intro": "להשבתה נקבע מועד חדש והיא צריכה את אישורך שוב.",
     "postponed.subject": "נדחתה: {dt}",
     "postponed.heading": "השבתה נדחתה",
-    "postponed.intro": "ההשבתה נדחתה. מועד חדש יישלח כשייקבע. {reason}",
+    "postponed.intro": "ההשבתה נדחתה. מועד חדש יישלח כשייקבע.",
     "cancelled.subject": "בוטלה: {dt}",
     "cancelled.heading": "השבתה בוטלה",
-    "cancelled.intro": "ההשבתה הזו לא תתקיים. {reason}",
+    "cancelled.intro": "ההשבתה הזו לא תתקיים.",
     "removed.subject": "הוסרת מ: {dt}",
     "removed.heading": "הוסרת מהשבתה",
     "removed.intro": "את/ה כבר לא צריך/ה לעקוב אחרי ההשבתה הזו.",
@@ -153,7 +153,7 @@ const STR = {
     "declined.intro": "{who} דחה/תה את ההשבתה. פתחו אותה כדי להמשיך בכל זאת, לקבוע מועד חדש, להחליף מאשר או לבטל.",
     "declineReason.subject": "סיבת הדחייה: {dt}",
     "declineReason.heading": "סיבת הדחייה",
-    "declineReason.intro": "{who} כתב/ה: “{reason}”",
+    "declineReason.intro": "{who} כתב/ה:",
     "declineWithdrawn.subject": "הדחייה בוטלה: {dt}",
     "declineWithdrawn.heading": "הדחייה בוטלה",
     "declineWithdrawn.intro": "הדחייה של {who} בוטלה. התשובה ממתינה שוב, כך שכרגע אין מה להחליט.",
@@ -161,7 +161,7 @@ const STR = {
     "unapproved.heading": "מועד ההתחלה הגיע בלי אישור מלא",
     "unapproved.intro": "ההשבתה לא התחילה כי לא כל המאשרים אישרו. פתחו אותה כדי להתחיל בכל זאת, לקבוע מועד חדש או לבטל.",
     tbd: "המועד ייקבע בהמשך",
-    reasonPrefix: "סיבה: ",
+    reason: "סיבה",
     days: ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"],
     months: ["ינו׳", "פבר׳", "מרץ", "אפר׳", "מאי", "יוני", "יולי", "אוג׳", "ספט׳", "אוק׳", "נוב׳", "דצמ׳"],
     min: (n) => (n === 1 ? "דקה" : `${n} דקות`), hour: (n) => (n === 1 ? "שעה" : n === 2 ? "שעתיים" : `${n} שעות`), day: (n) => (n === 1 ? "יום" : n === 2 ? "יומיים" : `${n} ימים`),
@@ -264,6 +264,10 @@ function emailHtml(o, lang) {
   const label = (key) => `<span style="color:${mute};font-size:13px;font-weight:600">${esc(t(lang, key))}</span>`
   const text = (key, v) => v ? `
 <p style="margin:16px 0 0">${label(key)}<br><span dir="auto" style="white-space:pre-wrap;unicode-bidi:isolate">${esc(clip(v))}</span></p>` : ""
+  // Someone's own words, as in the app: a bar beside the text instead of quotation marks.
+  const quote = o.quote ? `
+${o.quote.label ? `<p style="margin:0 0 4px">${label(o.quote.label)}</p>` : ""}<table role="presentation" dir="${dir}" cellpadding="0" cellspacing="0" style="margin:0 0 22px;text-align:${align}"><tr>
+<td dir="${dir}" align="${align}" style="border-${align}:3px solid ${acc};padding:1px 12px"><span dir="auto" style="white-space:pre-wrap;unicode-bidi:isolate">${esc(o.quote.text)}</span></td></tr></table>` : ""
   const facts = [
     o.contact ? `${label("contact")} <span dir="auto" style="unicode-bidi:isolate">${esc(o.contact.name)}</span> <a dir="ltr" href="mailto:${esc(o.contact.email)}" style="color:${ink}">${esc(o.contact.email)}</a>` : "",
   ].filter(Boolean).map((x) => `<p style="margin:6px 0 0">${x}</p>`).join("")
@@ -298,7 +302,7 @@ a:focus{outline:2px solid ${acc};outline-offset:3px}
 <tr><td><table role="presentation" width="100%" dir="${dir}" cellpadding="0" cellspacing="0" style="table-layout:fixed;background:#ffffff;border:1px solid ${line};border-radius:12px;direction:${dir};text-align:${align};word-wrap:break-word;overflow-wrap:anywhere;line-height:1.55;font-size:15px">
 <tr><td class="inset" lang="${lang}" dir="${dir}" align="${align}" style="padding:30px 32px">
 <h1 style="margin:0;font-size:24px;line-height:1.25;font-weight:600">${esc(o.heading)}</h1>
-<p style="margin:12px 0 22px;color:${ink}">${esc(t(lang, "hi", { name: o.person }))}<br>${esc(o.intro)}</p>
+<p style="margin:12px 0 ${quote ? 10 : 22}px;color:${ink}">${esc(t(lang, "hi", { name: o.person }))}<br>${esc(o.intro)}</p>${quote}
 <div style="background:${paper};border-radius:10px;padding:16px 18px">
 <h2 dir="auto" style="margin:0 0 4px;font-size:18px;line-height:1.35;font-weight:600">${esc(o.downtime)}</h2>
 ${o.span ? span : `<div style="color:${mute};font-variant-numeric:tabular-nums">${when}</div>`}${meta.length ? `
@@ -414,7 +418,6 @@ function notify(p, kind, extra) {
   }, detailsFor(d, lang))
   const vars = {
     dt: d.getString("name"), by: creatorName(d), lead: extra.lead ? leadLabel(extra.lead, lang) : "",
-    reason: extra.reason ? t(lang, "reasonPrefix") + extra.reason : "",
   }
   let key = kind
   const needsAnswer = isApprover && p.getString("state") === "pending" &&
@@ -427,6 +430,7 @@ function notify(p, kind, extra) {
   }
   o.heading = t(lang, key + ".heading", vars)
   o.intro = t(lang, (kind === "rescheduled" && needsAnswer ? "rescheduledApprove" : key) + ".intro", vars)
+  if (extra.reason) o.quote = { label: "reason", text: extra.reason }
   const subject = t(lang, key + ".subject", vars)
 
   let ics = null
@@ -466,7 +470,7 @@ function notifyAdmins(d, kind, vars) {
       send(u, t(lang, kind + ".subject", v), emailHtml({
         person: u.getString("name"), downtime: d.getString("name"), when: formatWhen(d, lang), span: spanOf(d, lang),
         affected: affectedList(d.id, lang), heading: t(lang, kind + ".heading", v), intro: t(lang, kind + ".intro", v),
-        link: settings().appUrl + "/downtimes/" + d.id,
+        link: settings().appUrl + "/downtimes/" + d.id, quote: v.reason ? { text: v.reason } : null,
       }, lang))
     } catch (err) {
       $app.logger().error("admin email failed", "kind", kind, "error", String(err))

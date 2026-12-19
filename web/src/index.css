@@ -306,6 +306,17 @@
   .need .muted { font-size: 0.90625rem; }
   .need-m { font-size: 0.90625rem; color: var(--ink2); margin-top: 0.375rem; max-width: 60ch; }
   .need-act { display: flex; gap: 0.5rem; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
+  /* someone's own words */
+  .quote {
+    quotes: none; position: relative; display: block; width: fit-content; max-width: min(100%, 60ch); padding-inline-start: 0.875rem;
+    color: var(--ink); line-height: 1.5; overflow-wrap: anywhere; text-wrap: pretty;
+  }
+  .quote::before { content: ''; position: absolute; inset-block: 0.1875rem; inset-inline-start: 0; width: 0.1875rem; border-radius: 1rem; background: var(--line2); }
+  .quote::after { content: none; }
+  .quote > bdi { display: block; text-align: left; white-space: pre-line; }
+  [dir='rtl'] .quote > bdi { text-align: right; }
+  .quote > small { display: block; }
+  .note .quote { margin-top: 0.375rem; }
   .allclear { color: var(--mute); padding: 1rem 1.25rem; border: 1px dashed var(--line2); border-radius: var(--rl); }
   .list { margin-top: 3rem; }
   .tools { display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem; flex-wrap: wrap; }
@@ -358,12 +369,11 @@
   .wsum .systems > li { padding: 0.4375rem 0; }
   .wsum .facts > div { grid-template-columns: 5.5em minmax(0, 1fr); gap: 0.75rem; padding: 0.5rem 0; align-items: baseline; }
   .wsum .facts dt { font-size: 0.84375rem; }
-  .wsum .person { grid-template-columns: 1.75rem minmax(0, 1fr) auto; grid-template-areas: 'av name st' 'av sub sub' 'av q q'; gap: 0 0.625rem; padding: 0.4375rem 0; align-items: baseline; }
+  .wsum .person { grid-template-columns: 1.75rem minmax(0, 1fr) auto; grid-template-areas: 'av name st' 'av sub sub'; gap: 0 0.625rem; padding: 0.4375rem 0; align-items: baseline; }
   .wsum .pm { display: contents; }
   .wsum .person > .av { grid-area: av; align-self: center; }
   .wsum .pm > b { grid-area: name; }
   .wsum .pm > small { grid-area: sub; }
-  .wsum .pm > q { grid-area: q; font-size: 0.875rem; }
   .wsum .person > .pst { grid-area: st; font-size: 0.84375rem; }
   .wsum .ps-row-approved { grid-template-columns: 1.75rem auto minmax(0, 1fr) auto; grid-template-areas: 'av name sub st'; }
   .wsum .biglist-bar .search { flex: 1 1 8.75rem; }
@@ -382,7 +392,6 @@
   .pm { display: flex; flex-direction: column; min-width: 0; }
   .pm b { font-weight: 500; overflow-wrap: anywhere; }
   .pm small { overflow-wrap: anywhere; }
-  .pm q { font-size: 0.9375rem; color: var(--ink); margin-top: 2px; }
   .pst { font-size: 0.875rem; color: var(--mute); font-weight: 500; white-space: nowrap; }
   .ps-approved { color: var(--ink); }
   .ps-approved::before { content: '✓ '; }

@@ -3,7 +3,7 @@ import { ClientResponseError } from 'pocketbase'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { LanguageButton, Logo } from '@/components/app-shell'
-import { BigList, LoadError, MoreText, SevDot, Skel } from '@/components/bits'
+import { BigList, LoadError, MoreText, Quote, SevDot, Skel } from '@/components/bits'
 import { I18nProvider, storedLang, useFormat, useI18n } from '@/lib/i18n'
 import { useNow } from '@/hooks/use-now'
 import { pb, type Lang, type Status } from '@/lib/pb'
@@ -95,7 +95,7 @@ function ApproveInner({ token, q }: { token: string; q: ReturnType<typeof useQue
       body = <>
         <h1>{t('ap.declined')}</h1><p className="muted lead">{t('ap.declinedText')}</p>
         {v.reason ? (
-          <p className="note">{t('ap.reasonSaved')} <span className="muted">“{v.reason}”</span></p>
+          <div className="note">{t('ap.reasonSaved')}<Quote>{v.reason}</Quote></div>
         ) : (
           <form className="f apr" onSubmit={(e) => { e.preventDefault(); if (reason.trim()) void sendReason() }}>
             <label htmlFor="apr">{t('ap.reasonLabel')} <small>{t('ap.reasonHint')}</small></label>
