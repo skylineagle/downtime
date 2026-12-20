@@ -53,6 +53,18 @@ The underline slides between tabs and the new list fades in. The counts at the t
 
 [Video](video/tabs.mp4)
 
+Choosing a system or tag fades the new list in.
+
+![Filters](gif/filter.gif)
+
+[Video](video/filter.mp4)
+
+Answering a card shows progress on the button you pressed, and the other buttons dim until the server answers.
+
+![Answering a card](gif/deck.gif)
+
+[Video](video/deck.mp4)
+
 ## Calendar
 
 Months and weeks slide in from the side you are heading to. Month and Week share one sliding selection. Day cells respond to a press.
@@ -85,6 +97,12 @@ A new comment opens its own space and stays tinted for a moment.
 
 [Approve and decline video](video/approve.mp4) · [Comment video](video/comment.mp4)
 
+Sending an approval email again shows progress on the envelope you pressed. Rescheduling or postponing moves the new dates in.
+
+![Send again](gif/resend.gif)
+
+[Send again video](video/resend.mp4) · [Postpone video](video/postpone.mp4)
+
 Also on this page: "Read more" and the collapsible groups open by height, and long lists page in the direction you go.
 
 ## Approval link from email
@@ -103,10 +121,20 @@ Severity levels trade places when you move one.
 
 ![Severity levels](gif/severity.gif)
 
-[Settings video](video/settings.mp4) · [Severity video](video/severity.mp4)
+Adding a level shows progress while it saves. New and removed levels enter and leave, and the rest close up. Renaming or recolouring one confirms with "Saved".
+
+![Adding and removing a level](gif/levels.gif)
+
+[Add and remove video](video/levels.mp4) · [Settings video](video/settings.mp4) · [Severity video](video/severity.mp4)
 
 ## Users and groups
 
-Sorting users fades the new order in and turns the arrow. Group members leave the list and the rest close up.
+Sorting users fades the new order in and turns the arrow. Group members leave the list and the rest close up. Changing page, role or page size fades the rows in.
+
+Searching the directory for people or Outlook groups shows progress inside the search box.
+
+![Directory search](gif/search.gif)
+
+[Search video](video/search.mp4)
 
 [Users video](video/users.mp4)
