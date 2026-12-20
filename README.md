@@ -253,11 +253,22 @@ Checks after setup:
 - If mail lands in Junk, ask the Exchange admin to allow the sender address, or add it to safe senders through policy.
 - If emails don't arrive, check `docker compose logs downtime` for SMTP errors. Most problems are a relay connector that doesn't include the host IP, or a sender address the account may not send as.
 
-### Answers by email (IMAP)
+### Answers by email (Exchange or IMAP)
 
 Approvers outside your network can't open the approval page, so they can answer by replying to the email. Downtime reads the mailbox those replies land in and shows each one to admins as a **Needs you** card, with the text and three choices: they approve, they decline, or it isn't an answer. An email never decides anything by itself. Recorded answers can be undone. Whoever created the downtime is emailed when a reply arrives; if they are no longer an admin, all admins are.
 
-Set these in `.env` and restart. Without `IMAP_HOST`, nothing is read and the emails don't mention replying.
+The mailbox is read in one of two ways. Set the variables in `.env`, then run `docker compose up -d` (`docker compose restart` doesn't read `.env` again). Without `EWS_URL` or `IMAP_HOST`, nothing is read and the emails don't mention replying. If both are set, `EWS_URL` is used.
+
+**Exchange Web Services**, for on-prem Exchange. It uses HTTPS (port 443) and works when IMAP is off:
+
+| Variable | What it is |
+|---|---|
+| `EWS_URL` | `https://mail.corp.local/EWS/Exchange.asmx` |
+| `EWS_USER` / `EWS_PASSWORD` | The account to sign in with (NTLM), as `'CORP\svc-downtime'` or its UPN. |
+| `EWS_MAILBOX` | Address of the mailbox to read, when it isn't the account's own. The account needs *Full Access* to it. |
+| `EWS_CA_FILE` | Internal root CA in PEM format. `EWS_INSECURE_SKIP_VERIFY=true` skips the check; testing only. |
+
+**IMAP**, for other mail servers:
 
 | Variable | What it is |
 |---|---|
@@ -266,10 +277,20 @@ Set these in `.env` and restart. Without `IMAP_HOST`, nothing is read and the em
 | `IMAP_SECURITY` | `tls` (default, port 993), `starttls` or `none` (port 143). |
 | `IMAP_PORT`, `IMAP_FOLDER` | Only if they differ from the defaults (`INBOX`). |
 | `IMAP_CA_FILE` | Internal root CA in PEM format. `IMAP_INSECURE_SKIP_VERIFY=true` skips the check; testing only. |
-| `REPLY_TO` | Address replies should go to, when it isn't the sender address. |
 
-- The address must accept mail **from outside** the organization, and the mailbox must allow IMAP with a username and password. On-prem Exchange has the IMAP4 service turned off by default. Exchange Online only accepts OAuth for IMAP, which isn't supported.
-- The mailbox is checked every minute by the `mail_replies` job (dashboard → **Settings → Crons**, where you can also run it at once) and opened read-only: nothing is marked as read, moved or deleted.
+With either one, `REPLY_TO` is the address replies should go to, when it isn't the sender address. Put usernames and passwords in single quotes, because Compose changes a `$` or `#` otherwise.
+
+To check the settings, run:
+
+```sh
+docker compose exec downtime ./downtime mail-check
+```
+
+It signs in, opens the mailbox and reads the newest message, and names the step that fails. It changes and stores nothing.
+
+- The address must accept mail **from outside** the organization. Microsoft 365 only accepts OAuth, which isn't supported.
+- The mailbox is checked every minute by the `mail_replies` job (dashboard → **Settings → Crons**, where you can also run it at once). Nothing is marked as read, moved or deleted.
+- The first successful check, and the first failure, are written to `docker compose logs downtime` and the dashboard's **Logs**. When Exchange refuses the login over EWS, the next try is 30 minutes later, so a wrong password doesn't lock the account. After fixing it, recreate the container to try at once.
 - A reply is matched by the email it answers, the approval link it quotes, or its sender. Out-of-office messages and bounces are skipped. Mail that fits no open request stays in the mailbox and is noted in the dashboard's **Logs**, so someone should still look there now and then.
 - Sender addresses can be faked. The card shows the address when it isn't the approver's own; check with the person when an answer looks odd.
 

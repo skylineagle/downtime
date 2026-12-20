@@ -10,7 +10,7 @@ services:
       TZ: ${TZ:-UTC}
     volumes:
       - pb_data:/app/pb_data
-      # Optional: internal CA for LDAPS, mounted read-only
+      # Optional: internal CA for LDAPS and the mail server, mounted read-only
       # - ./certs/corp-ca.pem:/app/certs/corp-ca.pem:ro
 
   # Development only: catches all outgoing mail at http://localhost:8025.

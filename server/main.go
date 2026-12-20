@@ -55,7 +55,9 @@ func main() {
 	dir := newDirectory(loadConfig())
 	registerRoutes(app, dir)
 	registerGroupRoutes(app, dir)
-	registerInbox(app, loadInboxConfig())
+	mailbox := loadMailSource(app)
+	registerInbox(app, mailbox)
+	registerMailCheckCommand(app, mailbox)
 	registerDev(app)
 	registerSeedCommand(app) // `make seed`; a no-op unless built with -tags devtools
 

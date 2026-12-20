@@ -49,6 +49,7 @@ type replyFixture struct {
 	ids []string // Message-IDs of the emails we sent
 	to  []string
 	b   *inbox
+	box *imapMailbox
 	mb  *memory.Mailbox
 }
 
@@ -86,7 +87,8 @@ func newReplyFixture(t *testing.T) *replyFixture {
 	go srv.Serve(l)
 	t.Cleanup(func() { srv.Close() })
 	_, port, _ := net.SplitHostPort(l.Addr().String())
-	f.b = &inbox{app: f.app, cfg: inboxConfig{Host: "127.0.0.1", Port: port, User: "username", Password: "password", Folder: "INBOX", Security: "none"}}
+	f.box = &imapMailbox{cfg: imapConfig{Host: "127.0.0.1", Port: port, User: "username", Password: "password", Folder: "INBOX", Security: "none"}}
+	f.b = &inbox{app: f.app, source: f.box}
 	return f
 }
 
@@ -142,7 +144,7 @@ func TestEmailReplyReachesAdmins(t *testing.T) {
 	if err := f.b.poll(); err != nil || len(f.replies()) != 1 {
 		t.Fatal("read twice")
 	}
-	f.b.lastUID = 0 // a restart looks at old mail again
+	f.box.lastUID = 0 // a restart looks at old mail again
 	if err := f.b.poll(); err != nil || len(f.replies()) != 1 {
 		t.Fatal("stored twice after a restart")
 	}
@@ -233,11 +235,12 @@ func TestInboxCronJob(t *testing.T) {
 		}
 		return false
 	}
-	registerInbox(f.app, inboxConfig{})
+	t.Setenv("IMAP_HOST", "")
+	registerInbox(f.app, loadMailSource(f.app))
 	if find() {
 		t.Fatal("the job runs without a mailbox")
 	}
-	registerInbox(f.app, f.b.cfg)
+	registerInbox(f.app, f.box)
 	if !find() {
 		t.Fatal("no mail_replies job")
 	}
