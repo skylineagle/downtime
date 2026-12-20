@@ -246,6 +246,29 @@ function affectedList(downtimeId, lang) {
 
 const AFFECTED_PREVIEW_LIMIT = 5
 
+const msoOnly = (html) => `<!--[if mso]>${html}<![endif]-->`
+const modernOnly = (html) => `<!--[if !mso]><!-->${html}<!--<![endif]-->`
+const msoSwap = (modern, outlook) => msoOnly(outlook) + modernOnly(modern)
+const msoLines = (html) => html.replace(/\n/g, `${msoOnly("<br>")}\n`)
+
+function msoBox(modernOpen, cellStyle, { dir, gap = 0, color = "" }) {
+  const spacer = gap ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td height="${gap}" style="height:${gap}px;font-size:1px;line-height:${gap}px">&nbsp;</td></tr></table>` : ""
+  const bgcolor = color ? ` bgcolor="${color}"` : ""
+  return {
+    open: msoSwap(modernOpen, `${spacer}<table role="presentation" dir="${dir}" width="100%" cellpadding="0" cellspacing="0"><tr><td dir="${dir}"${bgcolor} style="${cellStyle}">`),
+    close: msoSwap("</div>", "</td></tr></table>"),
+  }
+}
+
+function msoButton({ href, text, color, dir, font }) {
+  return `<v:roundrect xmlns:v="urn:schemas-microsoft-com:vml" xmlns:w="urn:schemas-microsoft-com:office:word" href="${href}" style="height:48px;v-text-anchor:middle;width:260px" arcsize="17%" stroke="f" fillcolor="${color}"><w:anchorlock/><center dir="${dir}" style="color:#ffffff;font-family:${font};font-size:16px;font-weight:bold">${text}</center></v:roundrect>`
+}
+
+function msoMark(ink, accent) {
+  const bar = (left, color) => `<v:rect style="position:absolute;left:${left};top:5;width:3;height:9" fillcolor="${color}" stroked="f"/>`
+  return `<v:group xmlns:v="urn:schemas-microsoft-com:vml" style="width:23px;height:19px;vertical-align:middle" coordsize="23,19"><v:roundrect style="position:absolute;left:1;top:1;width:21;height:17" arcsize="25%" filled="f" strokecolor="${ink}" strokeweight="2px"/>${bar(7, ink)}${bar(13, accent)}</v:group>&nbsp;&nbsp;`
+}
+
 function emailHtml(o, lang) {
   // Margin style: warm paper, ink text, one terracotta accent. Approval mails use the accent
   // for the button; inform mails use ink.
@@ -268,16 +291,21 @@ function emailHtml(o, lang) {
   const affectedMore = more > 0 ? `
 <p style="margin:10px 0 0;color:${mute};font-size:14px">${esc(t(lang, more === 1 ? "affectedMoreOne" : "affectedMore", { count: more }))}
 <a href="${esc(o.approveUrl || link)}" style="color:${ink}">${esc(t(lang, "affectedAll"))}</a></p>` : ""
-  const action = `<a class="action" href="${esc(o.approveUrl || link)}" style="display:inline-block;min-width:200px;text-align:center;padding:12px 28px;background:${btn};border-radius:8px;color:#fff;text-decoration:none;font-size:16px;font-weight:600">${esc(t(lang, o.approveUrl ? "approveBtn" : o.button || "viewBtn"))}</a>`
+  const actionUrl = esc(o.approveUrl || link)
+  const actionText = esc(t(lang, o.approveUrl ? "approveBtn" : o.button || "viewBtn"))
+  const action = msoSwap(
+    `<a class="action" href="${actionUrl}" style="display:inline-block;min-width:200px;text-align:center;padding:12px 28px;background:${btn};border-radius:8px;color:#fff;text-decoration:none;font-size:16px;font-weight:600">${actionText}</a>`,
+    msoButton({ href: actionUrl, text: actionText, color: btn, dir, font: "'Segoe UI',Arial,sans-serif" }),
+  )
   const note = (key) => `<p style="margin:10px 0 0;font-size:13px;color:${mute}">${esc(t(lang, key))}</p>`
   const clip = (v) => (v.length > 400 ? v.slice(0, 400).trimEnd() + "…" : v)
   const label = (key) => `<span style="color:${mute};font-size:13px;font-weight:600">${esc(t(lang, key))}</span>`
   const text = (key, v) => v ? `
-<p style="margin:16px 0 0">${label(key)}<br><span dir="auto" style="white-space:pre-wrap;unicode-bidi:isolate">${esc(clip(v))}</span></p>` : ""
+<p style="margin:16px 0 0">${label(key)}<br><span dir="auto" style="white-space:pre-wrap;unicode-bidi:isolate">${msoLines(esc(clip(v)))}</span></p>` : ""
   // Someone's own words, as in the app: a bar beside the text instead of quotation marks.
   const quote = o.quote ? `
 ${o.quote.label ? `<p style="margin:0 0 4px">${label(o.quote.label)}</p>` : ""}<table role="presentation" dir="${dir}" cellpadding="0" cellspacing="0" style="margin:0 0 22px;text-align:${align}"><tr>
-<td dir="${dir}" align="${align}" style="border-${align}:3px solid ${acc};padding:1px 12px"><span dir="auto" style="white-space:pre-wrap;unicode-bidi:isolate">${esc(o.quote.text)}</span></td></tr></table>` : ""
+<td dir="${dir}" align="${align}" style="border-${align}:3px solid ${acc};padding:1px 12px"><span dir="auto" style="white-space:pre-wrap;unicode-bidi:isolate">${msoLines(esc(o.quote.text))}</span></td></tr></table>` : ""
   const facts = [
     o.contact ? `${label("contact")} <span dir="auto" style="unicode-bidi:isolate">${esc(o.contact.name)}</span> <a dir="ltr" href="mailto:${esc(o.contact.email)}" style="color:${ink}">${esc(o.contact.email)}</a>` : "",
   ].filter(Boolean).map((x) => `<p style="margin:6px 0 0">${x}</p>`).join("")
@@ -296,6 +324,14 @@ ${cell("starts", sp.startTime, sp.startDay, align)}${arrow}${cell("ends", sp.end
   const bar = (c) => `<span style="display:inline-block;vertical-align:middle;background:${c};width:3px;height:9px;margin:0 1.5px;border-radius:1px"></span>`
   const mark = `<span style="display:inline-block;vertical-align:middle;border:2px solid ${ink};border-radius:5px;padding:3px 4px;line-height:0">${bar(ink)}${bar(acc)}</span>`
   const gap = rtl ? "left" : "right"
+  const panel = msoBox(`<div style="background:${paper};border-radius:10px;padding:16px 18px">`, "padding:16px 18px", { dir, color: paper })
+  const metaBox = msoBox(
+    `<div style="margin-top:${o.span ? 14 : 4}px;padding-top:${o.span ? 12 : 0}px;${o.span ? `border-top:1px solid ${line};` : ""}color:${mute};font-size:14px">`,
+    `${o.span ? `padding-top:12px;border-top:1px solid ${line};` : ""}color:${mute};font-size:14px`,
+    { dir, gap: o.span ? 14 : 4 },
+  )
+  const factsBox = msoBox(`<div style="margin-top:14px">`, "padding:0", { dir, gap: 14 })
+  const actionBox = msoBox(`<div style="margin-top:28px;text-align:center">`, "text-align:center", { dir, gap: 28 })
   return `<!doctype html><html lang="${lang}" dir="${dir}"><head>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -303,28 +339,28 @@ a:hover{text-decoration:underline!important}
 .action:hover,.action:focus{opacity:.9;text-decoration:none!important}
 a:focus{outline:2px solid ${acc};outline-offset:3px}
 @media(max-width:480px){.inset{padding:22px 20px!important}.action{display:block!important}}
-</style></head>
+</style>${msoOnly("<style>table,td,div,p,span,a,h1,h2{font-family:'Segoe UI',Arial,sans-serif!important}table{border-collapse:collapse}</style>")}</head>
 <body dir="${dir}" style="direction:${dir};margin:0;background:${paper};font-family:${font};color:${ink}">
 <div style="display:none;max-height:0;overflow:hidden;mso-hide:all">${esc(o.downtime)} · ${esc(o.when)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" dir="${dir}" style="background:${paper}"><tr><td align="center" style="padding:28px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" dir="${dir}" style="background:${paper}"><tr><td align="center" style="padding:28px 16px">${msoOnly(`<table role="presentation" align="center" width="560" dir="${dir}" cellpadding="0" cellspacing="0" style="width:560px"><tr><td width="560" style="width:560px">`)}
 <table role="presentation" width="100%" dir="${dir}" cellpadding="0" cellspacing="0" style="max-width:560px;table-layout:fixed;direction:${dir};text-align:${align}">
-<tr><td dir="${dir}" align="${align}" style="padding:0 4px 16px;font-size:15px;font-weight:600;color:${ink}"><span aria-hidden="true" dir="ltr" style="display:inline-block;margin-${gap}:8px">${mark}</span>${esc(settings().senderName)}</td></tr>
+<tr><td dir="${dir}" align="${align}" style="padding:0 4px 16px;font-size:15px;font-weight:600;color:${ink}">${msoSwap(`<span aria-hidden="true" dir="ltr" style="display:inline-block;margin-${gap}:8px">${mark}</span>`, msoMark(ink, acc))}${esc(settings().senderName)}</td></tr>
 <tr><td><table role="presentation" width="100%" dir="${dir}" cellpadding="0" cellspacing="0" style="table-layout:fixed;background:#ffffff;border:1px solid ${line};border-radius:12px;direction:${dir};text-align:${align};word-wrap:break-word;overflow-wrap:anywhere;line-height:1.55;font-size:15px">
 <tr><td class="inset" lang="${lang}" dir="${dir}" align="${align}" style="padding:30px 32px">
 <h1 style="margin:0;font-size:24px;line-height:1.25;font-weight:600">${esc(o.heading)}</h1>
 <p style="margin:12px 0 ${quote ? 10 : 22}px;color:${ink}">${esc(t(lang, "hi", { name: o.person }))}<br>${esc(o.intro)}</p>${quote}
-<div style="background:${paper};border-radius:10px;padding:16px 18px">
+${panel.open}
 <h2 dir="auto" style="margin:0 0 4px;font-size:18px;line-height:1.35;font-weight:600">${esc(o.downtime)}</h2>
 ${o.span ? span : `<div style="color:${mute};font-variant-numeric:tabular-nums">${when}</div>`}${meta.length ? `
-<div style="margin-top:${o.span ? 14 : 4}px;padding-top:${o.span ? 12 : 0}px;${o.span ? `border-top:1px solid ${line};` : ""}color:${mute};font-size:14px">${meta.join(" &nbsp;·&nbsp; ")}</div>` : ""}</div>
+${metaBox.open}${meta.join(" &nbsp;·&nbsp; ")}${metaBox.close}` : ""}${panel.close}
 ${text("purpose", o.purpose)}${text("meaning", o.meaning)}
 ${affected ? `<p style="margin:22px 0 0">${label("services")} <span style="color:${mute};font-size:13px">(${rows.length})</span></p>
 <table role="presentation" dir="${dir}" width="100%" cellpadding="0" cellspacing="0" style="table-layout:fixed;font-size:14px;text-align:${align}">${affected}</table>${affectedMore}` : ""}
-${facts ? `<div style="margin-top:14px">${facts}</div>` : ""}
-<div style="margin-top:28px;text-align:center">${action}${o.approveUrl ? note("approveNote") : ""}${o.approveUrl && readsReplies() ? note("replyNote") : ""}${o.ics ? note("icsNote") : ""}</div>
+${facts ? `${factsBox.open}${facts}${factsBox.close}` : ""}
+${actionBox.open}${action}${o.approveUrl ? note("approveNote") : ""}${o.approveUrl && readsReplies() ? note("replyNote") : ""}${o.ics ? note("icsNote") : ""}${actionBox.close}
 </td></tr></table></td></tr>
 ${o.approveUrl ? `<tr><td align="center" style="padding:18px 4px 0;font-size:13px"><a href="${esc(link)}" style="color:${mute}">${esc(t(lang, "footer"))}</a></td></tr>` : ""}
-</table></td></tr></table></body></html>`
+</table>${msoOnly("</td></tr></table>")}</td></tr></table></body></html>`
 }
 
 // ---------------------------------------------------------------- calendar invite
