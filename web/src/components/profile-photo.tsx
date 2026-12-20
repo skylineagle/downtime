@@ -12,5 +12,5 @@ export const ProfilePhoto: FC<ProfilePhotoProps> = ({ user }) => {
 
   if (!source || source === failedSource) return initials(user?.name)
 
-  return <img className="w-full h-full rounded-[50%] object-cover" src={source} alt="" onError={() => setFailedSource(source)} />
+  return <img className="w-full min-h-0 aspect-square rounded-[50%] object-cover" src={source} alt="" onError={() => setFailedSource(source)} />
 }

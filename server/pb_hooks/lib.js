@@ -650,7 +650,7 @@ function handleReply(r, outcome, adminId) {
   if (outcome !== "dismissed") {
     const text = r.getString("text") || r.getString("subject")
     setDecision(p, outcome, "manual", adminId, outcome === "rejected" ? text.slice(0, 1000) : "")
-    log(r.getString("downtime"), "recorded_how", adminId, p.getString("user"), text.slice(0, 2000), { how: "email" })
+    log(r.getString("downtime"), "recorded_how", adminId, p.getString("user"), text.slice(0, 2000), { how: "email", from: r.getString("from_email") })
   }
   closeReplies(p, outcome, adminId, r)
 }

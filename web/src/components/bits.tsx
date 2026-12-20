@@ -133,6 +133,8 @@ export function Scroller({ className, labelledBy, children }: { className?: stri
       [@media(min-width:62.5em)_and_(min-height:37.5em)]:[.d-sec>&]:min-h-0
       [@media(min-width:62.5em)_and_(min-height:37.5em)]:[.d-sec>&]:relative
       [@media(min-width:62.5em)_and_(min-height:37.5em)]:[.d-sec>&]:overflow-y-auto
+      [@media(min-width:62.5em)_and_(min-height:37.5em)]:[.d-sec>&]:p-2
+      [@media(min-width:62.5em)_and_(min-height:37.5em)]:[.d-sec>&]:-m-2
       [@media(min-width:62.5em)_and_(min-height:37.5em)]:[.d-sec>&]:[scrollbar-width:thin]
       [@media(min-width:62.5em)_and_(min-height:37.5em)]:[&[data-more]]:[mask-image:linear-gradient(to_bottom,_#000_calc(100%_-_2rem),_transparent)]
       focus-visible:[outline:2px_solid_var(--acc)] focus-visible:[outline-offset:2px]

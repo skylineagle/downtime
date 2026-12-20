@@ -74,7 +74,7 @@ test('an emailed answer becomes a card, and an admin records what it means', asy
   await expect.poll(() => state(page, participant)).toBe('approved')
   await page.goto('/downtimes/' + id)
   await expect(page.getByText(/recorded .*answer: Approved/).first()).toBeVisible()
-  await expect(page.getByText('How: Email').first()).toBeVisible()
+  await expect(page.locator('.feed').getByText(/contact@vendor\.example.? replied by email/)).toBeVisible()
 })
 
 test('the card in Hebrew', async ({ page }, info) => {
