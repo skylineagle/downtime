@@ -14,6 +14,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { isAdmin, useUser } from '@/lib/auth'
 import { errorText } from '@/lib/errors'
 import { useI18n } from '@/lib/i18n'
+import { firstName } from '@/lib/names'
 import { approvers, participants, windowEnded, type Downtime, type MailReply, type Participant } from '@/lib/pb'
 import { addReason, decide, handleReply, undoDecision, useMailReplies } from '@/lib/queries'
 import { toastArrived, useToastArriving } from '@/lib/toast-arrival'
@@ -444,7 +445,7 @@ function AskCard({ d, p, declined, titleId, onAnswer, onUndo, onClose }: {
   const [reason, setReason] = useState('')
   const [saving, setSaving] = useState(false)
   const field = useRef<HTMLInputElement>(null)
-  const by = d.expand?.creator?.name?.split(' ')[0] ?? ''
+  const by = firstName(d.expand?.creator?.name)
   const sys = systemsOf(d)
 
   useEffect(() => {

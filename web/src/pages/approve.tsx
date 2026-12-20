@@ -8,6 +8,7 @@ import { Link, useParams } from 'react-router'
 import { LanguageButton, Logo } from '@/components/app-shell'
 import { BigList, LoadError, MoreText, Quote, SevDot, Skel } from '@/components/bits'
 import { I18nProvider, storedLang, useFormat, useI18n } from '@/lib/i18n'
+import { firstName } from '@/lib/names'
 import { useNow } from '@/hooks/use-now'
 import { pb, type Lang, type Status } from '@/lib/pb'
 import { useAction } from '@/lib/queries'
@@ -67,7 +68,7 @@ function ApproveInner({ token, q }: { token: string; q: ReturnType<typeof useQue
   else {
     const closed = ['finished', 'cancelled'].includes(v.downtime.status)
     const ended = !!v.downtime.end && new Date(v.downtime.end).getTime() <= now && v.downtime.status !== 'started'
-    const first = v.person.split(' ')[0]
+    const first = firstName(v.person)
     const facts = <Facts v={v} />
     if (closed)
       body = <><h1>{t('x.nothingToDo')}</h1><p className="muted text-(--mute) lead">{t('ap.closed', { status: f.status(v.downtime.status) })}</p>{facts}</>

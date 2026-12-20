@@ -3,12 +3,8 @@ import { Input } from '@/components/ui/input'
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useFormat, useI18n } from '@/lib/i18n'
 import type { Downtime, Severity } from '@/lib/pb'
+import { initials } from '@/lib/names'
 import { cn } from '@/lib/utils'
-
-export function initials(name = '') {
-  const parts = name.trim().split(/\s+/).filter(Boolean)
-  return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase() || '?'
-}
 
 /** Round initials. */
 export function Av({ name, className }: { name?: string; className?: string }) {
