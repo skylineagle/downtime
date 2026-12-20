@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="{{.Text.Lang}}" dir="{{.Text.Dir}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<title>{{.Text.Title}} · Downtime</title>
+<style>{{.Style}}</style>
+</head>
+<body>
+<main>
+<p class="wordmark"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="7" y="8" width="18" height="16" rx="3.5" fill="none" stroke="currentColor" stroke-width="2.2"/><rect x="12" y="12" width="2.6" height="8" rx="1" fill="currentColor"/><rect x="17.4" y="12" width="2.6" height="8" rx="1" fill="var(--acc)"/></svg>Downtime</p>
+<h1>{{.Text.Title}}</h1>
+<p class="lead">{{if .Client}}{{.Text.NamedApp}} <bdi>{{.Client}}</bdi>{{else}}{{.Text.LocalApp}}{{end}} {{.Text.Use}} <span class="nowrap">{{.Text.Product}}</span> {{.Text.AsYou}}</p>
+{{if .Failed}}<p class="error" role="alert">{{.Text.Failed}}</p>{{end}}
+<form method="post">
+<label>{{.Text.Username}}<input name="username" value="{{.Username}}" autocomplete="username" autocapitalize="none" spellcheck="false" dir="ltr" required></label>
+<label>{{.Text.Password}}<input type="password" name="password" autocomplete="current-password" dir="ltr" required></label>
+<div class="actions">
+<button class="primary" name="action" value="allow">{{.Text.Allow}}</button>
+<button name="action" value="deny" formnovalidate>{{.Text.Cancel}}</button>
+</div>
+</form>
+<details>
+<summary>{{.Text.Details}}</summary>
+<dl>
+<div><dt>{{.Text.Can}}</dt><dd>{{.Text.CanText}}</dd></div>
+<div><dt>{{.Text.Admin}}</dt><dd>{{.Text.AdminText}}</dd></div>
+<div><dt>{{.Text.Lasts}}</dt><dd>{{.Text.LastsText}}</dd></div>
+<div><dt>{{.Text.Returns}}</dt><dd><bdi dir="ltr">{{.ReturnHost}}</bdi></dd></div>
+</dl>
+</details>
+<p class="foot">{{.Text.Warning}} <a href="{{.OtherURL}}" lang="{{.Text.OtherLang}}">{{.Text.OtherName}}</a></p>
+</main>
+</body>
+</html>
