@@ -290,7 +290,7 @@ Set these in `.env` and restart. Without `IMAP_HOST`, nothing is read and the em
 ### 9. Admins, roles and defaults
 
 - **Make the first admin:** sign in to the app once, then in the dashboard go to **Collections → users**, open your record and set `role` to `admin`. After that, admins manage roles in the app's **Users** page.
-- Roles: **admin** (plans and manages downtimes, groups, users and defaults), **viewer** (sees everything, changes nothing), **user** (sees and answers the downtimes they're on).
+- Roles: **admin** (plans and manages downtimes, groups, users and defaults), **viewer** (sees everything, and can only answer the downtimes they're asked to approve), **user** (sees and answers the downtimes they're on).
 - Admins set app-wide defaults in the app under **Settings → App defaults**: reminder times, default language (English or Hebrew), app URL and sender name. Severity levels live in the **severities** collection in the dashboard.
 
 ### 10. Backups, updates and monitoring

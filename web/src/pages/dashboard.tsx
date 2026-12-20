@@ -78,7 +78,7 @@ export default function DashboardPage() {
     })
     .sort((a, b) => (tab === 'past' && !searching ? startTime(b) - startTime(a) : startTime(a) - startTime(b)))
 
-  const side = user?.role !== 'viewer' // viewers are never asked for anything
+  const side = user?.role !== 'viewer' || data.some((d) => approvers(d).some((p) => p.user === user.id))
   const hour = new Date().getHours()
   const first = user?.name?.split(' ')[0] ?? ''
   const greeting = t(hour < 12 ? 'dash.morning' : hour < 18 ? 'dash.afternoon' : 'dash.evening', { name: first })

@@ -17,6 +17,9 @@ async function step(page: Page, name: StepName) {
 }
 async function plan(page: Page, name: string) {
   await login(page)
+  await planAnother(page, name)
+}
+async function planAnother(page: Page, name: string) {
   await page.goto('/downtimes/new')
   await page.locator('#name').fill(name)
   await page.locator('#purpose').fill('Move the gateway to the new release')
@@ -164,6 +167,7 @@ test('directory approver declines, explains and changes answer while informed us
   await login(user, 'dlevi')
   await user.goto(url)
   await button(user, 'Decline').click()
+  await expect(user.getByPlaceholder(/why/)).toBeFocused()
   await user.getByPlaceholder(/why/).fill('Backup still running')
   await button(user, 'Add reason').click()
   await expect(user.getByText('Backup still running').first()).toBeVisible()
@@ -171,10 +175,68 @@ test('directory approver declines, explains and changes answer while informed us
   await expect(page.getByRole('heading', { name: / declined$/ })).toBeVisible()
   await button(user, 'Change').click()
   await button(user, 'Approve').click()
-  await expect(user.getByText(/You answered: Approved/)).toBeVisible()
+  await expect(user.locator('.ps-row-approved').filter({ hasText: '(you)' })).toBeVisible()
+  await expect(button(user, 'Approve')).toHaveCount(0)
   await closePage(user)
   await page.reload()
   await expect(page.getByText('Everyone approved').first()).toBeVisible()
+})
+
+test('a viewer who approves can answer on the page and the dashboard, other viewers stay read-only', async ({ page, browser }) => {
+  await login(page)
+  const headers = await authHeaders(page)
+  const viewer = async (name: string) => {
+    const email = `${name.toLowerCase().replace(' ', '-')}@example.com`
+    const added = await page.request.post('/api/directory/ensure-users', { headers, data: { people: [{ name, email }] } })
+    expect(added.ok(), await added.text()).toBe(true)
+    const { users } = await added.json() as { users: Record<string, string> }
+    const updated = await page.request.patch(`/api/collections/users/records/${users[email]}`, { headers, data: { role: 'viewer' } })
+    expect(updated.ok(), await updated.text()).toBe(true)
+    await setAppPassword(page, email, 'viewer-pass-1')
+    return email
+  }
+  const approver = await viewer('Vera Approver')
+  const observer = await viewer('Olga Observer')
+  const ask = async (name: string) => {
+    await planAnother(page, name)
+    await system(page, `System for ${name}`)
+    await step(page, 'Who needs to know')
+    await paste(page, 'zoe@example.com')
+    await paste(page, approver)
+    await save(page)
+    return page.url()
+  }
+  const first = await ask('Viewer answers here')
+  await ask('Viewer answers on the dashboard')
+
+  const vera = await extraPage(browser)
+  await signIn(vera, approver, 'viewer-pass-1')
+  await expect(vera).toHaveURL('/')
+  await expect(vera.locator('li.need').first()).toBeVisible()
+  await vera.goto(first)
+  const rows = vera.locator('.d-people .person')
+  await expect(rows).toHaveCount(2)
+  await expect(rows.first()).toContainText('Waiting for your answer')
+  await expect(vera.locator('.d-head-acts').getByRole('button')).toHaveCount(0)
+  await rows.first().getByRole('button', { name: 'Approve' }).click()
+  await expect(rows.first()).toContainText('Approved')
+  await button(vera, 'Change').click()
+  await button(vera, 'Cancel').click()
+  await expect(rows.first()).toContainText('Approved')
+  await vera.goto('/')
+  const card = vera.locator('li.need').filter({ hasText: 'Viewer answers on the dashboard' })
+  await card.getByRole('button', { name: 'Approve', exact: true }).click()
+  await expect(vera.locator('.allclear')).toBeVisible()
+  await closePage(vera)
+
+  const olga = await extraPage(browser)
+  await signIn(olga, observer, 'viewer-pass-1')
+  await expect(olga).toHaveURL('/')
+  await expect(olga.getByRole('heading', { name: /^Needs you/ })).toHaveCount(0)
+  await olga.goto(first)
+  await expect(olga.getByRole('heading', { name: 'Viewer answers here', exact: true })).toBeVisible()
+  await expect(button(olga, 'Approve')).toHaveCount(0)
+  await closePage(olga)
 })
 
 test('remind, record by phone, override decline, reset approvals and cancel', async ({ page }) => {
@@ -385,7 +447,7 @@ test('mixed directory and external approvals require both responses and survive 
   await login(member, 'dlevi')
   await member.goto(page.url())
   await button(member, 'Approve').click()
-  await expect(member.getByText(/You answered: Approved/)).toBeVisible()
+  await expect(member.locator('.ps-row-approved').filter({ hasText: '(you)' })).toBeVisible()
   await closePage(member)
   await page.reload()
   await expect(page.getByText('2/2', { exact: true })).toBeVisible()
