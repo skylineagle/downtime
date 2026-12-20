@@ -8,6 +8,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Av, Empty, LoadError, SearchIcon, Sheet, Skel } from '@/components/bits'
 import { ensureUsers, PeopleSheet, useDebounced } from '@/components/pickers'
 import { useFormat, useI18n } from '@/lib/i18n'
+import { linkOutlookGroup, searchOutlookGroups } from '@/lib/outlook-groups'
 import { pb, type DirectoryGroup, type Group } from '@/lib/pb'
 import { useAction, useGroups } from '@/lib/queries'
 
@@ -193,11 +194,11 @@ function LinkSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { data = [], isFetching } = useQuery({
     queryKey: ['dir-groups', dq],
     enabled: open && dq.length >= 2,
-    queryFn: () => pb.send<DirectoryGroup[]>('/api/directory/groups', { query: { q: dq } }),
+    queryFn: () => searchOutlookGroups(dq),
   })
   const link = (g: DirectoryGroup) => run(g.dn, async () => {
-    const rec = await pb.collection('groups').create({ name: g.name, outlook_email: g.email, outlook_dn: g.dn })
-    await pb.send(`/api/groups/${rec.id}/sync`, { method: 'POST' })
+    const rec = await linkOutlookGroup(g.email)
+    if (!rec) return void toast.error(t('grp.noGroups'))
     await qc.invalidateQueries({ queryKey: ['groups'] })
     onClose()
     navigate(`/groups?g=${rec.id}`)

@@ -238,24 +238,50 @@ type Group struct {
 
 type groupDirectory interface {
 	SearchGroups(q string, limit int) ([]Group, error)
+	// FindGroupByEmail matches a group's address or one of its aliases; nil when there is none.
+	FindGroupByEmail(email string) (*Group, error)
 	// GroupMembers returns the people in a group, including nested groups.
 	GroupMembers(dn string) ([]Person, error)
+}
+
+func groupSearchFilter(q string) string {
+	q = ldap.EscapeFilter(q)
+	return fmt.Sprintf("(&(objectClass=group)(mail=*)(|(cn=*%s*)(displayName=*%s*)(mail=%s*)(proxyAddresses=smtp:%s*)))", q, q, q, q)
+}
+
+func groupEmailFilter(email string) string {
+	email = ldap.EscapeFilter(email)
+	return fmt.Sprintf("(&(objectClass=group)(mail=*)(|(mail=%s)(proxyAddresses=smtp:%s)))", email, email)
 }
 
 func (d *ldapDirectory) SearchGroups(q string, limit int) ([]Group, error) {
 	if !d.Enabled() {
 		return nil, nil
 	}
-	q = ldap.EscapeFilter(strings.TrimSpace(q))
+	q = strings.TrimSpace(q)
 	if len(q) < 2 {
 		return nil, nil
 	}
+	return d.findGroups(groupSearchFilter(q), limit)
+}
+
+func (d *ldapDirectory) FindGroupByEmail(email string) (*Group, error) {
+	if !d.Enabled() {
+		return nil, nil
+	}
+	groups, err := d.findGroups(groupEmailFilter(email), 2)
+	if err != nil || len(groups) != 1 {
+		return nil, err
+	}
+	return &groups[0], nil
+}
+
+func (d *ldapDirectory) findGroups(filter string, limit int) ([]Group, error) {
 	conn, err := d.serviceConn()
 	if err != nil {
 		return nil, err
 	}
 	defer conn.Close()
-	filter := fmt.Sprintf("(&(objectClass=group)(mail=*)(|(cn=*%s*)(displayName=*%s*)(mail=%s*)))", q, q, q)
 	res, err := conn.Search(ldap.NewSearchRequest(d.c.LDAPBaseDN, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases,
 		limit, 10, false, filter, []string{"cn", "displayName", "mail"}, nil))
 	if err != nil && !ldap.IsErrorWithCode(err, ldap.LDAPResultSizeLimitExceeded) {
@@ -309,6 +335,15 @@ func (mockDirectory) SearchGroups(q string, limit int) ([]Group, error) {
 		}
 	}
 	return out, nil
+}
+
+func (mockDirectory) FindGroupByEmail(email string) (*Group, error) {
+	for g := range mockGroups {
+		if strings.EqualFold(g.Email, email) {
+			return &g, nil
+		}
+	}
+	return nil, nil
 }
 
 func (mockDirectory) GroupMembers(dn string) ([]Person, error) {

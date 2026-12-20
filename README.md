@@ -277,7 +277,7 @@ Set these in `.env` and restart. Without `IMAP_HOST`, nothing is read and the em
 ### 7. Active Directory and Outlook groups
 
 - **People search and Windows login** use the `LDAP_*` settings. Anyone in AD who matches `LDAP_USER_FILTER` can sign in with their Windows username (or `user@domain`) and password. An app account is created on first sign-in, with role `user`.
-- **Outlook distribution groups**: in the app, an admin opens **Groups → Link Outlook group**, searches by name, and links it. Members are read from AD, nested groups included, and re-synced every hour, so Outlook group changes show up automatically. Only mail-enabled AD groups (with an email address) are listed.
+- **Outlook distribution groups**: in the app, an admin opens **Groups → Link Outlook group**, searches by name, and links it. Members are read from AD, nested groups included, and re-synced every hour, so Outlook group changes show up automatically. The people picker on a downtime also finds Outlook groups by name or address, and links one when it's picked. Each member gets their own email, and later membership changes don't touch downtimes the group is already on. Only mail-enabled AD groups (with an email address) are listed.
 - To check the bind account, from a machine with OpenLDAP tools:
   `ldapsearch -H ldaps://dc01.corp.local -D "<LDAP_BIND_DN>" -w '<password>' -b "DC=corp,DC=local" "(mail=someone@corp.local)" cn mail`
 

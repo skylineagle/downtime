@@ -54,6 +54,7 @@ func newTestApp(t *testing.T, withHooks bool) (core.App, http.Handler, string) {
 	}
 
 	registerRoutes(app, mockDirectory{})
+	registerGroupRoutes(app, mockDirectory{})
 	r, err := apis.NewRouter(app)
 	if err != nil {
 		t.Fatal(err)

@@ -1,13 +1,15 @@
 import { chipStyles, buttonRow, avatarStyles, pickerBox, pickerList } from '@/components/ui/control-styles'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { toast } from '@yusufceng1z/ding-react'
 import { Popover, PopoverTrigger, PopoverContent } from './ui/popover'
 import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { initials, Sheet } from '@/components/bits'
 import { useI18n } from '@/lib/i18n'
 import { pb, type DirectoryPerson, type Group, type User } from '@/lib/pb'
-import { useGroups } from '@/lib/queries'
+import { linkOutlookGroup, searchOutlookGroups } from '@/lib/outlook-groups'
+import { useAction, useGroups } from '@/lib/queries'
 import { normalizeEmail } from '@/lib/utils'
 
 const newPerson = `new text-(--acc) text-[0.6875rem] tracking-[0.04em] font-[600] uppercase [:lang(he)_&]:[text-transform:none]
@@ -206,12 +208,23 @@ export function PeopleList({ onPick, taken, withGroups = true, allowEmail = true
     queryFn: () => pb.send<DirectoryPerson[]>('/api/directory/search', { query: { q: dq.trim() } }),
   })
   const { data: groups = [] } = useGroups()
+  const { data: directoryGroups = [], isFetching: isFetchingGroups } = useQuery({
+    queryKey: ['dir-groups', dq.trim()],
+    enabled: withGroups && dq.trim().length >= 2,
+    queryFn: () => searchOutlookGroups(dq.trim()),
+  })
+  const queryClient = useQueryClient()
+  const { run, busy } = useAction()
   const ql = q.trim().toLowerCase()
-  const shownGroups = withGroups ? groups.filter((g: Group) => !ql || g.name.toLowerCase().includes(ql)) : []
+  const shownGroups = withGroups ? groups.filter((g: Group) =>
+    !ql || g.name.toLowerCase().includes(ql) || g.outlook_email?.startsWith(ql)) : []
+  const newGroups = withGroups && ql.length >= 2
+    ? directoryGroups.filter((d) => !groups.some((g) => g.outlook_dn === d.dn || g.outlook_email === d.email)) : []
   const takenEmails = new Set(Array.from(taken, normalizeEmail))
   const email = normalizeEmail(q)
-  const settled = dq === q && !isFetching
-  const addByEmail = allowEmail && isEmailAddress(email) && settled && !results.some((r) => normalizeEmail(r.email) === email)
+  const isGroupEmail = [...shownGroups.map((g) => g.outlook_email), ...newGroups.map((g) => g.email)].includes(email)
+  const settled = dq === q && !isFetching && !isFetchingGroups
+  const addByEmail = allowEmail && isEmailAddress(email) && settled && !isGroupEmail && !results.some((r) => normalizeEmail(r.email) === email)
   const invalidEmail = allowEmail && email.includes('@') && !isEmailAddress(email) && settled && !results.length
   const app = results.filter((r) => r.source === 'app')
   const outlook = results.filter((r) => r.source !== 'app')
@@ -221,15 +234,32 @@ export function PeopleList({ onPick, taken, withGroups = true, allowEmail = true
     setQ('')
     input.current?.focus()
   }
+  const pickGroup = (group: Group) => {
+    const members = group.expand?.members ?? []
+    if (!members.length) return void toast.error(t('pp.emptyGroup', { name: group.name }))
+    pick(members.map((member) => personFromUser(member, group.name)))
+  }
+  const addByAddress = (address: string) => {
+    const pickPerson = () => pick([{ email: address, name: address, emailOnly: true }])
+    if (!withGroups) return pickPerson()
+    if (busy) return
+    void run(address, async () => {
+      const group = await linkOutlookGroup(address)
+      if (!group) return pickPerson()
+      void queryClient.invalidateQueries({ queryKey: ['groups'] })
+      pickGroup(group)
+    })
+  }
   const paste = (e: ClipboardEvent<HTMLInputElement>) => {
     if (!allowEmail) return
     const address = normalizeEmail(e.clipboardData.getData('text'))
     if (!isEmailAddress(address) || takenEmails.has(address)) return
     e.preventDefault()
-    pick([{ email: address, name: address, emailOnly: true }])
+    setQ(address)
+    addByAddress(address)
   }
   const first = () => {
-    if (addByEmail) return pick([{ email, name: email, emailOnly: true }])
+    if (addByEmail || isGroupEmail) return addByAddress(email)
     const r = results.find((x) => !takenEmails.has(normalizeEmail(x.email)))
     if (r) return pick([{ email: r.email, name: r.name, userId: r.userId }])
   }
@@ -254,7 +284,7 @@ export function PeopleList({ onPick, taken, withGroups = true, allowEmail = true
         {addByEmail && (
           <ul className={pickerList}>
             {row(`e-${email}`, t('pp.addByEmail', { email }), <span className={newPerson}>{t('pp.notInApp')}</span>,
-              () => pick([{ email, name: email, emailOnly: true }]), takenEmails.has(email), '@')}
+              () => addByAddress(email), takenEmails.has(email), '@')}
           </ul>
         )}
         {app.length > 0 && <>
@@ -271,8 +301,16 @@ export function PeopleList({ onPick, taken, withGroups = true, allowEmail = true
               const members = g.expand?.members ?? []
               const all = members.length > 0 && members.every((m) => takenEmails.has(normalizeEmail(m.email)))
               return row(`g-${g.id}`, <bdi>{g.name}</bdi>, members.map((m) => m.name.split(' ')[0]).join(', ') || '—',
-                () => pick(members.map((u) => personFromUser(u, g.name))), all || !members.length, '#')
+                () => pickGroup(g), all || !members.length, '#')
             })}
+          </ul>
+        </>}
+        {newGroups.length > 0 && <>
+          <p className="pop-h text-[0.8125rem] text-(--mute) [margin:0.5rem_0.625rem_0.25rem] font-[500]">{t('pp.groupsFromOutlook')}</p>
+          <ul className={pickerList}>
+            {newGroups.map((g) => row(`dg-${g.dn}`, <bdi>{g.name}</bdi>,
+              <><span dir="ltr">{g.email}</span> · <span className={newPerson}>{t('pp.notInApp')}</span></>,
+              () => addByAddress(g.email), false, '#'))}
           </ul>
         </>}
         {outlook.length > 0 && <>
@@ -283,7 +321,7 @@ export function PeopleList({ onPick, taken, withGroups = true, allowEmail = true
               () => pick([{ email: r.email, name: r.name, userId: r.userId }]), takenEmails.has(normalizeEmail(r.email)), initials(r.name)))}
           </ul>
         </>}
-        {ql.length >= 2 && settled && !results.length && !addByEmail && !invalidEmail && !shownGroups.length && (
+        {ql.length >= 2 && settled && !results.length && !addByEmail && !invalidEmail && !shownGroups.length && !newGroups.length && (
           <p className="muted text-(--mute) pad p-2.5">{t('pp.noOne')} {allowEmail ? t('pp.startTypingOrPaste') : ''}</p>
         )}
         {ql.length < 2 && <p className="hint text-(--mute) text-[0.875rem] mt-1.5 [.f_&]:mt-0 pad p-2.5">{t(allowEmail ? 'pp.startTypingOrPaste' : 'pp.startTyping')}</p>}
