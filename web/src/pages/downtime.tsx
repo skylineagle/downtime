@@ -1,12 +1,17 @@
-import { textButton, noticeStyles, overlapWarning, backLink } from '@/components/ui/control-styles'
+import { textButton, disclosure, noticeStyles, overlapWarning, backLink } from '@/components/ui/control-styles'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
+import { Spinner } from '@/components/ui/spinner'
+import { Travel } from '@/components/ui/travel'
+import { AnimatedNumber } from '@/components/ui/animated-number'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ClientResponseError } from 'pocketbase'
 import { toast } from '@yusufceng1z/ding-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { LoadError, Menu, Num, Quote, Scroller, SevDot, Skel, useStatusText, type MenuItem } from '@/components/bits'
+import { BusyIcon } from '@/components/busy-icon'
+import { IconSwap } from '@/components/icon-swap'
 import { Icon, type IconName } from '@/components/icons'
 import { DowntimeContact } from '@/components/downtime-contact'
 import { MyApproval } from '@/components/my-approval'
@@ -16,6 +21,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { ActionSheets, useAttentionChoices, type SheetKind } from '@/components/downtime-actions'
 import { useNow } from '@/hooks/use-now'
 import { isAdmin, useUser } from '@/lib/auth'
+import { useNewest } from '@/hooks/use-newest'
 import { celebrate } from '@/lib/celebrate'
 import { useFormat, useI18n, type MessageKey } from '@/lib/i18n'
 import { LIVE, affected, approvers, participants, pb, windowEnded, type Activity, type Downtime, type Participant, type Status } from '@/lib/pb'
@@ -35,7 +41,7 @@ const calendarDay = `cal-page block w-19 flex-none border border-(--line2) round
   [.no-date_&>b]:text-(--mute)`
 
 const undated = `no-date flex items-center gap-4 text-(--ink2) text-pretty [button&]:[width:fit-content] [button&]:max-w-full
-  [button&]:text-start [button&]:rounded-[0.75rem] [button&_.link]:whitespace-nowrap
+  [button&]:text-start [button&]:rounded-[0.75rem] [button&]:[transition:transform_0.12s_var(--ease-enter)] [button&:active]:[transform:scale(0.98)] [button&_.link]:whitespace-nowrap
   [@media(hover:hover)]:[button&:hover_.link]:text-(--ink)
   [@media(hover:hover)]:[button&:hover_.link]:decoration-(--ink)
   [button&:focus-visible]:[outline:2px_solid_var(--acc)] [button&:focus-visible]:[outline-offset:0.375rem]`
@@ -77,6 +83,7 @@ function Detail({ d, failed }: { d: Downtime; failed: ReactNode }) {
     setSheet(k)
   }
 
+  const dated = !!d.start && d.status !== 'postponed'
   const targetIds = systems.map((a) => a.target)
   const overlapCheck = useQuery({
     queryKey: ['overlaps', d.id, d.start, d.end, targetIds.join(',')],
@@ -87,7 +94,7 @@ function Detail({ d, failed }: { d: Downtime; failed: ReactNode }) {
 
   return (
     <div className="page detail-page max-w-none">
-      <article className="detail [&_.back]:m-0 [&_.ico]:w-4.5 [&_.ico]:h-4.5 [&_.ico]:flex-none [&_.note]:m-0 [&_.note]:py-2
+      <article className="detail [animation:dt-fade_0.18s_ease-out] [&_.back]:m-0 [&_.ico]:w-4.5 [&_.ico]:h-4.5 [&_.ico]:flex-none [&_.note]:m-0 [&_.note]:py-2
         [&_.note]:px-3.5 [&_.sec-h]:flex [&_.sec-h]:items-baseline [&_.sec-h]:gap-2 [&_.sec-h]:[margin:0_0_0.375rem]
         [&_.sec-h]:text-[1rem] [&_.sec-h]:font-[600] [&_.sec-h_.count]:m-0 [&_:is(.sys-sev,.sys-note)]:text-[0.875rem]
         [&_:is(.sys-sev,.sys-note)]:text-(--mute) [&_.ovl]:flex [&_.ovl]:gap-2 [&_.ovl]:[margin:0.5rem_0_0]
@@ -125,8 +132,10 @@ function Detail({ d, failed }: { d: Downtime; failed: ReactNode }) {
                 [@media(min-width:47.5em)]:[gap:1.5rem_clamp(2rem,_4vw,_3.25rem)] [@media(min-width:47.5em)]:mt-6">
                 <div className="d-when max-w-88 [@media(min-width:47.5em)]:[flex:0_0_20.5rem] [@media(min-width:47.5em)]:[&:has(.no-date)]:[flex:0_1_auto] [.wsum_&]:m-0" role="group" aria-label={t('x.when')}>
                   {/* A postponed downtime's old times no longer mean anything. */}
-                  {d.start && d.status !== 'postponed' ? <Window start={d.start} end={d.end} rollback={d.rollback_minutes ?? 0} />
-                    : <NoDate postponed={d.status === 'postponed'} onPick={admin && d.status === 'postponed' ? () => open('reschedule') : undefined} />}
+                  <Travel position={dated ? Date.parse(d.start) + Date.parse(d.end) : Infinity}>
+                    {dated ? <Window start={d.start} end={d.end} rollback={d.rollback_minutes ?? 0} />
+                      : <NoDate postponed={d.status === 'postponed'} onPick={admin && d.status === 'postponed' ? () => open('reschedule') : undefined} />}
+                  </Travel>
                 </div>
                 <div className="d-side grid gap-3.5 [justify-items:start] min-w-0">
                   <BigStatus d={d} />
@@ -198,20 +207,15 @@ const STATUS_ICON: Record<Status, IconName> = {
 /** A section that opens on request: its heading and count, and a short preview while it is closed. */
 function Fold({ title, count, preview, children }: { title: string; count: number; preview?: ReactNode; children: ReactNode }) {
   return (
-    <details className="fold [interpolate-size:allow-keywords] [&>summary]:flex [&>summary]:flex-wrap [&>summary]:items-center
+    <details className={`fold ${disclosure} [&>summary]:flex [&>summary]:flex-wrap [&>summary]:items-center
       [&>summary]:[gap:0.25rem_0.5rem] [&>summary]:[width:fit-content] [&>summary]:max-w-full
       [&>summary]:[padding-block:0.25rem] [&>summary]:rounded-[0.375rem] [&>summary]:cursor-pointer
       [&>summary]:[list-style:none] [&>summary::-webkit-details-marker]:hidden
       [&>summary:focus-visible]:[outline:2px_solid_var(--acc)] [&>summary:focus-visible]:[outline-offset:0.25rem]
       [.detail_&_.sec-h]:m-0 [&>summary>.ico]:me-2.5 [&>summary>.ico]:w-4 [&>summary>.ico]:h-4
       [&>summary>.ico]:text-(--mute) [&>summary>.ico]:[transition:transform_0.2s_var(--ease-enter),_color_0.15s]
-      [&>summary:hover>.ico]:text-(--ink) [&[open]>summary>.ico]:[transform:rotate(180deg)] [&::details-content]:h-0
-      [&::details-content]:opacity-[0] [&::details-content]:overflow-clip
-      [&::details-content]:[overflow-clip-margin:0.25rem]
-      [&::details-content]:[transition:height_0.22s_var(--ease-enter),_opacity_0.18s,_content-visibility_0.22s_allow-discrete]
-      [&[open]::details-content]:h-auto [&[open]::details-content]:opacity-[1]
-      [@media(prefers-reduced-motion:reduce)]:[&::details-content]:[transition:none]
-      [@media(prefers-reduced-motion:reduce)]:[&>summary>.ico]:[transition:none]">
+      [&>summary:hover>.ico]:text-(--ink) [&[open]>summary>.ico]:[transform:rotate(180deg)]
+      [@media(prefers-reduced-motion:reduce)]:[&>summary>.ico]:[transition:none]`}>
       <summary>
         <h2 className="sec-h [font:600_0.9375rem/1.4_var(--sans)] text-(--ink) [margin:0_0_0.75rem]">{title} <span className="count font-[500] text-(--mute) tabular-nums ms-1 [.sec-h_&]:text-(--mute) [.sec-h_&]:font-[500] [.sec-h_&]:ms-1">{count}</span></h2>
         <Icon name="chevron" />
@@ -252,14 +256,15 @@ function BigStatus({ d }: { d: Downtime }) {
   return (
     <p className={`big-st inline-flex items-center [gap:0.1875rem_0.5rem] max-w-full [padding:0.375rem_0.875rem_0.375rem_0.6875rem]
       rounded-[1.125rem] bg-(--soft) text-(--ink2) text-[1.0625rem] leading-[1.375rem]
+      [transition:background_0.3s_var(--ease-enter),color_0.2s,box-shadow_0.3s_var(--ease-enter)]
       [[dir=rtl]_&]:[padding-inline:0.6875rem_0.875rem] [&_b]:font-[650] [&_.ico]:[stroke-width:2.3]
-      [&>span]:ps-[0.5625rem]
-      [&>span]:[border-inline-start:1px_solid_color-mix(in_srgb,_currentColor_55%,_transparent)]
-      [&>span]:leading-[1.15] [&>span]:font-[500] [&.is-pending]:bg-(--acc-soft) [&.is-pending]:text-(--acc)
+      [&>b~span]:ps-[0.5625rem]
+      [&>b~span]:[border-inline-start:1px_solid_color-mix(in_srgb,_currentColor_55%,_transparent)]
+      [&>b~span]:leading-[1.15] [&>b~span]:font-[500] [&.is-pending]:bg-(--acc-soft) [&.is-pending]:text-(--acc)
       [&.is-pending]:[box-shadow:inset_0_0_0_1.5px_var(--acc)] [&.is-approved]:bg-(--ok) [&.is-approved]:text-(--bg)
       [&.is-attention]:bg-(--acc) [&.is-attention]:text-(--bg) [&.is-started]:bg-(--ink) [&.is-started]:text-(--bg)
       is-${d.status}`} data-status={d.status}>
-      <Icon name={STATUS_ICON[d.status]} /><b>{f.status(d.status)}</b>{more && <>{' '}<span>{more}</span></>}
+      <IconSwap name={STATUS_ICON[d.status]} /><b key={d.status} className="[animation:dt-enter_0.24s_var(--ease-enter)]">{f.status(d.status)}</b>{more && <>{' '}<span>{more}</span></>}
     </p>
   )
 }
@@ -367,12 +372,14 @@ function AdminBar({ d, onSheet }: { d: Downtime; onSheet: (k: SheetKind) => void
   const edit = () => navigate(`/downtimes/${d.id}/edit`)
   const dup = () => navigate(`/downtimes/new?copy=${d.id}`)
 
-  const vis: { icon: IconName; label: string; on: () => void; primary?: boolean }[] = []
-  if (s === 'draft') vis.push({ icon: 'send', label: t('act.publish'), on: publish, primary: true }, { icon: 'edit', label: t('common.edit'), on: edit })
+  const vis: { key?: string; icon: IconName; label: string; on: () => void; primary?: boolean }[] = []
+  if (s === 'draft') vis.push({ key: 'publish', icon: 'send', label: t('act.publish'), on: publish, primary: true }, { icon: 'edit', label: t('common.edit'), on: edit })
   if (s === 'postponed') vis.push({ icon: 'calendar', label: t('x.pickDate'), on: () => onSheet('reschedule'), primary: true }, { icon: 'edit', label: t('common.edit'), on: edit })
   if (live || s === 'started') vis.push({ icon: 'edit', label: t('common.edit'), on: edit })
-  if (s === 'pending' && waiting) vis.push({ icon: 'remind', label: t('act.remindAll'), on: () => send() })
+  if (s === 'pending' && waiting) vis.push({ key: 'send', icon: 'remind', label: t('act.remindAll'), on: () => send() })
   if (['finished', 'cancelled'].includes(s)) vis.push({ icon: 'copy', label: t('act.duplicate'), on: dup })
+
+  const sendingFromMenu = busy === 'send' && !vis.some((action) => action.key === 'send')
 
   const more: MenuItem[] = []
   if (live && waiting) more.push({ label: t('act.record'), onSelect: () => onSheet('record') })
@@ -394,7 +401,7 @@ function AdminBar({ d, onSheet }: { d: Downtime; onSheet: (k: SheetKind) => void
     <div className="adminbar [@media(max-width:43.75em)]:[&_.btn]:[flex:0_1_auto] flex gap-2 flex-wrap items-center
       [@media(max-width:47.4375em)]:gap-1.5 [@media(max-width:47.4375em)]:[&_.btn]:px-[0.625rem]">
       {vis.map((b) => (
-        <Button key={b.label} type="button" variant={b.primary ? 'default' : 'outline'} onClick={b.on} disabled={!!busy}><Icon name={b.icon} />{b.label}</Button>
+        <Button key={b.label} type="button" variant={b.primary ? 'default' : 'outline'} onClick={b.on} busy={busy === b.key} disabled={!!busy}><Icon name={b.icon} />{b.label}</Button>
       ))}
       {more.length + danger.length > 0 && (
         <Menu align="start" items={[...more, ...danger]}
@@ -402,7 +409,7 @@ function AdminBar({ d, onSheet }: { d: Downtime; onSheet: (k: SheetKind) => void
             text-[0.9375rem] [.detail_&_.ico]:w-[0.9375rem] [.detail_&_.ico]:h-[0.9375rem]
             [.detail_&_.ico]:[transition:transform_0.2s_var(--ease-enter)]
             [&[data-state=open]_.ico]:[transform:rotate(180deg)]
-            [@media(prefers-reduced-motion:reduce)]:[.detail_&_.ico]:[transition:none]`}>{t('act.more')}<Icon name="chevron" /></button>} />
+            [@media(prefers-reduced-motion:reduce)]:[.detail_&_.ico]:[transition:none]`}>{t('act.more')}<BusyIcon name="chevron" busy={sendingFromMenu} /></button>} />
       )}
     </div>
   )
@@ -421,7 +428,7 @@ function AttentionPanel({ d, onSheet }: { d: Downtime; onSheet: (k: SheetKind) =
   const main = choices.find((c) => c.key === 'reschedule')
   const ordered = [...(main ? [main] : []), ...choices.filter((c) => c !== main)]
   return (
-    <section className="attn grid gap-2.5 [.detail_&_h2]:flex [.detail_&_h2]:gap-2 [.detail_&_h2]:text-(--acc)
+    <section className="attn [animation:dt-enter_var(--t-page)_var(--ease-enter)] grid gap-2.5 [.detail_&_h2]:flex [.detail_&_h2]:gap-2 [.detail_&_h2]:text-(--acc)
       [.detail_&_h2]:[font:600_1.375rem/1.3_var(--sans)] [.detail_&_h2]:wrap-anywhere [.detail_&_h2]:text-balance
       [.detail_&_h2_.ico]:w-5.5 [.detail_&_h2_.ico]:h-5.5 [.detail_&_h2_.ico]:mt-[0.2rem]
       [.detail_&_h2_.ico]:[stroke-width:2.2] [.detail_&_h2_span]:min-w-0" aria-labelledby="attn-h">
@@ -434,12 +441,12 @@ function AttentionPanel({ d, onSheet }: { d: Downtime; onSheet: (k: SheetKind) =
               {c === main ? (
                 <Button type="button" className="choice bg-(--acc) border-(--acc) text-(--bg)
                   hover:[&:not(:disabled)]:bg-(--acc) hover:[&:not(:disabled)]:border-(--acc)
-                  hover:[&:not(:disabled)]:[filter:brightness(1.1)]" onClick={c.on} disabled={busy}>
+                  hover:[&:not(:disabled)]:[filter:brightness(1.1)]" onClick={c.on} busy={busy === c.key} disabled={!!busy}>
                   <Icon name={c.key} />{c.label}
                 </Button>
               ) : (
-                <button type="button" className={`choice min-h-10 ${textButton} ${c.key === 'cancel' ? 'danger' : ''}`} onClick={c.on} disabled={busy}>
-                  {c.label}
+                <button type="button" className={`choice min-h-10 ${textButton} ${c.key === 'cancel' ? 'danger' : ''}`} onClick={c.on} aria-busy={busy === c.key || undefined} disabled={!!busy}>
+                  {c.label}{busy === c.key && <Spinner className="inline-block size-3.5 ms-1.5 align-[-0.125rem]" />}
                 </button>
               )}
             </TooltipTrigger>
@@ -469,7 +476,7 @@ function Approvals({ d, onRecord }: { d: Downtime; onRecord: (p: Participant) =>
       [@media(min-width:62.5em)_and_(min-height:37.5em)]:[.d-people>&]:flex
       [@media(min-width:62.5em)_and_(min-height:37.5em)]:[.d-people>&]:flex-col
       [@media(min-width:62.5em)_and_(min-height:37.5em)]:[&>*]:flex-none" aria-labelledby="ap-h">
-      <h2 className="sec-h [font:600_0.9375rem/1.4_var(--sans)] text-(--ink) [margin:0_0_0.75rem]" id="ap-h">{t('detail.approvals')} <span className="count font-[500] text-(--mute) tabular-nums ms-1 [.sec-h_&]:text-(--mute) [.sec-h_&]:font-[500] [.sec-h_&]:ms-1">{ok}/{aps.length}</span></h2>
+      <h2 className="sec-h [font:600_0.9375rem/1.4_var(--sans)] text-(--ink) [margin:0_0_0.75rem]" id="ap-h">{t('detail.approvals')} <span className="count font-[500] text-(--mute) tabular-nums ms-1 [.sec-h_&]:text-(--mute) [.sec-h_&]:font-[500] [.sec-h_&]:ms-1"><AnimatedNumber value={ok} text={`${ok}/${aps.length}`} /></span></h2>
       <ApprovalBar ok={ok} no={aps.filter((p) => p.state === 'rejected').length} total={aps.length} />
       {mine && <MyApproval p={mine} d={d} />}
       {others.length > 0 && <Scroller labelledBy="ap-h"><GroupedPeople size={20} openUpTo={6} people={others} keyOf={(p) => p.id} groupOf={(p) => p.group_name || undefined}
@@ -486,7 +493,7 @@ function ApprovalBar({ ok, no, total }: { ok: number; no: number; total: number 
     ? Array.from({ length: total }, (_, i) => ({ tone: i < ok ? 'ok' : i < ok + no ? 'no' : '', n: 1 }))
     : [{ tone: 'ok', n: ok }, { tone: 'no', n: no }, { tone: '', n: total - ok - no }].filter((x) => x.n)
   return <div className="ap-bar flex gap-[0.1875rem] h-1.5 [margin:0.5rem_0_0.875rem] [&_i]:flex-[1_1_0] [&_i]:bg-(--line2)
-    [&_i]:rounded-[2px] [&_.ok]:bg-(--ok) [&_.no]:bg-(--danger)" aria-hidden="true">{parts.map((x, i) => <i key={i} className={x.tone} style={{ flexGrow: x.n }} />)}</div>
+    [&_i]:[transition:background_0.35s_var(--ease-enter),flex-grow_0.35s_var(--ease-enter)] [&_i]:rounded-[2px] [&_.ok]:bg-(--ok) [&_.no]:bg-(--danger)" aria-hidden="true">{parts.map((x, i) => <i key={i} className={x.tone} style={{ flexGrow: x.n }} />)}</div>
 }
 
 function Informed({ d }: { d: Downtime }) {
@@ -512,6 +519,7 @@ const EVENT_ICONS: Record<string, IconName> = {
 }
 const EVENT_TONES: Record<string, string> = { approved: 'ok', approved_all: 'ok', finished: 'ok', declined: 'no', cancelled: 'no', attention: 'warn' }
 const FEED = 40
+const arrived = `[interpolate-size:allow-keywords] rounded-(--r) [animation:dt-arrive_0.28s_var(--ease-enter),dt-flash_1.6s_ease-out]`
 
 function ActivityFeed({ d, activity }: { d: Downtime; activity: Activity[] }) {
   const user = useUser()
@@ -521,6 +529,7 @@ function ActivityFeed({ d, activity }: { d: Downtime; activity: Activity[] }) {
   const [limit, setLimit] = useState(FEED)
   const [text, setText] = useState('')
   const { run, busy } = useAction()
+  const isNew = useNewest(activity[0]?.created)
 
   const post = async (e: FormEvent) => {
     e.preventDefault()
@@ -576,7 +585,7 @@ function ActivityFeed({ d, activity }: { d: Downtime; activity: Activity[] }) {
             [&_.btn]:w-8 [&_.btn]:min-h-8 [&_.btn]:p-0 [&_.btn]:rounded-[50%] [&_input:not(:focus)]:bg-(--soft)
             [&_input:not(:focus)]:border-transparent" onSubmit={post}>
             <Input value={text} onChange={(e) => setText(e.target.value)} placeholder={t('detail.commentPh')} aria-label={t('detail.commentPh')} />
-            <Button type="submit" variant="default" aria-label={t('detail.post')} disabled={busy === 'post' || !text.trim()}>
+            <Button type="submit" variant="default" aria-label={t('detail.post')} busy={busy === 'post'} disabled={!text.trim()}>
               <Icon name="send" />
             </Button>
           </form>
@@ -597,7 +606,7 @@ function ActivityFeed({ d, activity }: { d: Downtime; activity: Activity[] }) {
               <h3>{day}</h3>
               <ol>
                 {items.map(({ a, added }) => (
-                  <li key={a.id} className={EVENT_TONES[a.type]}>
+                  <li key={a.id} className={`${EVENT_TONES[a.type] ?? ''} ${isNew(a.created) ? arrived : ''}`}>
                     <Icon name={EVENT_ICONS[a.type] ?? 'edit'} />
                     <span className="a-t wrap-anywhere [&_small]:block [&_small]:[width:fit-content] [&_small]:max-w-full [&_small]:text-[0.875rem] [&_small]:whitespace-pre-wrap">
                       {added.length > 1 ? t('ev.addedMany', { actor: a.expand?.actor?.name ?? t('ev.system'), n: added.length }) : describe(a)}

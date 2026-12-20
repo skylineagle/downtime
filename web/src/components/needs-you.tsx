@@ -1,6 +1,7 @@
 import { textButton, iconButton } from '@/components/ui/control-styles'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
+import { AnimatedNumber } from '@/components/ui/animated-number'
 import { useIsMutating, useQueryClient } from '@tanstack/react-query'
 import { toast } from '@yusufceng1z/ding-react'
 import { AnimatePresence, motion, useIsPresent, usePresenceData, useReducedMotion, type Variants } from 'motion/react'
@@ -8,12 +9,14 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type Reac
 import { Link } from 'react-router'
 import { ActionSheets, useAttentionChoices, type SheetKind } from '@/components/downtime-actions'
 import { Quote } from '@/components/bits'
+import { BusyIcon } from '@/components/busy-icon'
 import { systemsOf, When } from '@/components/downtime-view'
 import { Icon, type IconName } from '@/components/icons'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { isAdmin, useUser } from '@/lib/auth'
 import { errorText } from '@/lib/errors'
 import { useI18n } from '@/lib/i18n'
+import { easeEnter as OUT } from '@/lib/motion'
 import { firstName } from '@/lib/names'
 import { approvers, participants, windowEnded, type Downtime, type MailReply, type Participant } from '@/lib/pb'
 import { addReason, decide, handleReply, undoDecision, useMailReplies } from '@/lib/queries'
@@ -28,7 +31,6 @@ type Meaning = 'approved' | 'rejected' | 'dismissed'
 
 const PEEK = 10 // px of each card showing under the one in front
 const DEPTH = 3 // cards drawn at once
-const OUT = [0.23, 1, 0.32, 1] as const // strong ease-out
 // A handled card fills with its outcome, starting at the pressed button, then lifts away.
 const FILL = 0.24
 const LIFT_AT = 0.34
@@ -69,10 +71,10 @@ export function NeedsYou({ data: latest, now }: { data: Downtime[]; now: number 
   const qc = useQueryClient()
   const { data: latestReplies } = useMailReplies(isAdmin(user))
   const [sheet, setSheet] = useState<{ kind: SheetKind | null; d: Downtime } | null>(null)
-  const [answering, setAnswering] = useState(false)
+  const [answering, setAnswering] = useState<{ key: string; meaning: Meaning } | null>(null)
   const mutating = useIsMutating() > 0
   const toastArriving = useToastArriving()
-  const holdCards = answering || mutating || toastArriving || !!sheet?.kind
+  const holdCards = !!answering || mutating || toastArriving || !!sheet?.kind
   const [dealt, setDealt] = useState({ data: latest, replies: latestReplies })
   if (!holdCards && (dealt.data !== latest || dealt.replies !== latestReplies)) setDealt({ data: latest, replies: latestReplies })
   const { data, replies = [] } = dealt
@@ -176,18 +178,18 @@ export function NeedsYou({ data: latest, now }: { data: Downtime[]; now: number 
     if (!x.p || answering || tooSoon()) return
     const yes = decision === 'approved'
     if (!yes) setDeclined(x)
-    setAnswering(true)
+    setAnswering({ key: x.key, meaning: decision })
     try {
       await decide(x.p.id, decision)
     } catch (e) {
-      setAnswering(false)
+      setAnswering(null)
       setDeclined((c) => (c?.key === x.key ? null : c))
       return failed(e)
     }
     refresh()
     undoToast(t(yes ? 'act.approved' : 'act.declined'), { label: t('x.undo'), description: x.d.name, onUndo: () => void undo(x) })
     if (yes) await leave(x, 'approved')
-    setAnswering(false)
+    setAnswering(null)
   }
   const undo = async (x: Item) => {
     try {
@@ -213,11 +215,11 @@ export function NeedsYou({ data: latest, now }: { data: Downtime[]; now: number 
       setWanted(x.key)
       refresh()
     }
-    setAnswering(true)
+    setAnswering({ key: x.key, meaning })
     try {
       await handleReply(id, meaning)
     } catch (e) {
-      setAnswering(false)
+      setAnswering(null)
       return failed(e)
     }
     refresh()
@@ -227,12 +229,13 @@ export function NeedsYou({ data: latest, now }: { data: Downtime[]; now: number 
       onUndo: () => void handleReply(id, 'reopen').then(toastArrived).then(() => { back(); toast.success(t('mail.back')) }, failed),
     })
     await leave(x, meaning)
-    setAnswering(false)
+    setAnswering(null)
   }
   const closeDeclined = () => {
     handled()
     skipReason()
   }
+  const pendingOn = (x: Item) => answering?.key === x.key ? answering.meaning : undefined
   // Read from the latest list, so it is also right when a colleague got there first.
   const outcome = (x: Item): Outcome | null => {
     if (x.mail) return sent.get(x.key) ?? null
@@ -254,7 +257,7 @@ export function NeedsYou({ data: latest, now }: { data: Downtime[]; now: number 
   return (
     <section className="needs mt-8 [container:needs_/_inline-size]" aria-labelledby="needs-h">
       <div className="deck-h flex items-center justify-between gap-4 min-h-8.5 mb-2 [&_.sec-h]:m-0">
-        <h2 className="sec-h [font:600_0.9375rem/1.4_var(--sans)] text-(--ink) [margin:0_0_0.75rem]" id="needs-h">{t('x.needsYou')} {total > 0 && <span className="count font-[500] text-(--mute) tabular-nums ms-1 [.sec-h_&]:text-(--mute) [.sec-h_&]:font-[500] [.sec-h_&]:ms-1">{total}</span>}</h2>
+        <h2 className="sec-h [font:600_0.9375rem/1.4_var(--sans)] text-(--ink) [margin:0_0_0.75rem]" id="needs-h">{t('x.needsYou')} {total > 0 && <span className="count font-[500] text-(--mute) tabular-nums ms-1 [.sec-h_&]:text-(--mute) [.sec-h_&]:font-[500] [.sec-h_&]:ms-1"><AnimatedNumber value={total} /></span>}</h2>
         {total > 1 && (
           <div className="deck-nav flex items-center gap-[2px] text-[0.875rem] text-(--mute) [&_.icon]:text-[1.375rem]
             [&_.icon]:leading-[1] [&_.icon]:text-(--ink2) [&_.num]:min-w-[4.5em] [&_.num]:text-center">
@@ -284,9 +287,9 @@ export function NeedsYou({ data: latest, now }: { data: Downtime[]; now: number 
             {shown.map((x, depth) => (
               <Card key={x.key} x={x} depth={depth} move={last}>
                 {x.p
-                  ? <AskCard d={x.d} p={x.p} declined={x.key === declined?.key} titleId={`need-${x.key}`}
+                  ? <AskCard d={x.d} p={x.p} declined={x.key === declined?.key} pending={pendingOn(x)} titleId={`need-${x.key}`}
                       onAnswer={(v) => void answer(x, v)} onUndo={() => void undo(x)} onClose={closeDeclined} />
-                  : x.mail ? <MailCard d={x.d} mail={x.mail} titleId={`need-${x.key}`} onFile={(v) => void file(x, v)} />
+                  : x.mail ? <MailCard d={x.d} mail={x.mail} pending={pendingOn(x)} titleId={`need-${x.key}`} onFile={(v) => void file(x, v)} />
                   : <HeldCard d={x.d} titleId={`need-${x.key}`} tooSoon={tooSoon} onAct={() => setLast({ by: 'handled' })} onSheet={(kind) => setSheet({ kind, d: x.d })} />}
               </Card>
             ))}
@@ -363,8 +366,9 @@ function Card({ x, depth, move, children }: { x: Item; depth: number; move: Move
   )
 }
 
-function MailCard({ d, mail, titleId, onFile }: {
+function MailCard({ d, mail, pending, titleId, onFile }: {
   d: Downtime
+  pending?: Meaning
   mail: NonNullable<Item['mail']>
   titleId: string
   onFile: (v: Meaning) => void
@@ -388,9 +392,9 @@ function MailCard({ d, mail, titleId, onFile }: {
         {last.from_email !== person?.email?.toLowerCase() && <span className="mail-note block mt-1 text-[0.875rem] wrap-anywhere text-(--ink2)">{t('mail.from', { email: `\u2068${last.from_email}\u2069` })}</span>}
       </div>
       <div className="need-act flex gap-2 items-center justify-end flex-wrap [@media(max-width:43.75em)]:justify-start">
-        <Act icon="approve" tone="yes" label={t('mail.yes')} desc={t('mail.yesText')} onClick={() => onFile('approved')} />
-        <Act icon="decline" tone="no" label={t('mail.no')} desc={t('mail.noText')} onClick={() => onFile('rejected')} />
-        <Act icon="mailOff" label={t('mail.other')} desc={t('mail.otherText')} onClick={() => onFile('dismissed')} />
+        <Act icon="approve" tone="yes" label={t('mail.yes')} desc={t('mail.yesText')} busy={pending === 'approved'} disabled={!!pending} onClick={() => onFile('approved')} />
+        <Act icon="decline" tone="no" label={t('mail.no')} desc={t('mail.noText')} busy={pending === 'rejected'} disabled={!!pending} onClick={() => onFile('rejected')} />
+        <Act icon="mailOff" label={t('mail.other')} desc={t('mail.otherText')} busy={pending === 'dismissed'} disabled={!!pending} onClick={() => onFile('dismissed')} />
       </div>
     </>
   )
@@ -423,7 +427,7 @@ function HeldCard({ d, titleId, tooSoon, onAct, onSheet }: {
       </div>
       <div className="need-act flex gap-2 items-center justify-end flex-wrap [@media(max-width:43.75em)]:justify-start">
         {choices.map((c, i) => (
-          <Act key={c.key} icon={c.key} label={c.label} desc={c.desc} disabled={busy}
+          <Act key={c.key} icon={c.key} label={c.label} desc={c.desc} busy={busy === c.key} disabled={!!busy}
             tone={i === 0 ? 'main' : c.key === 'cancel' ? 'no' : undefined} onClick={() => { if (!tooSoon()) { onAct(); c.on() } }} />
         ))}
       </div>
@@ -431,10 +435,11 @@ function HeldCard({ d, titleId, tooSoon, onAct, onSheet }: {
   )
 }
 
-function AskCard({ d, p, declined, titleId, onAnswer, onUndo, onClose }: {
+function AskCard({ d, p, declined, pending, titleId, onAnswer, onUndo, onClose }: {
   d: Downtime
   p: Participant
   declined: boolean
+  pending?: Meaning
   titleId: string
   onAnswer: (v: 'approved' | 'rejected') => void
   onUndo: () => void
@@ -481,16 +486,16 @@ function AskCard({ d, p, declined, titleId, onAnswer, onUndo, onClose }: {
         {!declined && d.meaning?.trim() && <span className="need-m text-[0.90625rem] text-(--ink2) mt-1.5 max-w-[60ch]">{d.meaning}</span>}
       </div>
       {declined ? (
-        <form className="need-why [grid-column:1_/_-1] flex gap-2 [&_input]:flex-1 [&_input]:min-w-0
+        <form className="need-why [animation:dt-enter_var(--t-page)_var(--ease-enter)] [grid-column:1_/_-1] flex gap-2 [&_input]:flex-1 [&_input]:min-w-0
           [@container_needs_(max-width:38.75rem)]:flex-wrap [@container_needs_(max-width:38.75rem)]:[&_input]:basis-full" onSubmit={send}>
           <Input ref={field} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('x.whyPh', { name: by })} aria-label={t('ap.reasonLabel')} />
-          <Button variant="default" disabled={saving || !reason.trim()}>{t('ap.reasonSend')}</Button>
+          <Button variant="default" busy={saving} disabled={!reason.trim()}>{t('ap.reasonSend')}</Button>
           <Button type="button" variant="ghost" onClick={onClose}>{t('deck.skipReason')}</Button>
         </form>
       ) : (
         <div className="need-act flex gap-2 items-center justify-end flex-wrap [@media(max-width:43.75em)]:justify-start">
-          <Act icon="approve" tone="yes" label={t('act.approve')} desc={t('deck.approve')} onClick={() => onAnswer('approved')} />
-          <Act icon="decline" tone="no" label={t('act.decline')} desc={t('deck.decline')} onClick={() => onAnswer('rejected')} />
+          <Act icon="approve" tone="yes" label={t('act.approve')} desc={t('deck.approve')} busy={pending === 'approved'} disabled={!!pending} onClick={() => onAnswer('approved')} />
+          <Act icon="decline" tone="no" label={t('act.decline')} desc={t('deck.decline')} busy={pending === 'rejected'} disabled={!!pending} onClick={() => onAnswer('rejected')} />
         </div>
       )}
     </>
@@ -503,11 +508,12 @@ function AskCard({ d, p, declined, titleId, onAnswer, onUndo, onClose }: {
  * A round icon button. The tooltip says what it does in words; on touch screens, which
  * have no hover, the label is printed under the icon instead.
  */
-function Act({ icon, label, desc, tone, disabled, onClick }: {
+function Act({ icon, label, desc, tone, busy, disabled, onClick }: {
   icon: IconName
   label: string
   desc: string
   tone?: 'yes' | 'no' | 'main'
+  busy?: boolean
   disabled?: boolean
   onClick: () => void
 }) {
@@ -517,8 +523,8 @@ function Act({ icon, label, desc, tone, disabled, onClick }: {
         <button type="button" className={`act grid [justify-items:center] gap-[0.3125rem] rounded-[0.875rem] text-(--ink)
           [-webkit-tap-highlight-color:transparent] [&_svg]:w-5.5 [&_svg]:h-5.5 [&_svg]:[fill:none]
           [&_svg]:[stroke:currentColor] [&_svg]:[stroke-width:1.8] [&_svg]:[stroke-linecap:round]
-          [&_svg]:[stroke-linejoin:round] focus-visible:outline-none [&[aria-disabled]]:opacity-[0.5]
-          [&[aria-disabled]]:cursor-default [@media(hover:none)]:w-18.5 [@media(hover:none)]:[align-content:start] ${tone ? `act-${tone}` : ''}`} aria-label={label} aria-disabled={disabled || undefined}
+          [&_svg]:[stroke-linejoin:round] focus-visible:outline-none [transition:opacity_0.15s] [&[aria-disabled]:not([aria-busy])]:opacity-[0.5]
+          [&[aria-disabled]]:cursor-default [@media(hover:none)]:w-18.5 [@media(hover:none)]:[align-content:start] ${tone ? `act-${tone}` : ''}`} aria-label={label} aria-busy={busy || undefined} aria-disabled={disabled || undefined}
           onClick={() => { if (!disabled) onClick() }}>
           <span className="act-i grid place-items-center w-11.5 h-11.5 rounded-[50%] border border-(--line2) bg-(--panel)
             [transition:transform_0.16s_var(--ease-enter),_background_0.15s,_border-color_0.15s,_color_0.15s]
@@ -531,7 +537,7 @@ function Act({ icon, label, desc, tone, disabled, onClick }: {
             [@media(hover:hover)]:[.act-yes:hover:not([aria-disabled])_&]:border-(--ok)
             [@media(hover:hover)]:[.act-no:hover:not([aria-disabled])_&]:bg-(--danger)
             [@media(hover:hover)]:[.act-no:hover:not([aria-disabled])_&]:border-(--danger)
-            [@media(hover:hover)]:[.act-no:hover:not([aria-disabled])_&]:text-(--btn-ink)"><Icon name={icon} /></span>
+            [@media(hover:hover)]:[.act-no:hover:not([aria-disabled])_&]:text-(--btn-ink)"><BusyIcon name={icon} busy={busy} /></span>
           <span className="act-l hidden text-[0.78125rem] leading-[1.2] text-(--ink2) text-center [@media(hover:none)]:block" aria-hidden="true">{label}</span>
         </button>
       </TooltipTrigger>

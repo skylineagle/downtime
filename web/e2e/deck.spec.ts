@@ -194,3 +194,25 @@ test('a handled card says how it ended, lifts off, and the next one moves up', a
   expect(errors).toEqual([])
   await closePage(p)
 })
+
+test('an answer shows progress on the pressed button while the others wait', async ({ page, browser }) => {
+  await login(page)
+  const [id] = await ask(page, ['Slow answer'], 'omer.katz@corp.local')
+  const omer = await extraPage(browser)
+  await login(omer, 'okatz')
+  await frontCard(omer, 'Slow answer')
+  let release = () => {}
+  const held = new Promise<void>((resolve) => { release = resolve })
+  await omer.route('**/api/participants/*/decide', async (route) => {
+    await held
+    await route.fallback()
+  })
+  await act(omer, 'Approve').click()
+  await expect(act(omer, 'Approve')).toHaveAttribute('aria-busy', 'true')
+  await expect(act(omer, 'Decline')).toHaveAttribute('aria-disabled', 'true')
+  await expect(act(omer, 'Decline')).not.toHaveAttribute('aria-busy')
+  release()
+  await expect.poll(() => state(page, id)).toBe('approved')
+  await expect(omer.locator('.need').filter({ hasText: 'Slow answer' })).toHaveCount(0)
+  await closePage(omer)
+})

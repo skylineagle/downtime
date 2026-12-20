@@ -1,14 +1,22 @@
-import { textButton, iconButton, segmentedControl, fieldGroup, pageHeading, chipStyles, buttonRow } from '@/components/ui/control-styles'
+import { textButton, iconButton, segmentedControl, segmentedIndicator, fieldGroup, pageHeading, buttonRow } from '@/components/ui/control-styles'
 import { Input, Select } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
+import { FieldError } from '@/components/ui/field-error'
+import { SlidingIndicator } from '@/components/ui/sliding-indicator'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from '@yusufceng1z/ding-react'
 import { ClientResponseError } from 'pocketbase'
 import { useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router'
+import { AnimatePresence, motion } from 'motion/react'
 import { errorText } from '@/components/bits'
+import { Chip } from '@/components/chip'
+import { ChipList } from '@/components/chip-list'
 import { isAdmin, setPassword, updateMe, useUser } from '@/lib/auth'
 import { useFormat, useI18n, type MessageKey } from '@/lib/i18n'
+import { crossFade } from '@/lib/cross-fade'
+import { easeEnter } from '@/lib/motion'
+import { shake } from '@/lib/shake'
 import { firstName } from '@/lib/names'
 import { pb, SETTINGS_ID, type AppSettings, type Lang, type Severity } from '@/lib/pb'
 import { useAction, useAppSettings, useSeverities } from '@/lib/queries'
@@ -37,22 +45,23 @@ export default function SettingsPage() {
         {welcome && <p className="muted text-(--mute)">{t('set.welcomeText')}</p>}
       </header>
       <div className="setgrid grid grid-cols-[11.25rem_1fr] gap-12 [@media(max-width:43.75em)]:grid-cols-[1fr] [@media(max-width:43.75em)]:gap-5">
-        <nav className="subnav flex flex-col gap-[2px] [&_button]:text-start [&_button]:py-[0.4375rem] [&_button]:px-3
+        <nav className="subnav relative isolate flex flex-col gap-[2px] [&_button]:text-start [&_button]:py-[0.4375rem] [&_button]:px-3
           [&_button]:rounded-(--r) [&_button]:text-(--mute) [&_button]:text-[0.9375rem] [&_button:hover]:text-(--ink)
-          [&_button.on]:text-(--ink) [&_button.on]:bg-(--soft) [&_button.on]:font-[500]
+          [&_button]:[transition:color_0.15s,transform_0.12s_var(--ease-enter)] [&_button:active]:[transform:scale(0.98)]
+          [&_button.on]:text-(--ink) [&_button.on]:font-[500]
           [@media(max-width:43.75em)]:flex-row [@media(max-width:43.75em)]:overflow-x-auto
           [@media(max-width:43.75em)]:[scrollbar-width:none] [@media(max-width:43.75em)]:[margin-inline:-1.125rem]
           [@media(max-width:43.75em)]:px-[0.875rem] [@media(max-width:43.75em)]:[border-bottom:1px_solid_var(--line)]
           [@media(max-width:43.75em)]:[&_button]:whitespace-nowrap [@media(max-width:43.75em)]:[&_button]:rounded-[0]
-          [@media(max-width:43.75em)]:[&_button]:[background:none]!
           [@media(max-width:43.75em)]:[&_button]:[border-bottom:2px_solid_transparent]
-          [@media(max-width:43.75em)]:[&_button]:py-2 [@media(max-width:43.75em)]:[&_button]:px-2.5
-          [@media(max-width:43.75em)]:[&_button.on]:border-(--ink)" aria-label={t('set.title')}>
+          [@media(max-width:43.75em)]:[&_button]:py-2 [@media(max-width:43.75em)]:[&_button]:px-2.5" aria-label={t('set.title')}>
           {tabs.map(([k, l]) => (
             <button key={k} type="button" className={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => go(k)}>{t(l)}</button>
           ))}
+          <SlidingIndicator active={tab} className="bg-(--soft) rounded-(--r) [@media(max-width:43.75em)]:bg-transparent
+            [@media(max-width:43.75em)]:rounded-none [@media(max-width:43.75em)]:[border-bottom:2px_solid_var(--ink)]" />
         </nav>
-        <section className="setbody max-w-[32.5rem] min-w-0 [&_h2]:[font:var(--h2)] [&_h2]:mb-1 [&>.muted]:mb-5.5">
+        <section key={tab} className="setbody [animation:dt-fade_0.18s_ease-out] max-w-[32.5rem] min-w-0 [&_h2]:[font:var(--h2)] [&_h2]:mb-1 [&>.muted]:mb-5.5">
           {tab === 'reminders' && <Reminders />}
           {tab === 'language' && <Language />}
           {tab === 'password' && <Password />}
@@ -72,10 +81,14 @@ function Password() {
   const [pw2, setPw2] = useState('')
   const [err, setErr] = useState('')
   const { run, busy } = useAction()
+  const fail = (message: string, field: string) => {
+    setErr(message)
+    shake(document.getElementById(field))
+  }
   const save = (e: FormEvent) => {
     e.preventDefault()
-    if (pw.length < 8) return setErr(t('set.pwShort'))
-    if (pw !== pw2) return setErr(t('set.pwMismatch'))
+    if (pw.length < 8) return fail(t('set.pwShort'), 'pw1')
+    if (pw !== pw2) return fail(t('set.pwMismatch'), 'pw2')
     setErr('')
     void run('pw', async () => {
       await setPassword(pw)
@@ -95,8 +108,8 @@ function Password() {
         <label htmlFor="pw2">{t('set.repeat')}</label>
         <Input id="pw2" type="password" autoComplete="new-password" dir="ltr" value={pw2} onChange={(e) => setPw2(e.target.value)} aria-invalid={!!err || undefined} aria-describedby={err ? 'pwerr' : undefined} />
       </div>
-      {err && <p className="ferr text-(--danger) text-[0.875rem] [margin:-2px_0_0.5rem] empty:hidden" id="pwerr" role="alert">{err}</p>}
-      <Button variant="default" disabled={!!busy || !pw}>{t('common.save')}</Button>
+      {err && <FieldError id="pwerr">{err}</FieldError>}
+      <Button variant="default" busy={!!busy} disabled={!pw}>{t('common.save')}</Button>
     </form>
   )
 }
@@ -104,7 +117,7 @@ function Password() {
 function Language() {
   const { t, lang, setLang } = useI18n()
   const choose = (l: Lang) => {
-    setLang(l)
+    crossFade(() => setLang(l))
     updateMe({ language: l }).catch(() => {})
   }
   return (
@@ -117,6 +130,7 @@ function Language() {
             {l === 'en' ? 'English' : 'עברית'}
           </button>
         ))}
+        <SlidingIndicator active={lang} className={segmentedIndicator} />
       </div>
     </>
   )
@@ -143,18 +157,15 @@ function OffsetChips({ value, onChange }: { value: number[]; onChange: (v: numbe
   const unused = PRESETS.filter((m) => !value.includes(m))
   return (
     <>
-      <ul className="chips flex flex-wrap gap-1.5 items-center rems">
-        {value.length ? value.map((m) => (
-          <li key={m} className={chipStyles}>
+      <ChipList trailing={!value.length && <span className="muted text-(--mute)">{t('set.noReminders')}</span>}>
+        {value.map((m) => (
+          <Chip key={m} removeLabel={`${t('common.remove')} ${f.lead(m)}`} onRemove={() => onChange(value.filter((x) => x !== m))}>
             {f.lead(m)}
-            <button type="button" className="x [.chip_&]:w-6 [.chip_&]:h-6 [.chip_&]:rounded-[50%] [.chip_&]:text-(--mute) [.chip_&]:grid
-              [.chip_&]:place-items-center [.chip_&]:text-[1.0625rem] [.chip_&]:flex-none [.chip_&:hover]:bg-(--soft)
-              [.chip_&:hover]:text-(--ink)" aria-label={`${t('common.remove')} ${f.lead(m)}`} onClick={() => onChange(value.filter((x) => x !== m))}>×</button>
-          </li>
-        )) : <li className="muted text-(--mute)">{t('set.noReminders')}</li>}
-      </ul>
+          </Chip>
+        ))}
+      </ChipList>
       {adding ? (
-        <div className="remadd flex gap-2 items-center mt-3 flex-wrap [&_input]:w-[6em] [&_select]:w-auto">
+        <div className="remadd [animation:dt-enter_var(--t-page)_var(--ease-enter)] flex gap-2 items-center mt-3 flex-wrap [&_input]:w-[6em] [&_select]:w-auto">
           <Input type="number" min={1} value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="#" autoFocus
             onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), add())} />
           <Select value={unit} onChange={(e) => setUnit(e.target.value as typeof unit)} aria-label={t('set.unit.minutes')}>
@@ -171,7 +182,7 @@ function OffsetChips({ value, onChange }: { value: number[]; onChange: (v: numbe
           <Button type="button" size="sm" onClick={() => setAdding(true)}>+ {t('x.addReminder')}</Button>
           {unused.slice(0, 3).map((m) => (
             <button key={m} type="button" className="pill inline-flex items-center gap-1.5 border border-(--line2) rounded-(--pill) py-1 px-3 text-[0.875rem]
-              bg-(--panel) min-h-8 [transition:background_0.15s,_border-color_0.15s,_color_0.15s] hover:border-(--mute)
+              bg-(--panel) min-h-8 [transition:background_0.15s,_border-color_0.15s,_color_0.15s,_transform_0.12s_var(--ease-enter)] active:[transform:scale(0.97)] hover:border-(--mute)
               [&.on]:bg-(--ink) [&.on]:text-(--bg) [&.on]:border-(--ink)" onClick={() => onChange([...value, m].sort((a, b) => b - a))}>+ {f.lead(m)}</button>
           ))}
         </p>
@@ -208,7 +219,7 @@ function RemindersForm({ defaults }: { defaults: number[] }) {
           </label>
         ))}
       </div>
-      <Button type="button" variant="default" disabled={!!busy} onClick={save}>{t('set.saveReminders')}</Button>
+      <Button type="button" variant="default" busy={!!busy} onClick={save}>{t('set.saveReminders')}</Button>
     </>
   )
 }
@@ -259,7 +270,7 @@ function DefaultsForm({ data }: { data: AppSettings }) {
         <Input id="sender" value={form.sender} onChange={(e) => setForm((s) => ({ ...s, sender: e.target.value }))} />
       </div>
       <p className="hint text-(--mute) text-[0.875rem] mt-1.5 [.f_&]:mt-0">{t('set.tzNote')} {t('set.serverNote')}</p>
-      <p className={buttonRow}><Button variant="default" disabled={!!busy}>{t('common.save')}</Button></p>
+      <p className={buttonRow}><Button variant="default" busy={!!busy}>{t('common.save')}</Button></p>
     </form>
   )
 }
@@ -280,8 +291,8 @@ function Smtp({ email }: { email: string }) {
     <>
       <h2>{t('set.smtpTitle')}</h2>
       <p className="muted text-(--mute)">{t('set.smtpText')} <b dir="ltr">{email}</b></p>
-      <Button type="button" onClick={send} disabled={status === 'pending'}>{t('set.smtpButton')}</Button>
-      <p className="hint text-(--mute) text-[0.875rem] mt-1.5 [.f_&]:mt-0" role="status">{status && t(`set.smtp.${status}`)}</p>
+      <Button type="button" onClick={send} busy={status === 'pending'}>{t('set.smtpButton')}</Button>
+      <p className="hint text-(--mute) text-[0.875rem] mt-1.5 [.f_&]:mt-0" role="status">{status && <span key={status} className="inline-block [animation:dt-enter_var(--t-page)_var(--ease-enter)]">{t(`set.smtp.${status}`)}</span>}</p>
     </>
   )
 }
@@ -297,13 +308,17 @@ function Severities() {
     try {
       await fn()
       await refresh()
+      return true
     } catch (e) {
       const m = fail ?? errorText(e, t('common.error'))
       setMsg(m)
       toast.error(m)
+      return false
     }
   }
-  const patch = (s: Severity, body: Partial<Severity>) => attempt(() => pb.collection('severities').update(s.id, body))
+  const patch = async (s: Severity, body: Partial<Severity>) => {
+    if (await attempt(() => pb.collection('severities').update(s.id, body))) toast.success(t('common.saved'))
+  }
   // Swap order with a neighbour (list is sorted most severe first).
   const move = (i: number, dir: -1 | 1) => {
     const a = data[i]
@@ -311,32 +326,38 @@ function Severities() {
     if (a && b) void attempt(() => Promise.all([pb.collection('severities').update(a.id, { order: b.order }), pb.collection('severities').update(b.id, { order: a.order })]))
   }
   const [adding, setAdding] = useState(false)
+  const [saving, setSaving] = useState(false)
   const add = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
+    setSaving(true)
     await attempt(() => pb.collection('severities').create({
       name_en: String(f.get('name_en')).trim(), name_he: String(f.get('name_he')).trim(), color: f.get('color'),
       order: Math.min(...data.map((s) => s.order), 100) - 10,
     }))
+    setSaving(false)
     setAdding(false)
   }
+  const order = data.map((s) => s.id).join()
   const remove = (s: Severity) => attempt(() => pb.collection('severities').delete(s.id), t('set.sevInUse'))
 
   return (
     <>
       <h2>{t('set.severities')} <small className="muted text-(--mute)">{t('set.admins')}</small></h2>
       <p className="muted text-(--mute)">{t('set.sevOrder')}</p>
-      <ol className="sevs [border-top:1px_solid_var(--line)] [&>li]:grid [&>li]:grid-cols-[auto_auto_1fr_1fr_auto] [&>li]:gap-2
+      <ol className="sevs relative [border-top:1px_solid_var(--line)] [&>li]:grid [&>li]:grid-cols-[auto_auto_1fr_1fr_auto] [&>li]:gap-2
         [&>li]:items-center [&>li]:py-2 [&>li]:px-0 [&>li]:[border-bottom:1px_solid_var(--line)]
         [@media(max-width:43.75em)]:[&>li]:grid-cols-[auto_auto_1fr_auto]
         [@media(max-width:43.75em)]:[&>li_input[dir=rtl]]:[grid-column:3]">
+        <AnimatePresence initial={false} mode="popLayout">
         {data.map((s, i) => (
-          <li key={s.id}>
+          <motion.li key={s.id} layout="position" layoutDependency={order} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+            exit={{ opacity: 0, pointerEvents: 'none', transition: { duration: 0.14 } }} transition={{ duration: 0.25, ease: easeEnter }}>
             <span className="flex">
               <button type="button" className={iconButton} disabled={i === 0} onClick={() => move(i, -1)} aria-label={`↑ ${s.name_en}`}>↑</button>
               <button type="button" className={iconButton} disabled={i === data.length - 1} onClick={() => move(i, 1)} aria-label={`↓ ${s.name_en}`}>↓</button>
             </span>
-            <label className="swatch w-8.5 h-8.5 rounded-(--r) bg-(--c) relative overflow-hidden cursor-pointer border border-(--line)
+            <label className="swatch w-8.5 h-8.5 rounded-(--r) bg-(--c) relative overflow-hidden cursor-pointer border border-(--line) [transition:background_0.2s,transform_0.12s_var(--ease-enter)] active:[transform:scale(0.94)]
               flex-none [&_input]:opacity-[0] [&_input]:absolute [&_input]:inset-0 [&_input]:cursor-pointer [&_input]:w-full
               [&_input]:h-full" style={{ '--c': s.color } as React.CSSProperties}>
               <span className="sr absolute w-[1px] h-[1px] overflow-hidden [clip:rect(0_0_0_0)] whitespace-nowrap">{t('set.sevColor')}</span>
@@ -347,12 +368,13 @@ function Severities() {
             <Input aria-label={t('set.sevNameHe')} placeholder={t('set.sevNameHe')} maxLength={60} defaultValue={s.name_he} dir="rtl"
               onBlur={(e) => e.target.value !== s.name_he && patch(s, { name_he: e.target.value.trim() })} />
             <button type="button" className={`${iconButton} sev-del [@media(max-width:43.75em)]:[.sevs>li_&]:[grid-row:1] [@media(max-width:43.75em)]:[.sevs>li_&]:[grid-column:4]`} onClick={() => remove(s)} aria-label={`${t('common.delete')} ${s.name_en}`}>×</button>
-          </li>
+          </motion.li>
         ))}
+        </AnimatePresence>
       </ol>
-      <p className="hint text-(--mute) text-[0.875rem] mt-1.5 [.f_&]:mt-0" role="status">{msg}</p>
+      <p className="hint text-(--mute) text-[0.875rem] mt-1.5 [.f_&]:mt-0" role="status">{msg && <span key={msg} className="inline-block [animation:dt-enter_var(--t-page)_var(--ease-enter)]">{msg}</span>}</p>
       {adding ? (
-        <form className="sevs-add grid grid-cols-[auto_1fr_1fr] gap-2 items-center py-3 px-0 [&_.btns]:[grid-column:1_/_-1] [&_.btns]:m-0" onSubmit={add}>
+        <form className="sevs-add [animation:dt-enter_var(--t-page)_var(--ease-enter)] grid grid-cols-[auto_1fr_1fr] gap-2 items-center py-3 px-0 [&_.btns]:[grid-column:1_/_-1] [&_.btns]:m-0" onSubmit={add}>
           <label className="swatch w-8.5 h-8.5 rounded-(--r) bg-(--c) relative overflow-hidden cursor-pointer border border-(--line)
             flex-none [&_input]:opacity-[0] [&_input]:absolute [&_input]:inset-0 [&_input]:cursor-pointer [&_input]:w-full
             [&_input]:h-full" style={{ '--c': '#78716c' } as React.CSSProperties}>
@@ -363,12 +385,14 @@ function Severities() {
           <Input name="name_en" aria-label={t('set.sevNameEn')} placeholder={t('set.sevNameEn')} dir="ltr" maxLength={60} required pattern=".*\S.*" autoFocus />
           <Input name="name_he" aria-label={t('set.sevNameHe')} placeholder={t('set.sevNameHe')} dir="rtl" maxLength={60} />
           <span className={`${buttonRow} tight [.btns&]:mt-3`}>
-            <Button variant="default" size="sm">{t('common.save')}</Button>
+            <Button variant="default" size="sm" busy={saving}>{t('common.save')}</Button>
             <Button type="button" variant="ghost" size="sm" onClick={() => setAdding(false)}>{t('common.cancel')}</Button>
           </span>
         </form>
       ) : (
-        <p className={buttonRow}><Button type="button" size="sm" onClick={() => setAdding(true)}>+ {t('set.addLevel')}</Button></p>
+        <motion.p layout="position" layoutDependency={order} transition={{ duration: 0.25, ease: easeEnter }} className={buttonRow}>
+          <Button type="button" size="sm" onClick={() => setAdding(true)}>+ {t('set.addLevel')}</Button>
+        </motion.p>
       )}
     </>
   )

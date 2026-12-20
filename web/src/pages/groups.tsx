@@ -1,13 +1,18 @@
 import { textButton, fieldGroup, searchField, pageHeading, personRow, buttonRow, avatarStyles, listRow, pickerBox, pickerList, backLink } from '@/components/ui/control-styles'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
+import { SearchProgress } from '@/components/ui/search-progress'
+import { Spinner } from '@/components/ui/spinner'
+import { AnimatedNumber } from '@/components/ui/animated-number'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from '@yusufceng1z/ding-react'
+import { AnimatePresence, motion } from 'motion/react'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Av, Empty, LoadError, SearchIcon, Sheet, Skel } from '@/components/bits'
 import { ensureUsers, PeopleSheet, useDebounced } from '@/components/pickers'
 import { useFormat, useI18n } from '@/lib/i18n'
+import { easeEnter } from '@/lib/motion'
 import { linkOutlookGroup, searchOutlookGroups } from '@/lib/outlook-groups'
 import { pb, type DirectoryGroup, type Group } from '@/lib/pb'
 import { useAction, useGroups } from '@/lib/queries'
@@ -38,7 +43,7 @@ function GroupList({ groups, loading, q }: { groups: Group[]; loading: boolean; 
       </header>
       <LoadError q={q} />
       {loading ? <Skel h={160} /> : !q.data ? null : groups.length === 0 ? <Empty>{t('grp.empty')}</Empty> : (
-        <ol className="rows">
+        <ol className="rows [animation:dt-fade_0.18s_ease-out]">
           {groups.map((g) => {
             const members = g.expand?.members ?? []
             return (
@@ -99,14 +104,15 @@ function GroupDetail({ g }: { g: Group }) {
   })
 
   return (
-    <div className="page groups [&_.f]:max-w-[26.25rem]">
+    <div className="page groups [animation:dt-enter_var(--t-page)_var(--ease-enter)] [&_.f]:max-w-[26.25rem]">
       <Link to="/groups" className={backLink}><span className="flip [[dir=rtl]_&]:inline-block [[dir=rtl]_&]:[transform:scaleX(-1)]">←</span> {t('grp.title')}</Link>
       <header className={pageHeading}>
         <h1>{g.name}</h1>
         {linked && <>
           <p className="muted text-(--mute)">
             {t('grp.linked')}{g.synced_at && ` · ${t('grp.synced', { rel: f.relative(g.synced_at) })}`} · {' '}
-            <button type="button" className={textButton} disabled={busy === 'sync'} onClick={sync}>{t('grp.syncNow')}</button>
+            <button type="button" className={textButton} disabled={busy === 'sync'} aria-busy={busy === 'sync' || undefined} onClick={sync}>{t('grp.syncNow')}</button>
+            {busy === 'sync' && <Spinner className="inline-block size-3.5 ms-1.5 align-[-0.125rem]" />}
           </p>
           <p className="hint text-(--mute) text-[0.875rem] mt-1.5 [.f_&]:mt-0">{t('grp.linkedText', { email: g.outlook_email ?? '' })}</p>
         </>}
@@ -116,11 +122,13 @@ function GroupDetail({ g }: { g: Group }) {
         <Input id="gname" value={name} disabled={linked} onChange={(e) => setName(e.target.value)} onBlur={saveName}
           onKeyDown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()} />
       </div>
-      <h2 className="sec-h [font:600_0.9375rem/1.4_var(--sans)] text-(--ink) [margin:0_0_0.75rem]">{t('grp.members')} <span className="count font-[500] text-(--mute) tabular-nums ms-1 [.sec-h_&]:text-(--mute) [.sec-h_&]:font-[500] [.sec-h_&]:ms-1">{members.length}</span></h2>
-      <ul className="people [border-top:1px_solid_var(--line)] [&>li]:[border-bottom:1px_solid_var(--line)]
+      <h2 className="sec-h [font:600_0.9375rem/1.4_var(--sans)] text-(--ink) [margin:0_0_0.75rem]">{t('grp.members')} <span className="count font-[500] text-(--mute) tabular-nums ms-1 [.sec-h_&]:text-(--mute) [.sec-h_&]:font-[500] [.sec-h_&]:ms-1"><AnimatedNumber value={members.length} /></span></h2>
+      <ul className="people relative [border-top:1px_solid_var(--line)] [&>li]:[border-bottom:1px_solid_var(--line)]
         [.people_&]:[border-top:0] [.people_&]:ps-5 [.people_&>li:last-child]:[border-bottom:0]">
+        <AnimatePresence initial={false} mode="popLayout">
         {members.map((m) => (
-          <li key={m.id} className={personRow}>
+          <motion.li key={m.id} layout="position" className={personRow} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+            exit={{ opacity: 0, transition: { duration: 0.14 } }} transition={{ duration: 0.24, ease: easeEnter }}>
             <Av name={m.name} />
             <span className="pm flex flex-col min-w-0 [&_b]:font-[500] [&_b]:wrap-anywhere [&_small]:wrap-anywhere"><b><bdi>{m.name || m.email}</bdi></b><small dir="ltr">{m.email}</small></span>
             <span />
@@ -128,8 +136,9 @@ function GroupDetail({ g }: { g: Group }) {
               <button type="button" className={`${textButton} sm`} disabled={busy === 'members'}
                 onClick={() => setMembers(members.filter((x) => x.id !== m.id).map((x) => x.id))}>{t('common.remove')}</button>
             )}
-          </li>
+          </motion.li>
         ))}
+        </AnimatePresence>
       </ul>
       {!linked && <p className={buttonRow}><Button type="button" onClick={() => setAdding(true)}>+ {t('common.add')}</Button></p>}
       <p className="danger-zone mt-10 pt-5 [border-top:1px_solid_var(--line)]"><button type="button" className={`${textButton} danger`} onClick={() => setDeleting(true)}>{t('x.deleteGroup')}</button></p>
@@ -143,7 +152,7 @@ function GroupDetail({ g }: { g: Group }) {
       <Sheet open={deleting} onOpenChange={setDeleting} title={t('x.deleteGroup')}>
         <p className="muted text-(--mute)">{t('grp.confirmDelete', { name: g.name })}</p>
         <div className={buttonRow}>
-          <Button type="button" variant="destructive" disabled={busy === 'delete'} onClick={remove}>{t('common.delete')}</Button>
+          <Button type="button" variant="destructive" busy={busy === 'delete'} onClick={remove}>{t('common.delete')}</Button>
           <Button type="button" variant="ghost" onClick={() => setDeleting(false)}>{t('common.cancel')}</Button>
         </div>
       </Sheet>
@@ -176,7 +185,7 @@ function NewGroupSheet({ open, onClose }: { open: boolean; onClose: () => void }
           <Input id="new-gname" value={name} onChange={(e) => setName(e.target.value)} required autoFocus />
         </div>
         <div className={buttonRow}>
-          <Button variant="default" disabled={!!busy || !name.trim()}>{t('common.save')}</Button>
+          <Button variant="default" busy={!!busy} disabled={!name.trim()}>{t('common.save')}</Button>
           <Button type="button" variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
         </div>
       </form>
@@ -206,11 +215,14 @@ function LinkSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <Sheet open={open} onOpenChange={(v) => !v && onClose()} title={t('grp.linkTitle')}>
       <p className="muted text-(--mute)">{t('grp.linkText')}</p>
+      <div className="relative">
       <label className={searchField}>
         <span className="sr absolute w-[1px] h-[1px] overflow-hidden [clip:rect(0_0_0_0)] whitespace-nowrap">{t('grp.searchOutlook')}</span>
         <SearchIcon />
         <Input type="search" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('grp.searchOutlook')} />
       </label>
+      <SearchProgress busy={isFetching} className="end-9" />
+      </div>
       <div className={pickerBox}><ul className={pickerList} aria-busy={isFetching}>
         {!isFetching && dq.length >= 2 && data.length === 0 && <li className="muted text-(--mute)">{t('grp.noGroups')}</li>}
         {data.map((g) => (
@@ -218,6 +230,7 @@ function LinkSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
             <button type="button" disabled={!!busy} onClick={() => link(g)}>
               <span className={avatarStyles}>#</span>
               <span className="pm flex flex-col min-w-0 [&_b]:font-[500] [&_b]:wrap-anywhere [&_small]:wrap-anywhere"><b>{g.name}</b><small dir="ltr">{g.email}</small></span>
+              {busy === g.dn && <Spinner className="size-4 flex-none ms-auto" />}
             </button>
           </li>
         ))}

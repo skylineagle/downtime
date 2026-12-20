@@ -2,8 +2,10 @@ import { textButton } from '@/components/ui/control-styles'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { Menu } from '@/components/bits'
+import { SlidingIndicator } from '@/components/ui/sliding-indicator'
 import { ProfilePhoto } from '@/components/profile-photo'
 import { isAdmin, logout, updateMe, useUser } from '@/lib/auth'
+import { crossFade } from '@/lib/cross-fade'
 import { useI18n, type MessageKey } from '@/lib/i18n'
 
 const THEME_KEY = 'downtime.theme'
@@ -56,7 +58,7 @@ export function useSwitchLang() {
   const user = useUser()
   return () => {
     const next = lang === 'he' ? 'en' : 'he'
-    setLang(next)
+    crossFade(() => setLang(next))
     if (user) updateMe({ language: next }).catch(() => {})
   }
 }
@@ -155,7 +157,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         [&::before]:[box-shadow:0_1px_0_var(--line),_0_0.5rem_1.25rem_-1.125rem_#1812084d] [&::before]:opacity-[0]
         [.dark_&::before]:[box-shadow:0_1px_0_var(--line),_0_0.5rem_1.25rem_-1rem_#000c]
         [&[data-stuck]::before]:opacity-[1]
-        [@media(prefers-reduced-motion:no-preference)]:[&_a]:[transition:background-color_150ms,_color_150ms,_box-shadow_150ms]
+        [@media(prefers-reduced-motion:no-preference)]:[&_a]:[transition:background-color_150ms,_color_150ms,_box-shadow_150ms,_transform_120ms_var(--ease-enter)]
+        [&_a:active]:[transform:scale(0.97)]
         [@media(prefers-reduced-motion:no-preference)]:[&::before]:[transition:opacity_200ms_var(--ease-enter)]
         [@media(max-width:61.25em)]:relative [@media(max-width:61.25em)]:[&::before]:hidden">
         <div className="shell-in relative grid grid-cols-[1fr_auto_1fr] items-center gap-[0.9375rem] [max-width:var(--shell-w)] m-auto
@@ -163,11 +166,12 @@ export function AppShell({ children }: { children: ReactNode }) {
           [@media(max-width:61.25em)]:[padding:0.875rem_1.125rem_0] [@media(max-width:61.25em)]:h-auto
           [@media(max-width:61.25em)]:gap-2">
           <Link to="/" className="shell-brand [justify-self:start] text-[1.25rem] font-[650] tracking-[-0.015em] leading-[1] [@media(max-width:61.25em)]:text-[1.125rem]"><Logo className="shell-logo [&_svg]:w-8 [&_svg]:h-8 [&_svg]:[margin-inline:-0.375rem_-0.25em]" /></Link>
-          <nav className="switchboard flex p-1 bg-(--soft) rounded-(--pill) [&_a]:flex [&_a]:items-center [&_a]:whitespace-nowrap
+          <nav className="switchboard relative isolate flex p-1 bg-(--soft) rounded-(--pill) [&_a]:flex [&_a]:items-center [&_a]:whitespace-nowrap
             [&_a]:justify-center [&_a]:min-h-9.5 [&_a]:px-[1.0625rem] [&_a]:text-(--mute) [&_a]:font-[500]
-            [&_a]:rounded-(--pill) [&_a:hover]:text-(--ink) [&_a:hover]:bg-(--hover) [&_a[aria-current]]:text-(--ink)
-            [&_a[aria-current]]:bg-(--panel) [&_a[aria-current]]:font-[650]
-            [&_a[aria-current]]:[box-shadow:0_1px_0.25rem_#18120818] [@media(max-width:61.25em)]:fixed
+            [&_a]:rounded-(--pill) [&_a:hover]:text-(--ink) [&_a:not([aria-current]):hover]:bg-(--hover)
+            [&_a[aria-current]]:text-(--ink) [&_a[aria-current]]:font-[650]
+            [&_a]:flex-col [&_a::after]:content-[attr(data-label)] [&_a::after]:h-0 [&_a::after]:overflow-hidden
+            [&_a::after]:invisible [&_a::after]:font-[650] [@media(max-width:61.25em)]:fixed
             [@media(max-width:61.25em)]:[inset-inline:0]
             [@media(max-width:61.25em)]:[bottom:calc(0.875rem_+_env(safe-area-inset-bottom))]
             [@media(max-width:61.25em)]:m-auto [@media(max-width:61.25em)]:[width:min(94%,_31.25rem)]
@@ -180,11 +184,12 @@ export function AppShell({ children }: { children: ReactNode }) {
             {NAV.filter((n) => !n.admin || admin).map(({ to, key }) => {
               const current = loc.pathname === to || (to === '/' ? onDowntime : loc.pathname.startsWith(to + '/'))
               return (
-                <Link key={to} to={to} aria-current={current ? 'page' : undefined}>
+                <Link key={to} to={to} data-label={t(key)} aria-current={current ? 'page' : undefined}>
                   {t(key)}
                 </Link>
               )
             })}
+            <SlidingIndicator active={loc.pathname} className="bg-(--panel) rounded-(--pill) [box-shadow:0_1px_0.25rem_#18120818]" />
           </nav>
           <div className="shell-account flex items-center whitespace-nowrap [justify-self:end] gap-5 [@media(max-width:61.25em)]:gap-2.5">
             {user?.role === 'viewer' && <span className="shell-viewer py-1 px-[0.5625rem] rounded-[0.375rem] bg-(--soft) text-(--mute) text-[0.9375rem]
@@ -203,14 +208,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <button type="button" className="avatar w-8.5 h-8.5 rounded-[50%] bg-(--soft) border border-(--line) text-[0.8125rem] font-[600] text-(--ink2)
                   grid place-items-center hover:border-(--mute) [.shell-account_&]:w-9 [.shell-account_&]:h-9
                   [.shell-account_&]:text-[0.875rem] [.shell-account_&]:font-[650] [.shell-account_&]:text-(--ink)
-                  [.shell-account_&[aria-expanded=true]]:bg-(--hover)
-                  [@media(prefers-reduced-motion:no-preference)]:[.shell-bar_&]:[transition:background-color_150ms,_color_150ms,_box-shadow_150ms]" aria-label={user?.name || t('nav.settings')}>
+                  [.shell-account_&[aria-expanded=true]]:bg-(--hover) active:[transform:scale(0.94)]
+                  [@media(prefers-reduced-motion:no-preference)]:[.shell-bar_&]:[transition:background-color_150ms,_color_150ms,_border-color_150ms,_transform_120ms_var(--ease-enter)]" aria-label={user?.name || t('nav.settings')}>
                   <ProfilePhoto user={user} />
                 </button>
               }
               items={[
                 { label: <><ShellIcon name="settings" />{t('nav.settings')}</>, onSelect: () => navigate('/settings') },
-                { label: <><ShellIcon name="theme" />{dark ? t('x.lightMode') : t('x.darkMode')}</>, onSelect: () => { toggleTheme(); setDark(!dark) } },
+                { label: <><ShellIcon name="theme" />{dark ? t('x.lightMode') : t('x.darkMode')}</>, onSelect: () => crossFade(() => { toggleTheme(); setDark(!dark) }) },
                 { label: <><ShellIcon name="language" />{lang === 'he' ? 'English' : 'עברית'}</>, onSelect: switchLang },
                 { label: <><ShellIcon name="logout" />{t('nav.logout')}</>, onSelect: () => logout(), sep: true },
               ]}
