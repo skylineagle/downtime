@@ -4,7 +4,6 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
-	"html/template"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -152,7 +151,7 @@ func (o *mcpOAuth) register(se *core.ServeEvent, api *mcpAPI) {
 		h := e.Response.Header()
 		h.Set("Cache-Control", "no-store")
 		h.Set("Referrer-Policy", "same-origin")
-		h.Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; base-uri 'none'")
+		h.Set("Content-Security-Policy", consentPolicy)
 		q := req.URL.Query()
 		client := q.Get("client_id")
 		callback := q.Get("redirect_uri")
@@ -162,24 +161,23 @@ func (o *mcpOAuth) register(se *core.ServeEvent, api *mcpAPI) {
 		if err != nil || len(digest) != 32 || len(challenge) != 43 || q.Get("code_challenge_method") != "S256" || q.Get("response_type") != "code" || !o.registered(client, callback) || (resource != o.issuer+"/mcp" && resource != o.issuer+"/api/mcp") || (q.Get("scope") != "" && q.Get("scope") != mcpScope) {
 			return e.JSON(400, map[string]string{"error": "invalid_request"})
 		}
-		render := func(failed bool) error {
-			h.Set("Content-Type", "text/html; charset=utf-8")
-			return consentPage.Execute(e.Response, map[string]any{"Client": client, "Callback": callback, "Failed": failed})
+		dest, err := url.Parse(callback)
+		if err != nil {
+			return e.JSON(400, map[string]string{"error": "invalid_request"})
 		}
 		if req.Method == "GET" {
-			return render(false)
+			return renderConsent(e.Response, req, client, dest, false)
 		}
 		if req.Header.Get("Origin") != o.issuer || req.ParseForm() != nil {
 			return e.ForbiddenError("Invalid origin or form.", nil)
 		}
-		dest, _ := url.Parse(callback)
 		params := dest.Query()
 		params.Set("state", q.Get("state"))
 		if req.PostForm.Get("action") == "allow" {
 			var result struct{ Token string }
 			err := api.call(req.Context(), req.RemoteAddr, "", "POST", "/api/auth/login", map[string]string{"username": req.PostForm.Get("username"), "password": req.PostForm.Get("password")}, &result)
 			if err != nil || result.Token == "" {
-				return render(true)
+				return renderConsent(e.Response, req, client, dest, true)
 			}
 			o.mu.Lock()
 			params.Set("code", o.issue(mcpGrant{kind: "code", callback: callback, resource: resource, client: client, session: result.Token, challenge: challenge, expires: time.Now().Add(time.Minute)}))
@@ -205,17 +203,3 @@ func (o *mcpOAuth) register(se *core.ServeEvent, api *mcpAPI) {
 		return e.JSON(200, tokens)
 	})
 }
-
-var consentPage = template.Must(template.New("consent").Parse(`<!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Connect to Downtime</title>
-<h1>Connect to Downtime</h1>
-<p>Allow <strong>{{.Client}}</strong> at <code>{{.Callback}}</code> to read your schedule and approve or decline requests as you for up to 24 hours?
-Admins also grant permission to create, publish, edit and permanently delete downtimes, send reminders, post comments and record manual responses.</p>
-{{if .Failed}}<p role="alert">Sign-in failed. Check your credentials or try again later.</p>{{end}}
-<form method="post">
-<p><label>Username or email <input name="username" autocomplete="username" required></label></p>
-<p><label>Password <input type="password" name="password" autocomplete="current-password" required></label></p>
-<button name="action" value="allow">Sign in and allow</button>
-<button name="action" value="deny" formnovalidate>Cancel</button>
-</form></html>`))
