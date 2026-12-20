@@ -19,6 +19,7 @@ type Person struct {
 	Username   string `json:"username,omitempty"`
 	Department string `json:"department,omitempty"`
 	Title      string `json:"title,omitempty"`
+	Photo      []byte `json:"-"`
 }
 
 type directory interface {
@@ -42,6 +43,8 @@ func newDirectory(c config) directory {
 // ---------------------------------------------------------------- LDAP
 
 type ldapDirectory struct{ c config }
+
+const photoAttr = "thumbnailPhoto"
 
 var personAttrs = []string{"displayName", "cn", "mail", "sAMAccountName", "department", "title"}
 
@@ -162,7 +165,7 @@ func (d *ldapDirectory) Authenticate(login, password string) (*Person, error) {
 	esc := ldap.EscapeFilter(login)
 	filter := fmt.Sprintf("(&%s(|(sAMAccountName=%s)(userPrincipalName=%s)(mail=%s)))", d.c.LDAPUserFilter, esc, esc, esc)
 	res, err := conn.Search(ldap.NewSearchRequest(d.c.LDAPBaseDN, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases,
-		2, 10, false, filter, personAttrs, nil))
+		2, 10, false, filter, append([]string{photoAttr}, personAttrs...), nil))
 	if err != nil {
 		return nil, err
 	}
@@ -174,6 +177,7 @@ func (d *ldapDirectory) Authenticate(login, password string) (*Person, error) {
 		return nil, errInvalidCredentials
 	}
 	p := entryToPerson(entry)
+	p.Photo = entry.GetRawAttributeValue(photoAttr)
 	return &p, nil
 }
 

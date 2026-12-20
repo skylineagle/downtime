@@ -9,6 +9,7 @@ import { useSearchParams } from 'react-router'
 import { errorText } from '@/components/bits'
 import { isAdmin, setPassword, updateMe, useUser } from '@/lib/auth'
 import { useFormat, useI18n, type MessageKey } from '@/lib/i18n'
+import { firstName } from '@/lib/names'
 import { pb, SETTINGS_ID, type AppSettings, type Lang, type Severity } from '@/lib/pb'
 import { useAction, useAppSettings, useSeverities } from '@/lib/queries'
 
@@ -32,7 +33,7 @@ export default function SettingsPage() {
   return (
     <div className="page settings">
       <header className={pageHeading}>
-        <h1>{welcome ? t('set.welcome', { name: user?.name?.split(' ')[0] ?? '' }) : t('set.title')}</h1>
+        <h1>{welcome ? t('set.welcome', { name: firstName(user?.name) }) : t('set.title')}</h1>
         {welcome && <p className="muted text-(--mute)">{t('set.welcomeText')}</p>}
       </header>
       <div className="setgrid grid grid-cols-[11.25rem_1fr] gap-12 [@media(max-width:43.75em)]:grid-cols-[1fr] [@media(max-width:43.75em)]:gap-5">

@@ -32,6 +32,7 @@ export interface EmailPrefs {
 export interface User extends RecordModel {
   email: string
   name: string
+  avatar?: string
   role: Role
   source?: 'local' | 'directory' | 'ad'
   department?: string

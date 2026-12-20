@@ -9,6 +9,7 @@ import { NeedsYou } from '@/components/needs-you'
 import { useNow } from '@/hooks/use-now'
 import { isAdmin, useUser } from '@/lib/auth'
 import { useFormat, useI18n } from '@/lib/i18n'
+import { firstName } from '@/lib/names'
 import { affected, approvers, type Downtime } from '@/lib/pb'
 import { useDowntimes } from '@/lib/queries'
 
@@ -80,7 +81,7 @@ export default function DashboardPage() {
 
   const side = user?.role !== 'viewer' || data.some((d) => approvers(d).some((p) => p.user === user.id))
   const hour = new Date().getHours()
-  const first = user?.name?.split(' ')[0] ?? ''
+  const first = firstName(user?.name)
   const greeting = t(hour < 12 ? 'dash.morning' : hour < 18 ? 'dash.afternoon' : 'dash.evening', { name: first })
   const tabs: TabKey[] = admin ? ['upcoming', 'started', 'past', 'drafts', 'all'] : ['upcoming', 'started', 'past', 'all']
 

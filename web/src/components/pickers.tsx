@@ -5,8 +5,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from '@yusufceng1z/ding-react'
 import { Popover, PopoverTrigger, PopoverContent } from './ui/popover'
 import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { initials, Sheet } from '@/components/bits'
+import { Sheet } from '@/components/bits'
 import { useI18n } from '@/lib/i18n'
+import { firstName, initials } from '@/lib/names'
 import { pb, type DirectoryPerson, type Group, type User } from '@/lib/pb'
 import { linkOutlookGroup, searchOutlookGroups } from '@/lib/outlook-groups'
 import { useAction, useGroups } from '@/lib/queries'
@@ -300,7 +301,7 @@ export function PeopleList({ onPick, taken, withGroups = true, allowEmail = true
             {shownGroups.map((g) => {
               const members = g.expand?.members ?? []
               const all = members.length > 0 && members.every((m) => takenEmails.has(normalizeEmail(m.email)))
-              return row(`g-${g.id}`, <bdi>{g.name}</bdi>, members.map((m) => m.name.split(' ')[0]).join(', ') || '—',
+              return row(`g-${g.id}`, <bdi>{g.name}</bdi>, members.map((m) => firstName(m.name)).join(', ') || '—',
                 () => pickGroup(g), all || !members.length, '#')
             })}
           </ul>

@@ -39,7 +39,7 @@ func login(e *core.RequestEvent, dir directory, limiter *loginLimiter) error {
 				return e.InternalServerError("", err)
 			}
 			limiter.reset("id:" + ident)
-			return apis.RecordAuthResponse(e, u, "ad", nil)
+			return apis.RecordAuthResponse(e, withDirectoryPhoto(e.App, u, p.Photo), "ad", nil)
 		case err == nil:
 			e.App.Logger().Warn("directory account has no email address", "login", ident)
 		case err != errInvalidCredentials:

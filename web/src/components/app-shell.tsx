@@ -1,7 +1,8 @@
 import { textButton } from '@/components/ui/control-styles'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
-import { initials, Menu } from '@/components/bits'
+import { Menu } from '@/components/bits'
+import { ProfilePhoto } from '@/components/profile-photo'
 import { isAdmin, logout, updateMe, useUser } from '@/lib/auth'
 import { useI18n, type MessageKey } from '@/lib/i18n'
 
@@ -204,7 +205,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   [.shell-account_&]:text-[0.875rem] [.shell-account_&]:font-[650] [.shell-account_&]:text-(--ink)
                   [.shell-account_&[aria-expanded=true]]:bg-(--hover)
                   [@media(prefers-reduced-motion:no-preference)]:[.shell-bar_&]:[transition:background-color_150ms,_color_150ms,_box-shadow_150ms]" aria-label={user?.name || t('nav.settings')}>
-                  {initials(user?.name)}
+                  <ProfilePhoto user={user} />
                 </button>
               }
               items={[

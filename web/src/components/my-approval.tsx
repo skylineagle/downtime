@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useNow } from '@/hooks/use-now'
 import { useI18n } from '@/lib/i18n'
+import { firstName } from '@/lib/names'
 import { isLive, type Downtime, type Participant } from '@/lib/pb'
 import { addReason, decide, undoDecision, useAction } from '@/lib/queries'
 import { undoToast } from '@/lib/undo-toast'
@@ -26,7 +27,7 @@ export const MyApproval: FC<MyApprovalProps> = ({ p, d }) => {
   const pending = !p.state || p.state === 'pending'
   const asking = open && (pending || changing)
   const needsReason = open && p.state === 'rejected' && !p.reason
-  const planner = d.expand?.creator?.name.split(' ')[0] ?? ''
+  const planner = firstName(d.expand?.creator?.name)
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ['downtimes'] })
