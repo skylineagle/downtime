@@ -396,11 +396,11 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
       <div className="pair grid [gap:0_1.5rem] [@container(min-width:33.75rem)]:grid-cols-[1fr_1fr]">
       <div className={fieldGroup}>
         <label htmlFor="purpose">{t('form.purpose')} <small>{t('common.optional')}</small></label>
-        <Textarea id="purpose" rows={4} className="h-[5lh] [@media(max-height:45em)]:h-[3lh]" value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder={t('form.purposePh')} />
+        <Textarea id="purpose" rows={4} className="h-[5lh] [@media(max-height:45em)]:h-[3lh] [@media(max-width:47.5em)]:h-[3lh]" value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder={t('form.purposePh')} />
       </div>
       <div className={fieldGroup}>
         <label htmlFor="meaning">{t('form.meaning')} <small>{t('common.optional')}</small></label>
-        <Textarea id="meaning" rows={4} className="h-[5lh] [@media(max-height:45em)]:h-[3lh]" value={meaning} onChange={(e) => setMeaning(e.target.value)} placeholder={t('form.meaningPh')} />
+        <Textarea id="meaning" rows={4} className="h-[5lh] [@media(max-height:45em)]:h-[3lh] [@media(max-width:47.5em)]:h-[3lh]" value={meaning} onChange={(e) => setMeaning(e.target.value)} placeholder={t('form.meaningPh')} />
       </div>
       </div>
       <div className="pair grid [gap:0_1.5rem] [@container(min-width:33.75rem)]:grid-cols-[1fr_1fr]">

@@ -40,15 +40,13 @@ async function categorize(page: Page, name: string, tag: string) {
 }
 async function sheet(page: Page, index: number) {
   await step(page, 'Who needs to know')
-  await button(page, '+ Add person or group').nth(index).click()
-  return page.getByRole('dialog').getByPlaceholder('Type a name or email…')
+  return page.getByPlaceholder('Type a name or email…').nth(index)
 }
 async function pick(page: Page, person: string, index = 0) {
   const input = await sheet(page, index)
   await input.fill(person)
-  await page.getByRole('dialog').getByRole('button').filter({ hasText: person }).first().click()
-  await page.keyboard.press('Escape')
-  await expect(input).toHaveCount(0)
+  await page.locator('.pplist button').filter({ hasText: person }).first().click()
+  await expect(input).toHaveValue('')
 }
 async function paste(page: Page, email: string, index = 0) {
   const input = await sheet(page, index)
@@ -57,8 +55,6 @@ async function paste(page: Page, email: string, index = 0) {
   await page.evaluate(value => navigator.clipboard.writeText(value), email)
   await input.press('ControlOrMeta+v')
   await expect(input).toHaveValue('')
-  await page.keyboard.press('Escape')
-  await expect(input).toHaveCount(0)
 }
 async function removeGroup(page: Page, name: string) {
   const headers = await authHeaders(page)
@@ -111,7 +107,7 @@ test('draft, edit, publish, find by tag, calendar, duplicate and delete', async 
   await button(page, 'Done').click()
   await expect(page.getByPlaceholder(/Note \(optional/)).toHaveCount(0)
   await step(page, 'Who needs to know')
-  await expect(button(page, '+ Add person or group').first()).toBeVisible()
+  await expect(page.getByPlaceholder('Type a name or email…').first()).toBeVisible()
   await step(page, 'Schedule')
   await expect(page.getByLabel('Start time')).toBeVisible()
   await expect(page.getByLabel('Duration, hours')).toBeVisible()
@@ -377,10 +373,8 @@ test('typed email validation, duplicate prevention, replacement after decline an
   await input.fill('handoff@example.com')
   await page.getByRole('button', { name: /Add by email/ }).click()
   await expect(input).toHaveValue('')
-  await page.keyboard.press('Escape')
-  await expect(input).toHaveCount(0)
-  await sheet(page, 1)
-  await input.fill('HANDOFF@example.com')
+  const informedInput = await sheet(page, 1)
+  await informedInput.fill('HANDOFF@example.com')
   await expect(page.getByRole('button', { name: /Add by email/ })).toBeDisabled()
   await page.keyboard.press('Escape')
   await save(page)
@@ -667,9 +661,9 @@ for (const method of ['search', 'paste'] as const) {
     else {
       const input = await sheet(page, 0)
       await input.fill('it-infra-managers@corp.local')
-      const row = page.getByRole('dialog').getByRole('button').filter({ hasText: 'IT Infra Managers' })
+      const row = page.locator('.pplist button').filter({ hasText: 'IT Infra Managers' })
       await expect(row).toContainText('NOT IN APP YET')
-      await expect(page.getByRole('dialog').getByText('Add by email')).toHaveCount(0)
+      await expect(page.locator('.ppbox').getByText('Add by email')).toHaveCount(0)
       await row.click()
       await expect(input).toHaveValue('')
       await page.keyboard.press('Escape')

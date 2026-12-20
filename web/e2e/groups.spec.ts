@@ -56,10 +56,8 @@ test('admin can create, edit, delete, and import groups with their members', asy
   await page.locator('#name').fill('Group picker check')
   // The stepper checks the steps on the way, then opens the people step.
   await page.getByRole('navigation', { name: 'Steps' }).getByRole('button', { name: /^Who needs to know/ }).click()
-  await page.getByRole('button', { name: '+ Add person or group' }).first().click()
-  await page.getByPlaceholder('Type a name or email…').fill('Network Team')
-  await page.getByRole('dialog').getByRole('button').filter({ hasText: 'Network Team' }).first().click()
-  await page.keyboard.press('Escape')
+  await page.getByPlaceholder('Type a name or email…').first().fill('Network Team')
+  await page.locator('.pplist button').filter({ hasText: 'Network Team' }).first().click()
   const groupChip = page.locator('.chip').filter({ hasText: 'Network Team' })
   await expect(groupChip).toContainText('Network Team · 2')
   await expect(groupChip).toHaveAttribute('title', /Dana Levi/)
