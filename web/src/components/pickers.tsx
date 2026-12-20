@@ -1,3 +1,4 @@
+import { PickerChevron } from '@/components/picker-chevron'
 import { buttonRow, avatarStyles, pickerBox, pickerList } from '@/components/ui/control-styles'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -152,11 +153,12 @@ export function isEmailAddress(email: string) {
 }
 
 /** Chips for picked people; people who came from a group collapse into one chip. */
-export function PeopleChips({ value, onChange, addLabel, onAdd }: {
+export function PeopleChips({ value, onChange, addLabel, onAdd, trailing }: {
   value: PickedPerson[]
   onChange: (v: PickedPerson[]) => void
   addLabel?: string
   onAdd?: () => void
+  trailing?: ReactNode
 }) {
   const { t } = useI18n()
   const groups = new Map<string, PickedPerson[]>()
@@ -167,7 +169,7 @@ export function PeopleChips({ value, onChange, addLabel, onAdd }: {
   }
   const remove = (emails: string[]) => onChange(value.filter((v) => !emails.includes(v.email)))
   return (
-    <ChipList trailing={onAdd && <Button type="button" size="sm" onClick={onAdd}>+ {addLabel ?? t('form.addPerson')}</Button>}>
+    <ChipList trailing={trailing ?? (onAdd && <Button type="button" size="sm" onClick={onAdd}>+ {addLabel ?? t('form.addPerson')}</Button>)}>
       {[...groups.entries()].map(([g, members]) => (
         <Chip key={`g-${g}`} title={members.map((m) => m.name).join(', ')} removeLabel={`${t('common.remove')} ${g}`}
           onRemove={() => remove(members.map((m) => m.email))}>
@@ -188,13 +190,17 @@ export function PeopleChips({ value, onChange, addLabel, onAdd }: {
  * Search Outlook / AD (via the server) and app users, plus groups, or paste an email.
  * Results render as a list; picking calls onPick (one person, or a whole group).
  */
-export function PeopleList({ onPick, taken, withGroups = true, allowEmail = true, autoFocus = true }: {
+export function PeopleList({ onPick, taken, withGroups = true, allowEmail = true, autoFocus = true, dropdown = false, placeholder, renderChips }: {
   onPick: (people: PickedPerson[]) => void
   taken: Set<string>
   withGroups?: boolean
   allowEmail?: boolean
   autoFocus?: boolean
+  dropdown?: boolean
+  placeholder?: string
+  renderChips?: (input: ReactNode) => ReactNode
 }) {
+  const [focused, setFocused] = useState(false)
   const { t } = useI18n()
   const [q, setQ] = useState('')
   const dq = useDebounced(q)
@@ -270,12 +276,88 @@ export function PeopleList({ onPick, taken, withGroups = true, allowEmail = true
     </li>
   )
 
+  const open = dropdown && focused && ql.length >= 2
+  const showResults = !dropdown || open
+  const bareInput = (
+    <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} onPaste={paste}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') { e.preventDefault(); first() }
+          if (e.key === 'Escape' && dropdown) { e.preventDefault(); setQ(''); input.current?.blur() }
+        }}
+        placeholder={placeholder ?? t('pp.searchPh')} aria-label={placeholder ?? t('pp.searchPh')} autoComplete="off"
+        aria-invalid={invalidEmail || undefined} aria-describedby={invalidEmail ? 'pp-email-error' : undefined}
+      className="w-full min-w-32 bg-transparent border-0 outline-none py-1 px-1.5 text-(--ink) placeholder:text-(--mute) placeholder:opacity-100" />
+  )
+  if (dropdown) return (
+    <div className="relative" onFocus={() => setFocused(true)}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setFocused(false) }}>
+      <div data-open={open || undefined} onMouseDown={(e) => { if (!(e.target as HTMLElement).closest('button, input')) { e.preventDefault(); input.current?.focus() } }}
+        className="relative flex items-center gap-2 min-h-11 w-full rounded-(--r) border border-(--line2) bg-(--field) py-1 ps-1 pe-3 cursor-text
+          [transition:border-color_0.15s,box-shadow_0.15s] hover:border-(--mute) focus-within:border-(--ink) focus-within:[box-shadow:0_0_0_1px_var(--ink)]
+          [&_.chips]:gap-1 [&_.chips>li:last-child]:flex-1 [&_.chip]:min-h-7 [&_.chip]:bg-(--soft) [&_.chip]:border-transparent">
+        <div className="flex-1 min-w-0">{renderChips ? renderChips(bareInput) : bareInput}</div>
+        <SearchProgress busy={!!busy || (ql.length >= 2 && !settled)} className="end-9" />
+        <span className="flex-none text-(--mute) [transition:transform_0.2s_var(--ease-enter)] [[data-open]_&]:[transform:rotate(180deg)]"><PickerChevron /></span>
+      </div>
+      {open && <div className={`${pickerBox} absolute inset-x-0 top-full mt-1.5! mx-0! z-50 bg-(--panel) border border-(--line) rounded-(--rl) p-2
+        [box-shadow:0_1rem_2.5rem_-1rem_rgba(0,_0,_0,_0.28)] [animation:dt-pop_var(--t-pop)_var(--ease-enter)] [transform-origin:top]`} aria-live="polite">
+                {invalidEmail && <FieldError id="pp-email-error" className="pad p-2.5">{t('pp.invalidEmail')}</FieldError>}
+        {addByEmail && (
+          <ul className={pickerList}>
+            {row(`e-${email}`, t('pp.addByEmail', { email }), <span className={newPerson}>{t('pp.notInApp')}</span>,
+              () => addByAddress(email), takenEmails.has(email), '@')}
+          </ul>
+        )}
+        {app.length > 0 && <>
+          <p className="pop-h text-[0.8125rem] text-(--mute) [margin:0.5rem_0.625rem_0.25rem] font-[500]">{t('pp.people')}</p>
+          <ul className={pickerList}>
+            {app.map((r) => row(r.email, <bdi>{r.name}</bdi>, <span dir="ltr">{r.email}{r.department ? ` · ${r.department}` : ''}</span>,
+              () => pick([{ email: r.email, name: r.name, userId: r.userId }]), takenEmails.has(normalizeEmail(r.email)), initials(r.name)))}
+          </ul>
+        </>}
+        {shownGroups.length > 0 && <>
+          <p className="pop-h text-[0.8125rem] text-(--mute) [margin:0.5rem_0.625rem_0.25rem] font-[500]">{t('pp.groups')}</p>
+          <ul className={pickerList}>
+            {shownGroups.map((g) => {
+              const members = g.expand?.members ?? []
+              const all = members.length > 0 && members.every((m) => takenEmails.has(normalizeEmail(m.email)))
+              return row(`g-${g.id}`, <bdi>{g.name}</bdi>, members.map((m) => firstName(m.name)).join(', ') || '—',
+                () => pickGroup(g), all || !members.length, '#')
+            })}
+          </ul>
+        </>}
+        {newGroups.length > 0 && <>
+          <p className="pop-h text-[0.8125rem] text-(--mute) [margin:0.5rem_0.625rem_0.25rem] font-[500]">{t('pp.groupsFromOutlook')}</p>
+          <ul className={pickerList}>
+            {newGroups.map((g) => row(`dg-${g.dn}`, <bdi>{g.name}</bdi>,
+              <><span dir="ltr">{g.email}</span> · <span className={newPerson}>{t('pp.notInApp')}</span></>,
+              () => addByAddress(g.email), false, '#'))}
+          </ul>
+        </>}
+        {outlook.length > 0 && <>
+          <p className="pop-h text-[0.8125rem] text-(--mute) [margin:0.5rem_0.625rem_0.25rem] font-[500]">{t('pp.fromOutlook')}</p>
+          <ul className={pickerList}>
+            {outlook.map((r) => row(r.email, <bdi>{r.name}</bdi>,
+              <><span dir="ltr">{r.email}</span> · <span className={newPerson}>{t('pp.notInApp')}</span></>,
+              () => pick([{ email: r.email, name: r.name, userId: r.userId }]), takenEmails.has(normalizeEmail(r.email)), initials(r.name)))}
+          </ul>
+        </>}
+        {ql.length >= 2 && settled && !results.length && !addByEmail && !invalidEmail && !shownGroups.length && !newGroups.length && (
+          <p className="muted text-(--mute) pad p-2.5">{t('pp.noOne')} {allowEmail ? t('pp.startTypingOrPaste') : ''}</p>
+        )}
+        {ql.length < 2 && <p className="hint text-(--mute) text-[0.875rem] mt-1.5 [.f_&]:mt-0 pad p-2.5">{t(allowEmail ? 'pp.startTypingOrPaste' : 'pp.startTyping')}</p>}
+      </div>}
+    </div>
+  )
   return (
     <>
       <div className="relative">
-      <Input ref={input} value={q} onChange={(e) => setQ(e.target.value)} onPaste={paste} autoFocus={autoFocus}
-        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); first() } }}
-        placeholder={t('pp.searchPh')} aria-label={t('pp.searchPh')} autoComplete="off"
+      <Input ref={input} autoFocus={autoFocus} value={q} onChange={(e) => setQ(e.target.value)} onPaste={paste}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') { e.preventDefault(); first() }
+          if (e.key === 'Escape' && dropdown) { e.preventDefault(); setQ(''); input.current?.blur() }
+        }}
+        placeholder={placeholder ?? t('pp.searchPh')} aria-label={placeholder ?? t('pp.searchPh')} autoComplete="off"
         aria-invalid={invalidEmail || undefined} aria-describedby={invalidEmail ? 'pp-email-error' : undefined} />
       <SearchProgress busy={!!busy || (ql.length >= 2 && !settled)} />
       </div>
