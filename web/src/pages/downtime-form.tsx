@@ -13,7 +13,7 @@ import { Av, LoadError, Num, SevDot, Skel } from '@/components/bits'
 import { DurationPicker } from '@/components/duration-picker'
 import { Facts, GroupedPeople, InformedChips, Prose, SystemsList, WhenLine } from '@/components/downtime-view'
 import {
-  ensureUsers, PeopleChips, PeopleSheet, personFromUser, SystemCombo, TagInput, type CatalogItem, type PickedPerson,
+  ensureUsers, PeopleChips, PeopleList, PeopleSheet, personFromUser, SystemCombo, TagInput, type CatalogItem, type PickedPerson,
 } from '@/components/pickers'
 import { SentencePicker } from '@/components/sentence-picker'
 import { useChangeDirection } from '@/hooks/use-change-direction'
@@ -142,7 +142,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   const [tagNames, setTagNames] = useState<string[]>(() => existing?.expand?.tags?.map((tg) => tg.name) ?? [])
   const [approvers, setApprovers] = useState<PickedPerson[]>(() => pickPeople(existing, 'approve'))
   const [informed, setInformed] = useState<PickedPerson[]>(() => pickPeople(existing, 'inform'))
-  const [picker, setPicker] = useState<null | 'approve' | 'inform' | 'contact'>(null)
+  const [picker, setPicker] = useState<null | 'contact'>(null)
   const [openRow, setOpenRow] = useState<string | null>(null)
   const { run, busy: saving } = useAction()
   useEffect(() => {
@@ -396,11 +396,11 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
       <div className="pair grid [gap:0_1.5rem] [@container(min-width:33.75rem)]:grid-cols-[1fr_1fr]">
       <div className={fieldGroup}>
         <label htmlFor="purpose">{t('form.purpose')} <small>{t('common.optional')}</small></label>
-        <Textarea id="purpose" rows={2} value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder={t('form.purposePh')} />
+        <Textarea id="purpose" rows={4} className="h-[5lh] [@media(max-height:45em)]:h-[3lh] [@media(max-width:47.5em)]:h-[3lh]" value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder={t('form.purposePh')} />
       </div>
       <div className={fieldGroup}>
         <label htmlFor="meaning">{t('form.meaning')} <small>{t('common.optional')}</small></label>
-        <Textarea id="meaning" rows={2} value={meaning} onChange={(e) => setMeaning(e.target.value)} placeholder={t('form.meaningPh')} />
+        <Textarea id="meaning" rows={4} className="h-[5lh] [@media(max-height:45em)]:h-[3lh] [@media(max-width:47.5em)]:h-[3lh]" value={meaning} onChange={(e) => setMeaning(e.target.value)} placeholder={t('form.meaningPh')} />
       </div>
       </div>
       <div className="pair grid [gap:0_1.5rem] [@container(min-width:33.75rem)]:grid-cols-[1fr_1fr]">
@@ -584,17 +584,21 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
       <div className="pair grid [gap:0_1.5rem] [@container(min-width:33.75rem)]:grid-cols-[1fr_1fr]">
       <div className={fieldGroup}>
         <span>{t('form.approvers')}</span>
-        <PeopleChips value={approvers} onChange={setApprovers} onAdd={() => setPicker('approve')} />
+        <PeopleList dropdown autoFocus={false} taken={taken} onPick={(p) => addPeople('approve', p)}
+          renderChips={(input) => <PeopleChips value={approvers} onChange={setApprovers} trailing={input} />} />
       </div>
       <div className={fieldGroup}>
         <span>{t('form.informed')}</span>
-        <PeopleChips value={informedOnly} onAdd={() => setPicker('inform')}
-          onChange={(v) => setInformed([...v, ...informed.filter((p) => approverEmails.has(normalizeEmail(p.email)))])} />
+        <PeopleList dropdown autoFocus={false} taken={taken} onPick={(p) => addPeople('inform', p)}
+          renderChips={(input) => <PeopleChips value={informedOnly} trailing={input}
+          onChange={(v) => setInformed([...v, ...informed.filter((p) => approverEmails.has(normalizeEmail(p.email)))])} />} />
         <p className="hint text-(--mute) text-[0.875rem] mt-1.5 [.f_&]:mt-0">{t('form.bothLists')}</p>
       </div>
       </div>
     </>
   )
+
+  const addPeople = (list: 'approve' | 'inform', people: PickedPerson[]) => addTo(list, people)
 
   const viewPeople = (
     <div className={stepSummary}>
@@ -732,14 +736,6 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
         </div>
       </div>
 
-      <PeopleSheet open={picker === 'approve' || picker === 'inform'} onOpenChange={(v) => !v && setPicker(null)}
-        title={t(picker === 'inform' ? 'form.informed' : 'form.approvers')} taken={taken}
-        onPick={(p) => {
-          if (!picker || picker === 'contact') return
-          addTo(picker, p)
-          const label = p[0]?.group ?? p[0]?.name ?? ''
-          toast.success(t('x.added', { name: label, list: t(picker === 'approve' ? 'form.approvers' : 'form.informed') }))
-        }} />
       <PeopleSheet open={picker === 'contact'} onOpenChange={(v) => !v && setPicker(null)} title={t('form.contact')}
         taken={new Set(contact ? [contact.email] : [])} withGroups={false} single onPick={(p) => p[0] && setContact(p[0])} />
     </form>
