@@ -56,6 +56,9 @@ test('the downtime page shows everything, in as many columns as the screen has r
     for (const u of users) await expect(people.getByText(u.name, { exact: true })).toBeVisible()
     await expect(page.locator('.win')).toContainText(/\d\d:\d\d.*3h.*45m rollback.*\d\d:\d\d/)
     await expect(page.locator('.ap-bar i')).toHaveCount(3)
+    // The first row's buttons stick out above its text; the scrolling list must not cut them.
+    if (cols === 2) expect(await people.locator('.scroller').evaluate(el =>
+      el.getBoundingClientRect().top - el.querySelector('.p-act')!.getBoundingClientRect().top), where).toBeLessThanOrEqual(0)
     await expect(page.locator('.feed li').first()).toBeVisible()
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/detail-${width}.png` })
     for (const s of await page.locator('.fold > summary').all()) await s.click()

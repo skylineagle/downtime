@@ -546,6 +546,7 @@ function ActivityFeed({ d, activity }: { d: Downtime; activity: Activity[] }) {
       const answer = t(data.decision === 'approved' ? 'pstate.approved' : 'pstate.rejected')
       return a.actor === a.subject ? t('ev.undone', { subject, answer }) : t('ev.undoneBy', { actor, subject, answer })
     }
+    if (a.type === 'recorded_how' && data.how === 'email') return t('mail.replied', { name: `\u2068${data.from || subject}\u2069` })
     if (a.type === 'recorded_how') return t('ev.recorded_how', { how: t(`how.${String(data.how || 'other')}` as MessageKey) })
     return t(`ev.${a.type}` as MessageKey, { actor, subject })
   }

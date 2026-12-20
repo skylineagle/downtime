@@ -2,9 +2,9 @@ import { expect, test } from './fixtures'
 import { authHeaders, login } from './helpers'
 
 const accountName = '123 - דנה לוי'
-const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpEwQAAAABJRU5ErkJggg==', 'base64')
+const portrait = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAIAAAA2iEnWAAAAEElEQVR4nGM4EWAARAwoFABUXQex4BMjxgAAAABJRU5ErkJggg==', 'base64')
 
-test('profile shows clean initials and greeting, then the stored photo, and falls back when it fails', async ({ page }) => {
+test('profile shows clean initials and greeting, then the stored photo, and falls back when it fails', async ({ page }, info) => {
   await login(page, 'dlevi')
   const headers = await authHeaders(page)
   const id: string = await page.evaluate(() => JSON.parse(localStorage.getItem('pocketbase_auth')!).record.id)
@@ -27,8 +27,13 @@ test('profile shows clean initials and greeting, then the stored photo, and fall
     await expect(page.getByRole('heading', { level: 1 })).toContainText('דנה')
     await expect(page.getByRole('heading', { level: 1 })).not.toContainText('123')
 
-    await update({ avatar: { name: 'photo.png', mimeType: 'image/png', buffer: pixel } })
-    await expect(profile.locator('img')).toHaveJSProperty('naturalWidth', 1)
+    await update({ avatar: { name: 'photo.png', mimeType: 'image/png', buffer: portrait } })
+    await expect(profile.locator('img')).toHaveJSProperty('naturalWidth', 2)
+    const [photo, frame] = await Promise.all([profile.locator('img').boundingBox(), profile.boundingBox()])
+    expect(photo!.height).toBeCloseTo(photo!.width, 1)
+    expect(photo!.y).toBeGreaterThanOrEqual(frame!.y)
+    expect(photo!.y + photo!.height).toBeLessThanOrEqual(frame!.y + frame!.height)
+    await profile.screenshot({ path: info.outputPath('avatar.png') })
 
     await page.route('**/api/files/**', route => route.abort())
     await page.reload()
