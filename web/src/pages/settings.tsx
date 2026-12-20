@@ -8,7 +8,7 @@ import { toast } from '@yusufceng1z/ding-react'
 import { ClientResponseError } from 'pocketbase'
 import { useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router'
-import { motion } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
 import { errorText } from '@/components/bits'
 import { Chip } from '@/components/chip'
 import { ChipList } from '@/components/chip-list'
@@ -308,13 +308,17 @@ function Severities() {
     try {
       await fn()
       await refresh()
+      return true
     } catch (e) {
       const m = fail ?? errorText(e, t('common.error'))
       setMsg(m)
       toast.error(m)
+      return false
     }
   }
-  const patch = (s: Severity, body: Partial<Severity>) => attempt(() => pb.collection('severities').update(s.id, body))
+  const patch = async (s: Severity, body: Partial<Severity>) => {
+    if (await attempt(() => pb.collection('severities').update(s.id, body))) toast.success(t('common.saved'))
+  }
   // Swap order with a neighbour (list is sorted most severe first).
   const move = (i: number, dir: -1 | 1) => {
     const a = data[i]
@@ -322,27 +326,33 @@ function Severities() {
     if (a && b) void attempt(() => Promise.all([pb.collection('severities').update(a.id, { order: b.order }), pb.collection('severities').update(b.id, { order: a.order })]))
   }
   const [adding, setAdding] = useState(false)
+  const [saving, setSaving] = useState(false)
   const add = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
+    setSaving(true)
     await attempt(() => pb.collection('severities').create({
       name_en: String(f.get('name_en')).trim(), name_he: String(f.get('name_he')).trim(), color: f.get('color'),
       order: Math.min(...data.map((s) => s.order), 100) - 10,
     }))
+    setSaving(false)
     setAdding(false)
   }
+  const order = data.map((s) => s.id).join()
   const remove = (s: Severity) => attempt(() => pb.collection('severities').delete(s.id), t('set.sevInUse'))
 
   return (
     <>
       <h2>{t('set.severities')} <small className="muted text-(--mute)">{t('set.admins')}</small></h2>
       <p className="muted text-(--mute)">{t('set.sevOrder')}</p>
-      <ol className="sevs [border-top:1px_solid_var(--line)] [&>li]:grid [&>li]:grid-cols-[auto_auto_1fr_1fr_auto] [&>li]:gap-2
+      <ol className="sevs relative [border-top:1px_solid_var(--line)] [&>li]:grid [&>li]:grid-cols-[auto_auto_1fr_1fr_auto] [&>li]:gap-2
         [&>li]:items-center [&>li]:py-2 [&>li]:px-0 [&>li]:[border-bottom:1px_solid_var(--line)]
         [@media(max-width:43.75em)]:[&>li]:grid-cols-[auto_auto_1fr_auto]
         [@media(max-width:43.75em)]:[&>li_input[dir=rtl]]:[grid-column:3]">
+        <AnimatePresence initial={false} mode="popLayout">
         {data.map((s, i) => (
-          <motion.li key={s.id} layout="position" layoutDependency={s.order} transition={{ duration: 0.25, ease: easeEnter }}>
+          <motion.li key={s.id} layout="position" layoutDependency={order} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+            exit={{ opacity: 0, pointerEvents: 'none', transition: { duration: 0.14 } }} transition={{ duration: 0.25, ease: easeEnter }}>
             <span className="flex">
               <button type="button" className={iconButton} disabled={i === 0} onClick={() => move(i, -1)} aria-label={`↑ ${s.name_en}`}>↑</button>
               <button type="button" className={iconButton} disabled={i === data.length - 1} onClick={() => move(i, 1)} aria-label={`↓ ${s.name_en}`}>↓</button>
@@ -360,8 +370,9 @@ function Severities() {
             <button type="button" className={`${iconButton} sev-del [@media(max-width:43.75em)]:[.sevs>li_&]:[grid-row:1] [@media(max-width:43.75em)]:[.sevs>li_&]:[grid-column:4]`} onClick={() => remove(s)} aria-label={`${t('common.delete')} ${s.name_en}`}>×</button>
           </motion.li>
         ))}
+        </AnimatePresence>
       </ol>
-      <p className="hint text-(--mute) text-[0.875rem] mt-1.5 [.f_&]:mt-0" role="status">{msg}</p>
+      <p className="hint text-(--mute) text-[0.875rem] mt-1.5 [.f_&]:mt-0" role="status">{msg && <span key={msg} className="inline-block [animation:dt-enter_var(--t-page)_var(--ease-enter)]">{msg}</span>}</p>
       {adding ? (
         <form className="sevs-add [animation:dt-enter_var(--t-page)_var(--ease-enter)] grid grid-cols-[auto_1fr_1fr] gap-2 items-center py-3 px-0 [&_.btns]:[grid-column:1_/_-1] [&_.btns]:m-0" onSubmit={add}>
           <label className="swatch w-8.5 h-8.5 rounded-(--r) bg-(--c) relative overflow-hidden cursor-pointer border border-(--line)
@@ -374,12 +385,14 @@ function Severities() {
           <Input name="name_en" aria-label={t('set.sevNameEn')} placeholder={t('set.sevNameEn')} dir="ltr" maxLength={60} required pattern=".*\S.*" autoFocus />
           <Input name="name_he" aria-label={t('set.sevNameHe')} placeholder={t('set.sevNameHe')} dir="rtl" maxLength={60} />
           <span className={`${buttonRow} tight [.btns&]:mt-3`}>
-            <Button variant="default" size="sm">{t('common.save')}</Button>
+            <Button variant="default" size="sm" busy={saving}>{t('common.save')}</Button>
             <Button type="button" variant="ghost" size="sm" onClick={() => setAdding(false)}>{t('common.cancel')}</Button>
           </span>
         </form>
       ) : (
-        <p className={buttonRow}><Button type="button" size="sm" onClick={() => setAdding(true)}>+ {t('set.addLevel')}</Button></p>
+        <motion.p layout="position" layoutDependency={order} transition={{ duration: 0.25, ease: easeEnter }} className={buttonRow}>
+          <Button type="button" size="sm" onClick={() => setAdding(true)}>+ {t('set.addLevel')}</Button>
+        </motion.p>
       )}
     </>
   )

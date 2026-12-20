@@ -68,7 +68,7 @@ export const listRow = `row [.rows>li>&]:grid [.rows>li>&]:grid-cols-[1fr_auto] 
 
 export const pickerBox = `ppbox [max-height:min(22.5rem,_50dvh)] overflow-auto mt-2 [margin-inline:-0.5rem] [&_.pop-h]:mx-[0.5rem]`
 
-export const pickerList = `pplist [&_button:focus-visible]:[outline:2px_solid_var(--acc)] [&_button:focus-visible]:[outline-offset:-2px]
+export const pickerList = `pplist [animation:dt-fade_0.15s_ease-out] [&_button:focus-visible]:[outline:2px_solid_var(--acc)] [&_button:focus-visible]:[outline-offset:-2px]
   [&_button]:flex [&_button]:gap-2.5 [&_button]:items-center [&_button]:w-full [&_button]:text-start
   [&_button]:py-[0.4375rem] [&_button]:px-2 [&_button]:rounded-(--r) [&_button:hover:not(:disabled)]:bg-(--soft)
   [&_button:focus-visible]:bg-(--soft) [&_button:disabled]:opacity-[0.5] [&_button:disabled]:cursor-default

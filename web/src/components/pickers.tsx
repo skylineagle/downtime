@@ -9,6 +9,7 @@ import { Sheet } from '@/components/bits'
 import { Chip } from '@/components/chip'
 import { ChipList } from '@/components/chip-list'
 import { DrawnCheck } from '@/components/ui/drawn-check'
+import { SearchProgress } from '@/components/ui/search-progress'
 import { FieldError } from '@/components/ui/field-error'
 import { useI18n } from '@/lib/i18n'
 import { firstName, initials } from '@/lib/names'
@@ -271,10 +272,13 @@ export function PeopleList({ onPick, taken, withGroups = true, allowEmail = true
 
   return (
     <>
+      <div className="relative">
       <Input ref={input} value={q} onChange={(e) => setQ(e.target.value)} onPaste={paste} autoFocus={autoFocus}
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); first() } }}
         placeholder={t('pp.searchPh')} aria-label={t('pp.searchPh')} autoComplete="off"
         aria-invalid={invalidEmail || undefined} aria-describedby={invalidEmail ? 'pp-email-error' : undefined} />
+      <SearchProgress busy={!!busy || (ql.length >= 2 && !settled)} />
+      </div>
       <div className={pickerBox} aria-live="polite">
         {invalidEmail && <FieldError id="pp-email-error" className="pad p-2.5">{t('pp.invalidEmail')}</FieldError>}
         {addByEmail && (

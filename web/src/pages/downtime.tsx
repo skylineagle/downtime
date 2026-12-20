@@ -1,6 +1,8 @@
 import { textButton, disclosure, noticeStyles, overlapWarning, backLink } from '@/components/ui/control-styles'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
+import { Spinner } from '@/components/ui/spinner'
+import { Travel } from '@/components/ui/travel'
 import { AnimatedNumber } from '@/components/ui/animated-number'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ClientResponseError } from 'pocketbase'
@@ -8,6 +10,7 @@ import { toast } from '@yusufceng1z/ding-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { LoadError, Menu, Num, Quote, Scroller, SevDot, Skel, useStatusText, type MenuItem } from '@/components/bits'
+import { BusyIcon } from '@/components/busy-icon'
 import { IconSwap } from '@/components/icon-swap'
 import { Icon, type IconName } from '@/components/icons'
 import { DowntimeContact } from '@/components/downtime-contact'
@@ -80,6 +83,7 @@ function Detail({ d, failed }: { d: Downtime; failed: ReactNode }) {
     setSheet(k)
   }
 
+  const dated = !!d.start && d.status !== 'postponed'
   const targetIds = systems.map((a) => a.target)
   const overlapCheck = useQuery({
     queryKey: ['overlaps', d.id, d.start, d.end, targetIds.join(',')],
@@ -128,8 +132,10 @@ function Detail({ d, failed }: { d: Downtime; failed: ReactNode }) {
                 [@media(min-width:47.5em)]:[gap:1.5rem_clamp(2rem,_4vw,_3.25rem)] [@media(min-width:47.5em)]:mt-6">
                 <div className="d-when max-w-88 [@media(min-width:47.5em)]:[flex:0_0_20.5rem] [@media(min-width:47.5em)]:[&:has(.no-date)]:[flex:0_1_auto] [.wsum_&]:m-0" role="group" aria-label={t('x.when')}>
                   {/* A postponed downtime's old times no longer mean anything. */}
-                  {d.start && d.status !== 'postponed' ? <Window start={d.start} end={d.end} rollback={d.rollback_minutes ?? 0} />
-                    : <NoDate postponed={d.status === 'postponed'} onPick={admin && d.status === 'postponed' ? () => open('reschedule') : undefined} />}
+                  <Travel position={dated ? Date.parse(d.start) + Date.parse(d.end) : Infinity}>
+                    {dated ? <Window start={d.start} end={d.end} rollback={d.rollback_minutes ?? 0} />
+                      : <NoDate postponed={d.status === 'postponed'} onPick={admin && d.status === 'postponed' ? () => open('reschedule') : undefined} />}
+                  </Travel>
                 </div>
                 <div className="d-side grid gap-3.5 [justify-items:start] min-w-0">
                   <BigStatus d={d} />
@@ -373,6 +379,8 @@ function AdminBar({ d, onSheet }: { d: Downtime; onSheet: (k: SheetKind) => void
   if (s === 'pending' && waiting) vis.push({ key: 'send', icon: 'remind', label: t('act.remindAll'), on: () => send() })
   if (['finished', 'cancelled'].includes(s)) vis.push({ icon: 'copy', label: t('act.duplicate'), on: dup })
 
+  const sendingFromMenu = busy === 'send' && !vis.some((action) => action.key === 'send')
+
   const more: MenuItem[] = []
   if (live && waiting) more.push({ label: t('act.record'), onSelect: () => onSheet('record') })
   if (live) {
@@ -401,7 +409,7 @@ function AdminBar({ d, onSheet }: { d: Downtime; onSheet: (k: SheetKind) => void
             text-[0.9375rem] [.detail_&_.ico]:w-[0.9375rem] [.detail_&_.ico]:h-[0.9375rem]
             [.detail_&_.ico]:[transition:transform_0.2s_var(--ease-enter)]
             [&[data-state=open]_.ico]:[transform:rotate(180deg)]
-            [@media(prefers-reduced-motion:reduce)]:[.detail_&_.ico]:[transition:none]`}>{t('act.more')}<Icon name="chevron" /></button>} />
+            [@media(prefers-reduced-motion:reduce)]:[.detail_&_.ico]:[transition:none]`}>{t('act.more')}<BusyIcon name="chevron" busy={sendingFromMenu} /></button>} />
       )}
     </div>
   )
@@ -433,12 +441,12 @@ function AttentionPanel({ d, onSheet }: { d: Downtime; onSheet: (k: SheetKind) =
               {c === main ? (
                 <Button type="button" className="choice bg-(--acc) border-(--acc) text-(--bg)
                   hover:[&:not(:disabled)]:bg-(--acc) hover:[&:not(:disabled)]:border-(--acc)
-                  hover:[&:not(:disabled)]:[filter:brightness(1.1)]" onClick={c.on} disabled={busy}>
+                  hover:[&:not(:disabled)]:[filter:brightness(1.1)]" onClick={c.on} busy={busy === c.key} disabled={!!busy}>
                   <Icon name={c.key} />{c.label}
                 </Button>
               ) : (
-                <button type="button" className={`choice min-h-10 ${textButton} ${c.key === 'cancel' ? 'danger' : ''}`} onClick={c.on} disabled={busy}>
-                  {c.label}
+                <button type="button" className={`choice min-h-10 ${textButton} ${c.key === 'cancel' ? 'danger' : ''}`} onClick={c.on} aria-busy={busy === c.key || undefined} disabled={!!busy}>
+                  {c.label}{busy === c.key && <Spinner className="inline-block size-3.5 ms-1.5 align-[-0.125rem]" />}
                 </button>
               )}
             </TooltipTrigger>

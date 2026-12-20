@@ -73,7 +73,7 @@ export function useAttentionChoices(d: Downtime, onSheet: (k: SheetKind) => void
     : { key: 'swap', label: t('act.swap'), desc: t('x.d.swap', { name: rejected?.expand?.user?.name ?? '' }), on: () => onSheet('swap') }
   const cancel: Choice = { key: 'cancel', label: t('act.cancelDowntime'), desc: t('x.d.cancel'), on: () => onSheet('cancel') }
   const choices = (ended ? [move, cancel] : [go, move, ask, cancel]).map((c) => ({ ...c, label: c.label.replace('…', '') }))
-  return { choices, busy: !!busy, ended, rejected }
+  return { choices, busy, ended, rejected }
 }
 
 interface SheetProps { d: Downtime; open: boolean; onClose: () => void }

@@ -140,7 +140,7 @@ export default function CalendarPage() {
 
       <LoadError q={downtimes} />
       {overlaps.length > 0 && (
-        <p className="ovl-note text-[0.875rem] text-(--acc) mb-3 [&::before]:content-['⚠_']">
+        <p className="ovl-note [animation:dt-enter_var(--t-page)_var(--ease-enter)] text-[0.875rem] text-(--acc) mb-3 [&::before]:content-['⚠_']">
           {t(month ? 'cal.overlapsMonth' : 'cal.overlaps')}: {overlaps.map((o, i) => <span key={i}>{i > 0 && '; '}<span>{o}</span></span>)}
         </p>
       )}
@@ -176,7 +176,7 @@ export default function CalendarPage() {
               {dayList.length ? dayList.map((d) => <Ev key={d.id} d={d} on={day} />) : known && <p className="muted text-(--mute)">{t('cal.emptyDay')}</p>}
             </div>
           </section>
-          {known && !anyInRange && <p className="cal-empty mt-4 text-center muted text-(--mute)">{t('cal.emptyMonth')}</p>}
+          {known && !anyInRange && <p className="cal-empty [animation:dt-enter_var(--t-page)_var(--ease-enter)] mt-4 text-center muted text-(--mute)">{t('cal.emptyMonth')}</p>}
         </>
       ) : (
         <>
@@ -196,7 +196,7 @@ export default function CalendarPage() {
             })}
           </ol>
           </Travel>
-          {known && !anyInRange && <p className="cal-empty mt-4 text-center muted text-(--mute)">{t('cal.empty')}</p>}
+          {known && !anyInRange && <p className="cal-empty [animation:dt-enter_var(--t-page)_var(--ease-enter)] mt-4 text-center muted text-(--mute)">{t('cal.empty')}</p>}
         </>
       )}
 

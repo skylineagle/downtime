@@ -83,7 +83,7 @@ export function Quote({ children, by }: { children: string; by?: string }) {
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <div className="empty py-12 px-0 text-(--mute) text-center grid gap-3 [justify-items:center]">{children}</div>
+  return <div className="empty [animation:dt-enter_var(--t-page)_var(--ease-enter)] py-12 px-0 text-(--mute) text-center grid gap-3 [justify-items:center]">{children}</div>
 }
 
 /**

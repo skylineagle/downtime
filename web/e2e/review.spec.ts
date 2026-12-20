@@ -265,7 +265,8 @@ test('calendar and controls keep readable contrast in dark mode', async ({ page 
   await page.evaluate(() => document.documentElement.classList.add('dark'))
   await page.goto('/calendar')
   await page.evaluate(() => document.documentElement.classList.add('dark'))
-  const ratio = await page.locator('.fc-day-today .dn').evaluate(el => {
+  const ratio = await page.locator('.fc-day-today .dn').evaluate(async el => {
+    await Promise.all(el.getAnimations().map(animation => animation.finished))
     const lum = (css: string) => {
       const [r, g, b] = css.match(/[\d.]+/g)!.map(Number).map(v => v / 255).map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
       return 0.2126 * r + 0.7152 * g + 0.0722 * b

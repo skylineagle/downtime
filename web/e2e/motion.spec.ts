@@ -65,3 +65,21 @@ test('drops movement for people who ask for reduced motion', async ({ page }) =>
   expect(properties).not.toContain('transform')
   expect(properties).not.toContain('width')
 })
+
+test('people search shows progress until the directory answers', async ({ page }) => {
+  await login(page)
+  await page.goto('/groups')
+  await page.getByRole('button', { name: 'Link an Outlook group…' }).click()
+  let release = () => {}
+  const held = new Promise<void>((resolve) => { release = resolve })
+  await page.route('**/api/directory/**', async (route) => {
+    await held
+    await route.fallback()
+  })
+  const progress = page.locator('[data-slot=search-progress]')
+  await expect(progress).not.toHaveAttribute('data-busy')
+  await page.getByRole('dialog').getByRole('searchbox').fill('network')
+  await expect(progress).toHaveAttribute('data-busy', 'true')
+  release()
+  await expect(progress).not.toHaveAttribute('data-busy')
+})

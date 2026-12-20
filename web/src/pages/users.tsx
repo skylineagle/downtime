@@ -73,11 +73,11 @@ export default function UsersPage() {
             {th('last_seen', t('usr.lastSeen'))}
             <span />
           </div>
-          {shown.length === 0 && <p className="muted text-(--mute) empty-row py-4 px-0 [border-bottom:1px_solid_var(--line)]">{t('grid.empty')}</p>}
+          {shown.length === 0 && <p className="muted text-(--mute) empty-row [animation:dt-fade_0.18s_ease-out] py-4 px-0 [border-bottom:1px_solid_var(--line)]">{t('grid.empty')}</p>}
           {shown.map((u) => {
             const self = u.id === me?.id
             return (
-              <div key={`${sort.key}-${sort.desc}-${u.id}`} className={`tr grid [--travel-from:0.35] [animation:dt-travel_0.18s_ease-out] grid-cols-[2.2fr_1fr_1fr_1fr] gap-4 items-center py-2.5 px-0 [border-bottom:1px_solid_var(--line)]
+              <div key={[sort.key, sort.desc, role, cur, size, u.id].join()} className={`tr grid [--travel-from:0.35] [animation:dt-travel_0.18s_ease-out] grid-cols-[2.2fr_1fr_1fr_1fr] gap-4 items-center py-2.5 px-0 [border-bottom:1px_solid_var(--line)]
                 [&_select]:[padding:0.25rem_1.875rem_0.25rem_0.5rem] [&_select]:w-auto [&_select]:min-h-8
                 [[dir=rtl]_&_select]:[padding:0.25rem_0.5rem_0.25rem_1.875rem] [&_.av]:[transition:opacity_0.2s] [&_.pm_b]:[transition:color_0.2s] [&.off_.av]:opacity-[0.55]
                 [&.off_.pm_b]:text-(--mute) [&_.person]:p-0 [&_.person]:grid-cols-[2rem_1fr]

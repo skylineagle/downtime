@@ -2,6 +2,7 @@ import { textButton, iconButton, fieldGroup, chipStyles, personRow, buttonRow, o
 import { Input, Textarea } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { DrawnCheck } from '@/components/ui/drawn-check'
+import { Collapse } from '@/components/ui/collapse'
 import { FieldError } from '@/components/ui/field-error'
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from '@yusufceng1z/ding-react'
@@ -553,6 +554,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   const editPeople = (
     <>
       <p className="hint text-(--mute) text-[0.875rem] mt-1.5 [.f_&]:mt-0 lead-h [.hint&]:[margin:0_0_1.25rem]">{t('form.peopleHint')}</p>
+      <AnimatePresence initial={false}>
       {uniqueTargets.map((tid, i) => {
         const list = (suggestions[i]?.data ?? [])
           .map((s) => groups.find((g) => g.id === s.groupId))
@@ -561,7 +563,8 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
         if (!list.length) return null
         const sysName = targets.find((x) => x.id === tid)?.name ?? ''
         return (
-          <div key={tid} className="sugg [animation:dt-enter_var(--t-page)_var(--ease-enter)] bg-(--soft) rounded-(--r) py-2.5 px-3.5 text-[0.9375rem] mb-3 flex flex-wrap [gap:0.375rem_0.875rem] items-center">
+          <Collapse key={tid}>
+          <div className="sugg bg-(--soft) rounded-(--r) py-2.5 px-3.5 text-[0.9375rem] mb-3 flex flex-wrap [gap:0.375rem_0.875rem] items-center">
             <span className="muted text-(--mute)">{t('form.suggest', { systems: sysName })}</span>
             {list.map((g) => {
               const people = (g!.expand?.members ?? []).map((u) => personFromUser(u, g!.name))
@@ -574,8 +577,10 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
               )
             })}
           </div>
+          </Collapse>
         )
       })}
+      </AnimatePresence>
       <div className="pair grid [gap:0_1.5rem] [@container(min-width:33.75rem)]:grid-cols-[1fr_1fr]">
       <div className={fieldGroup}>
         <span>{t('form.approvers')}</span>

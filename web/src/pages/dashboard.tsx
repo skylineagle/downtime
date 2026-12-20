@@ -128,7 +128,7 @@ export default function DashboardPage() {
 
       {/* Where it sits above the list, it makes way for search results. Hidden, not unmounted: the deck keeps its place. */}
       {side && (
-        <div className={`needs-slot [@media(max-width:61.1875em)]:[&.off]:hidden [@media(min-width:61.25em)]:[grid-area:3_/_4_/_6_/_5]
+        <div className={`needs-slot [@media(max-width:61.1875em)]:[&.off]:hidden [@media(max-width:61.1875em)]:[animation:dt-fade_0.18s_ease-out] [@media(min-width:61.25em)]:[grid-area:3_/_4_/_6_/_5]
           [@media(min-width:61.25em)]:[align-self:start] [@media(min-width:61.25em)]:sticky
           [@media(min-width:61.25em)]:[top:calc(var(--shell-h)_+_0.5rem)] [@media(min-width:61.25em)]:min-w-0
           [@media(min-width:61.25em)]:[&_.needs]:m-0 ${searching ? 'off' : ''}`}>
@@ -184,7 +184,7 @@ export default function DashboardPage() {
         {downtimes.isPending ? (
           <div className="mt-3 grid gap-2">{[0, 1, 2].map((i) => <Skel key={i} h={58} />)}</div>
         ) : list.length ? (
-          <ol key={searching ? 'search' : tab} className="rows [animation:dt-fade_0.18s_ease-out]">{list.map((d) => <Row key={d.id} d={d} />)}</ol>
+          <ol key={[searching ? 'search' : tab, system, tag].join()} className="rows [--travel-from:0.35] [animation:dt-travel_0.18s_ease-out]">{list.map((d) => <Row key={d.id} d={d} />)}</ol>
         ) : known && (
           <div className="empty [animation:dt-enter_var(--t-page)_var(--ease-enter)] py-12 px-0 text-(--mute) text-center grid gap-3 [justify-items:center]">{empty}</div>
         )}

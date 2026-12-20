@@ -1,6 +1,8 @@
 import { textButton, fieldGroup, searchField, pageHeading, personRow, buttonRow, avatarStyles, listRow, pickerBox, pickerList, backLink } from '@/components/ui/control-styles'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
+import { SearchProgress } from '@/components/ui/search-progress'
+import { Spinner } from '@/components/ui/spinner'
 import { AnimatedNumber } from '@/components/ui/animated-number'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from '@yusufceng1z/ding-react'
@@ -109,7 +111,8 @@ function GroupDetail({ g }: { g: Group }) {
         {linked && <>
           <p className="muted text-(--mute)">
             {t('grp.linked')}{g.synced_at && ` · ${t('grp.synced', { rel: f.relative(g.synced_at) })}`} · {' '}
-            <button type="button" className={textButton} disabled={busy === 'sync'} onClick={sync}>{t('grp.syncNow')}</button>
+            <button type="button" className={textButton} disabled={busy === 'sync'} aria-busy={busy === 'sync' || undefined} onClick={sync}>{t('grp.syncNow')}</button>
+            {busy === 'sync' && <Spinner className="inline-block size-3.5 ms-1.5 align-[-0.125rem]" />}
           </p>
           <p className="hint text-(--mute) text-[0.875rem] mt-1.5 [.f_&]:mt-0">{t('grp.linkedText', { email: g.outlook_email ?? '' })}</p>
         </>}
@@ -212,11 +215,14 @@ function LinkSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <Sheet open={open} onOpenChange={(v) => !v && onClose()} title={t('grp.linkTitle')}>
       <p className="muted text-(--mute)">{t('grp.linkText')}</p>
+      <div className="relative">
       <label className={searchField}>
         <span className="sr absolute w-[1px] h-[1px] overflow-hidden [clip:rect(0_0_0_0)] whitespace-nowrap">{t('grp.searchOutlook')}</span>
         <SearchIcon />
         <Input type="search" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('grp.searchOutlook')} />
       </label>
+      <SearchProgress busy={isFetching} className="end-9" />
+      </div>
       <div className={pickerBox}><ul className={pickerList} aria-busy={isFetching}>
         {!isFetching && dq.length >= 2 && data.length === 0 && <li className="muted text-(--mute)">{t('grp.noGroups')}</li>}
         {data.map((g) => (
@@ -224,6 +230,7 @@ function LinkSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
             <button type="button" disabled={!!busy} onClick={() => link(g)}>
               <span className={avatarStyles}>#</span>
               <span className="pm flex flex-col min-w-0 [&_b]:font-[500] [&_b]:wrap-anywhere [&_small]:wrap-anywhere"><b>{g.name}</b><small dir="ltr">{g.email}</small></span>
+              {busy === g.dn && <Spinner className="size-4 flex-none ms-auto" />}
             </button>
           </li>
         ))}

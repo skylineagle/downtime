@@ -34,7 +34,7 @@ export function Select({ className, ...props }: ComponentProps<'select'>) {
   return (
     <select
       data-slot="select"
-      className={cn(field, `appearance-none pe-8 [background-image:var(--select-arrow)] bg-no-repeat
+      className={cn(field, `appearance-none disabled:opacity-60 [transition:border-color_0.15s,box-shadow_0.15s,opacity_0.15s] pe-8 [background-image:var(--select-arrow)] bg-no-repeat
         [background-position:right_0.75rem_center] rtl:[background-position:left_0.75rem_center]`, className)}
       {...props}
     />

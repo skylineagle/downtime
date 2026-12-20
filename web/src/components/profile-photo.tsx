@@ -8,9 +8,11 @@ export type ProfilePhotoProps = {
 
 export const ProfilePhoto: FC<ProfilePhotoProps> = ({ user }) => {
   const [failedSource, setFailedSource] = useState('')
+  const [loadedSource, setLoadedSource] = useState('')
   const source = user?.avatar ? pb.files.getURL(user, user.avatar) : ''
 
   if (!source || source === failedSource) return initials(user?.name)
 
-  return <img className="w-full min-h-0 aspect-square rounded-[50%] object-cover" src={source} alt="" onError={() => setFailedSource(source)} />
+  return <img className={`w-full min-h-0 aspect-square rounded-[50%] object-cover [transition:opacity_0.2s] ${source === loadedSource ? '' : 'opacity-0'}`} src={source} alt=""
+    onLoad={() => setLoadedSource(source)} onError={() => setFailedSource(source)} />
 }

@@ -81,8 +81,8 @@ export const PersonRow: FC<PersonRowProps> = ({ p, d, onRecord, asking = false, 
           [@media(min-width:47.5em)_and_(hover:hover)]:[.detail_&]:flex-nowrap
           [@media(min-width:47.5em)_and_(hover:hover)]:[.detail_&]:[margin:-0.25rem_0]">
           {canAct && <MiniAct icon="edit" label={t('act.record')} onClick={() => onRecord?.(p)} />}
-          {canAct && <MiniAct icon="mail" label={t('act.sendAgain')} disabled={!!busy} onClick={again} />}
-          {canUndo && <MiniAct icon="undo" label={t('x.undoRecorded')} disabled={!!busy} onClick={undoRecorded} />}
+          {canAct && <MiniAct icon="mail" label={t('act.sendAgain')} busy={busy === 'again'} disabled={!!busy} onClick={again} />}
+          {canUndo && <MiniAct icon="undo" label={t('x.undoRecorded')} busy={busy === 'undo'} disabled={!!busy} onClick={undoRecorded} />}
         </span>
       )}
       <span className={`pst [.wsum_.person>&]:[grid-area:st] [.wsum_.person>&]:text-[0.84375rem] text-[0.875rem] text-(--mute)
