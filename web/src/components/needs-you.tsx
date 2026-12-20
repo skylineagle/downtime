@@ -133,8 +133,6 @@ export function NeedsYou({ data: latest, now }: { data: Downtime[]; now: number 
     return () => watch.disconnect()
   }, [])
 
-  if (user?.role === 'viewer') return null
-
   const flip = dir === 'rtl' ? -1 : 1
   const handled = () => {
     setLast({ by: 'handled' })

@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils'
 const base = `btn inline-flex items-center justify-center gap-2 rounded-(--r) border font-[500] whitespace-nowrap
   [transition:transform_0.12s_var(--ease-enter),background_0.15s,border-color_0.15s,color_0.15s,filter_0.15s]
   [&:active:not(:disabled)]:[transform:scale(0.97)] disabled:opacity-[0.55] disabled:cursor-default
-  [&_svg]:size-4 [&_svg]:flex-none [@media(max-width:47.4375em)]:[.decide_.btns_&]:flex-1`
+  [&_svg]:size-4 [&_svg]:flex-none`
 
 const variants = {
   outline: 'border-(--line2) bg-(--panel) text-(--ink) hover:[&:not(:disabled)]:border-(--mute) hover:[&:not(:disabled)]:bg-(--soft)',

@@ -162,4 +162,6 @@ export const affected = (d: Downtime) =>
   )
 /** The end time passed. Nothing can approve or start it any more; the server refuses too. */
 export const windowEnded = (d: Downtime, now: number) => !!d.end && new Date(d.end).getTime() <= now
+export const LIVE: readonly Status[] = ['pending', 'attention', 'approved']
+export const isLive = (d: Downtime, now: number) => LIVE.includes(d.status) && !windowEnded(d, now)
 export const approvers = (d: Downtime) => participants(d).filter((p) => p.kind === 'approve')

@@ -80,7 +80,7 @@ export function Quote({ children, by }: { children: string; by?: string }) {
     [[dir=rtl]_&>bdi]:text-right [&>small]:block [.note_&]:mt-1.5 [.deck_.need-txt_&]:mt-1
     [.deck_.need-txt_&]:text-[0.90625rem] [.deck_&::before]:bg-(--acc) [.deck_&>bdi]:[display:-webkit-box]
     [.deck_&>bdi]:[-webkit-box-orient:vertical] [.deck_&>bdi]:[-webkit-line-clamp:2] [.deck_&>bdi]:overflow-hidden
-    [.decide_&]:text-[0.9375rem] [.attn_&::before]:bg-(--acc) [.a-t_&]:mt-0.5 [.a-t_&]:text-(--mute)
+    [.attn_&::before]:bg-(--acc) [.a-t_&]:mt-0.5 [.a-t_&]:text-(--mute)
     [.a-t_&]:text-[0.875rem]">{by && <small><bdi>{by}</bdi></small>}<bdi>{children}</bdi></q>
 }
 
