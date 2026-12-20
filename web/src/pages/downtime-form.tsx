@@ -584,12 +584,12 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
       <div className="pair grid [gap:0_1.5rem] [@container(min-width:33.75rem)]:grid-cols-[1fr_1fr]">
       <div className={fieldGroup}>
         <span>{t('form.approvers')}</span>
-        <PeopleList dropdown autoFocus={false} taken={taken} onPick={(p) => pickPeople('approve', p)}
+        <PeopleList dropdown autoFocus={false} taken={taken} onPick={(p) => addPeople('approve', p)}
           renderChips={(input) => <PeopleChips value={approvers} onChange={setApprovers} trailing={input} />} />
       </div>
       <div className={fieldGroup}>
         <span>{t('form.informed')}</span>
-        <PeopleList dropdown autoFocus={false} taken={taken} onPick={(p) => pickPeople('inform', p)}
+        <PeopleList dropdown autoFocus={false} taken={taken} onPick={(p) => addPeople('inform', p)}
           renderChips={(input) => <PeopleChips value={informedOnly} trailing={input}
           onChange={(v) => setInformed([...v, ...informed.filter((p) => approverEmails.has(normalizeEmail(p.email)))])} />} />
         <p className="hint text-(--mute) text-[0.875rem] mt-1.5 [.f_&]:mt-0">{t('form.bothLists')}</p>
@@ -598,7 +598,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
     </>
   )
 
-  const pickPeople = (list: 'approve' | 'inform', people: PickedPerson[]) => addTo(list, people)
+  const addPeople = (list: 'approve' | 'inform', people: PickedPerson[]) => addTo(list, people)
 
   const viewPeople = (
     <div className={stepSummary}>
