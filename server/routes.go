@@ -97,6 +97,10 @@ func ensurePickedUsers(e *core.RequestEvent, dir directory) error {
 			} else if match != nil {
 				person = *match
 				source = "directory"
+			} else if group, err := dir.FindGroupByEmail(email); err != nil {
+				e.App.Logger().Warn("directory group lookup failed", "error", err)
+			} else if group != nil {
+				return e.BadRequestError(email+" is a group address, not a person.", nil)
 			}
 		}
 		person.Email = email

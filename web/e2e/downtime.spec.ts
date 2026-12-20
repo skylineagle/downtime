@@ -57,6 +57,12 @@ async function paste(page: Page, email: string, index = 0) {
   await page.keyboard.press('Escape')
   await expect(input).toHaveCount(0)
 }
+async function removeGroup(page: Page, name: string) {
+  const headers = await authHeaders(page)
+  const records = '/api/collections/groups/records'
+  const { items } = await (await page.request.get(records, { headers, params: { filter: `name = "${name}"` } })).json() as { items: { id: string }[] }
+  for (const { id } of items) await page.request.delete(`${records}/${id}`, { headers })
+}
 async function save(page: Page, draft = false) {
   // Most tests want a system to show; sending without one is covered on its own.
   if (!draft) {
@@ -585,3 +591,32 @@ test('going back while the next step is still opening keeps one editor and the f
     await expect(page.locator('#name')).toHaveValue('Switch replacement')
   }
 })
+
+for (const method of ['search', 'paste'] as const) {
+  test(`an Outlook group new to the app is added by ${method} and each member is emailed`, async ({ page }) => {
+    await login(page)
+    await removeGroup(page, 'IT Infra Managers')
+    const name = `Outlook group by ${method} ${Date.now()}`
+    await page.goto('/downtimes/new')
+    await page.locator('#name').fill(name)
+    await system(page, `System for ${name}`)
+    await step(page, 'Who needs to know')
+    if (method === 'paste') await paste(page, 'IT-Infra-Managers@corp.local')
+    else {
+      const input = await sheet(page, 0)
+      await input.fill('it-infra-managers@corp.local')
+      const row = page.getByRole('dialog').getByRole('button').filter({ hasText: 'IT Infra Managers' })
+      await expect(row).toContainText('NOT IN APP YET')
+      await expect(page.getByRole('dialog').getByText('Add by email')).toHaveCount(0)
+      await row.click()
+      await expect(input).toHaveValue('')
+      await page.keyboard.press('Escape')
+    }
+    await expect(page.locator('.chip').filter({ hasText: 'IT Infra Managers · 2' })).toBeVisible()
+    await save(page)
+    await mail(page, 'omer.katz@corp.local', name)
+    await mail(page, 'yossi.mizrahi@corp.local', name)
+    const messages = await (await page.request.get('http://127.0.0.1:18025')).json() as { to: string[] }[]
+    expect(messages.some((message) => message.to.includes('it-infra-managers@corp.local'))).toBe(false)
+  })
+}

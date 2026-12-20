@@ -2,8 +2,10 @@ package main
 
 import (
 	"net/http"
+	"strings"
 	"time"
 
+	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
 )
@@ -15,6 +17,12 @@ func syncGroup(app core.App, dir directory, g *core.Record) error {
 	if err != nil {
 		return err
 	}
+	return app.RunInTransaction(func(txApp core.App) error {
+		return saveGroupMembers(txApp, g, people)
+	})
+}
+
+func saveGroupMembers(app core.App, g *core.Record, people []Person) error {
 	ids := make([]string, 0, len(people))
 	for _, p := range people {
 		if p.Email == "" {
@@ -31,6 +39,65 @@ func syncGroup(app core.App, dir directory, g *core.Record) error {
 	return app.Save(g)
 }
 
+const groupNameLimit = 80
+
+func availableGroupName(app core.App, group Group) string {
+	name := truncate(group.Name, groupNameLimit)
+	if _, err := app.FindFirstRecordByFilter("groups", "name:lower = {:name}", dbx.Params{"name": strings.ToLower(name)}); err != nil {
+		return name
+	}
+	return truncate(group.Email, groupNameLimit)
+}
+
+func truncate(text string, limit int) string {
+	runes := []rune(text)
+	if len(runes) <= limit {
+		return text
+	}
+	return string(runes[:limit])
+}
+
+// linkGroup imports a directory group with its members, or refreshes the one already linked.
+func linkGroup(app core.App, dir directory, group Group) (*core.Record, error) {
+	g, err := app.FindFirstRecordByFilter("groups", "outlook_dn = {:dn} || (outlook_dn != '' && outlook_email = {:email})",
+		dbx.Params{"dn": group.DN, "email": group.Email})
+	if err != nil {
+		col, err := app.FindCollectionByNameOrId("groups")
+		if err != nil {
+			return nil, err
+		}
+		g = core.NewRecord(col)
+		g.Set("name", availableGroupName(app, group))
+	}
+	g.Set("outlook_email", group.Email)
+	g.Set("outlook_dn", group.DN)
+	return g, syncGroup(app, dir, g)
+}
+
+func linkGroupByEmail(e *core.RequestEvent, dir directory) error {
+	var body struct {
+		Email string `json:"email"`
+	}
+	if err := e.BindBody(&body); err != nil {
+		return e.BadRequestError("Invalid body.", err)
+	}
+	group, err := dir.FindGroupByEmail(strings.ToLower(strings.TrimSpace(body.Email)))
+	if err != nil {
+		e.App.Logger().Warn("directory group lookup failed", "error", err)
+	}
+	if group == nil {
+		return e.JSON(http.StatusOK, nil)
+	}
+	g, err := linkGroup(e.App, dir, *group)
+	if err != nil {
+		return e.BadRequestError("Could not read the Outlook group: "+err.Error(), nil)
+	}
+	if err := apis.EnrichRecord(e, g, "members"); err != nil {
+		return e.InternalServerError("", err)
+	}
+	return e.JSON(http.StatusOK, g)
+}
+
 func registerGroupRoutes(app core.App, dir directory) {
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
 		se.Router.GET("/api/directory/groups", func(e *core.RequestEvent) error {
@@ -42,6 +109,10 @@ func registerGroupRoutes(app core.App, dir directory) {
 				groups = []Group{}
 			}
 			return e.JSON(http.StatusOK, groups)
+		}).Bind(apis.RequireAuth("users")).BindFunc(requireAdmin)
+
+		se.Router.POST("/api/groups/link", func(e *core.RequestEvent) error {
+			return linkGroupByEmail(e, dir)
 		}).Bind(apis.RequireAuth("users")).BindFunc(requireAdmin)
 
 		se.Router.POST("/api/groups/{id}/sync", func(e *core.RequestEvent) error {
