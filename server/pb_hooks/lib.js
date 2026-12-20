@@ -411,7 +411,7 @@ function icsFor(d, u, method, affected) {
 // ---------------------------------------------------------------- sending
 
 // Set when the server reads a mailbox for answers (inbox.go).
-const readsReplies = () => !!$os.getenv("IMAP_HOST")
+const readsReplies = () => !!($os.getenv("IMAP_HOST") || $os.getenv("EWS_URL"))
 
 function send(u, subject, html, ics, replyKey) {
   const meta = $app.settings().meta
