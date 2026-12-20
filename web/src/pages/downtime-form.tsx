@@ -1,9 +1,12 @@
 import { textButton, iconButton, fieldGroup, chipStyles, personRow, buttonRow, overlapWarning, backLink } from '@/components/ui/control-styles'
 import { Input, Textarea } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
+import { DrawnCheck } from '@/components/ui/drawn-check'
+import { FieldError } from '@/components/ui/field-error'
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from '@yusufceng1z/ding-react'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Av, LoadError, Num, SevDot, Skel } from '@/components/bits'
 import { DurationPicker } from '@/components/duration-picker'
@@ -12,7 +15,10 @@ import {
   ensureUsers, PeopleChips, PeopleSheet, personFromUser, SystemCombo, TagInput, type CatalogItem, type PickedPerson,
 } from '@/components/pickers'
 import { SentencePicker } from '@/components/sentence-picker'
+import { useChangeDirection } from '@/hooks/use-change-direction'
 import { useUser } from '@/lib/auth'
+import { easeEnter } from '@/lib/motion'
+import { shake } from '@/lib/shake'
 import { celebrate } from '@/lib/celebrate'
 import { useFormat, useI18n } from '@/lib/i18n'
 import { affected, participants, pb, type Downtime } from '@/lib/pb'
@@ -139,7 +145,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   const [openRow, setOpenRow] = useState<string | null>(null)
   const { run, busy: saving } = useAction()
   useEffect(() => {
-    if (openRow) formRef.current?.querySelector('.sysrow:last-of-type')?.scrollIntoView({ block: 'nearest' })
+    if (openRow) formRef.current?.querySelector(`[data-row="${openRow}"]`)?.scrollIntoView({ block: 'nearest' })
   }, [openRow])
   const formRef = useRef<HTMLFormElement>(null)
 
@@ -194,6 +200,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
    * opens on an overview of all four, drawn like the downtime page.
    */
   const [current, setCurrent] = useState<Step | null>(editing ? null : 0)
+  const direction = useChangeDirection(current ?? STEPS.length)
   const [done, setDone] = useState<Set<Step>>(() => new Set<Step>(editing ? STEPS : copyId ? [2] : []))
   const [tried, setTried] = useState<Set<Step>>(() => new Set())
   // What to focus once the opened step is on screen.
@@ -210,7 +217,9 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
     const section = formRef.current?.querySelector<HTMLElement>(`[data-step="${to.step}"]`)
     const target = (to.kind === 'error' && section?.querySelector<HTMLElement>('[aria-invalid="true"]')) || section?.querySelector('h2')
     target?.focus({ preventScroll: true })
-    if (to.kind === 'error') target?.scrollIntoView({ block: 'nearest' })
+    if (to.kind !== 'error') return
+    target?.scrollIntoView({ block: 'nearest' })
+    shake(target)
   })
 
   const stepError = (s: Step) => [errors.name, errors.times, errors.systems, null][s]
@@ -352,7 +361,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   const fresh = [...approvers, ...informedOnly].filter((p) => !p.userId).length
   const total = approvers.length + informedOnly.length
   const triedOn = (s: Step) => tried.has(s)
-  const err = (k: keyof typeof errors, s: Step, idAttr: string) => triedOn(s) && errors[k] ? <p className="ferr text-(--danger) text-[0.875rem] [margin:-2px_0_0.5rem] empty:hidden" id={idAttr} role="alert">{errors[k]}</p> : null
+  const err = (k: keyof typeof errors, s: Step, idAttr: string) => triedOn(s) && errors[k] ? <FieldError id={idAttr}>{errors[k]}</FieldError> : null
   const title = t(editing ? 'form.editTitle' : copyId ? 'form.copyTitle' : 'form.newTitle')
   const back = editing ? `/downtimes/${id}` : copyId ? `/downtimes/${copyId}` : '/'
   const typedDay = new Date(`${day}T00:00`)
@@ -438,7 +447,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
         {t('form.rollbackTimeWillBe')}{' '}
         <span><DurationPicker id="rollback" label={t('form.rollback')} minutes={rollback} onChange={setRollback} />.</span>
       </p>
-      {timesBad ? <p className="ferr text-(--danger) text-[0.875rem] [margin:-2px_0_0.5rem] empty:hidden" id="time-error" role="alert">{errors.times}</p> : (
+      {timesBad ? <FieldError id="time-error">{errors.times}</FieldError> : (
         <div className="schedule-result grid gap-[0.1875rem] py-3.5 px-[0.8125rem] rounded-(--r) bg-(--soft) text-[0.9375rem]
           leading-[1.5] [&_strong]:font-[700] [&_strong]:text-(--acc) num" aria-live="polite">
           <span><bdi>{scheduleTime(start)}</bdi> <span className="flip [[dir=rtl]_&]:inline-block [[dir=rtl]_&]:[transform:scaleX(-1)]">→</span> <bdi>{scheduleTime(end)}</bdi></span>
@@ -469,15 +478,18 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
     <>
       <p className="hint text-(--mute) text-[0.875rem] mt-1.5 [.f_&]:mt-0 lead-h [.hint&]:[margin:0_0_1.25rem]">{t('form.affectedHint')}</p>
       <LoadError q={overlapCheck} text={t('load.overlaps')} />
+      <AnimatePresence initial={false} mode="popLayout">
       {rows.map((r) => {
         const tid = targetOf(r)
         const ov = tid ? overlaps.filter((o) => o.target === tid) : []
         const rowBad = triedOn(2) && needsTarget(r)
         const sevBad = triedOn(2) && !!r.target.trim() && !r.severity
         return (
-          <div key={r.key} className={`sysrow grid gap-2.5 p-4 border border-(--line) rounded-(--rl) mb-2.5 bg-(--panel) [&_.ovl]:m-0
+          <motion.div key={r.key} data-row={r.key} layout="position" initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.14, ease: easeEnter } }} transition={{ duration: 0.24, ease: easeEnter }}
+            className={`sysrow grid gap-2.5 p-4 border border-(--line) rounded-(--rl) mb-2.5 bg-(--panel) [&_.ovl]:m-0
             [@container(min-width:33.75rem)]:py-3 [@container(min-width:33.75rem)]:px-3.5
-            [@media(max-height:45em)]:[.wiz-page_&_~_.hint]:hidden ${rowBad ? 'bad' : ''}`}>
+            [transition:border-color_0.15s] ${rowBad ? 'bad' : ''}`}>
             <div className="sys-top flex gap-1.5 items-center grid grid-cols-[minmax(0,_1fr)_auto] [&_.sys-note]:[grid-column:1_/_-1]
               [&_.sys-note]:[grid-row:2] [@container(min-width:33.75rem)]:grid-cols-[minmax(0,_1fr)_minmax(0,_1fr)_auto]
               [@container(min-width:33.75rem)]:[&_.sys-note]:[grid-column:2]
@@ -494,7 +506,8 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
               {severities.map((s) => (
                 <button key={s.id} type="button" role="radio"
                   className="inline-flex items-center gap-1.5 rounded-(--pill) border border-(--line2) px-3 py-[0.3125rem]
-                    text-[0.875rem] text-(--ink2) [transition:background_0.15s,color_0.15s]
+                    text-[0.875rem] text-(--ink2) [transition:background_0.18s,color_0.18s,border-color_0.18s,transform_0.12s_var(--ease-enter)]
+                    active:[transform:scale(0.96)]
                     aria-checked:bg-(--ink) aria-checked:text-(--bg) aria-checked:border-(--ink)
                     [&:hover:not(.on)]:bg-(--soft) [&:hover:not(.on)]:text-(--ink)"
                   aria-checked={r.severity === s.id} onClick={() => updateRow(r.key, { severity: s.id })}>
@@ -502,18 +515,21 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
                 </button>
               ))}
             </div>
-            {rowBad && <p className="ferr text-(--danger) text-[0.875rem] [margin:-2px_0_0.5rem] empty:hidden" role="alert">{t('form.needTarget')}</p>}
-            {sevBad && <p className="ferr text-(--danger) text-[0.875rem] [margin:-2px_0_0.5rem] empty:hidden" role="alert">{t('form.needSeverity')}</p>}
+            {rowBad && <FieldError>{t('form.needTarget')}</FieldError>}
+            {sevBad && <FieldError>{t('form.needSeverity')}</FieldError>}
             {ov.map((o) => (
               <p key={o.id} className={overlapWarning}>{t('form.overlap', { target: r.target, name: o.name, when: f.day(o.start) })}</p>
             ))}
-          </div>
+          </motion.div>
         )
       })}
+      </AnimatePresence>
+      <motion.div layout="position" transition={{ duration: 0.24, ease: easeEnter }}>
       <Button type="button" onClick={() => { const r = newRow(defaultSeverity); setRows((rs) => [...rs, r]); setOpenRow(r.key) }}>
         + {filled.length ? t('form.addAnother') : t('x.addSystem')}
       </Button>
-      <p className="hint text-(--mute) text-[0.875rem] mt-1.5 [.f_&]:mt-0">{t('form.severityHint')}</p>
+      <p className="hint text-(--mute) text-[0.875rem] mt-1.5 [.f_&]:mt-0 [@media(max-height:45em)]:[.wiz-page_&]:hidden">{t('form.severityHint')}</p>
+      </motion.div>
     </>
   )
 
@@ -545,7 +561,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
         if (!list.length) return null
         const sysName = targets.find((x) => x.id === tid)?.name ?? ''
         return (
-          <div key={tid} className="sugg bg-(--soft) rounded-(--r) py-2.5 px-3.5 text-[0.9375rem] mb-3 flex flex-wrap [gap:0.375rem_0.875rem] items-center">
+          <div key={tid} className="sugg [animation:dt-enter_var(--t-page)_var(--ease-enter)] bg-(--soft) rounded-(--r) py-2.5 px-3.5 text-[0.9375rem] mb-3 flex flex-wrap [gap:0.375rem_0.875rem] items-center">
             <span className="muted text-(--mute)">{t('form.suggest', { systems: sysName })}</span>
             {list.map((g) => {
               const people = (g!.expand?.members ?? []).map((u) => personFromUser(u, g!.name))
@@ -674,9 +690,10 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
           ) : (
             <section key={current} data-step={current} className="wstep min-h-0 is-edit [.wstep&]:flex [.wstep&]:flex-col [.wstep&]:[flex:0_1_auto]
               [@media(min-width:61.3125em)]:[.wstep&]:[min-height:min(25rem,_52vh)] wopen
-              [animation:wopen_0.24s_var(--ease-enter)]" aria-labelledby={`step-h-${current}`}>
+              [--travel-y:0.625rem] [@media(max-width:47.5em)]:[--travel-y:0rem] [@media(max-width:47.5em)]:[--travel-x:1rem]
+              [animation:dt-travel_0.24s_var(--ease-enter)]" style={{ '--travel': direction } as CSSProperties} aria-labelledby={`step-h-${current}`}>
               {head(current, false)}
-              <div className={stepBody}>{bodies[current].edit}</div>
+              <div className={`${stepBody} [flex:1_1_auto]`}>{bodies[current].edit}</div>
             </section>
           )}
 
@@ -692,16 +709,16 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
               <p className={overlapWarning} role="status">{clashes[0]}{clashes.length > 1 && <Num> +{clashes.length - 1}</Num>}</p>
             )}
             {showFoot && <p className="summary mt-2.5 text-(--mute) flex flex-wrap items-center gap-y-1" aria-live="polite">{peopleLine}</p>}
-            {current !== null && triedOn(current) && !valid(current) && <p className="neg text-(--danger)" role="alert">{t('x.fixErrors')}</p>}
+            {current !== null && triedOn(current) && !valid(current) && <p className="neg [animation:dt-enter_var(--t-page)_var(--ease-enter)] text-(--danger)" role="alert">{t('x.fixErrors')}</p>}
             <div className={buttonRow}>
               {showFoot && (
-                <Button type="submit" data-send variant="default" disabled={!!saving}>
+                <Button type="submit" data-send variant="default" busy={saving === 'send'} disabled={!!saving}>
                   {editing && existing?.status !== 'draft' ? t('form.submitEdit') : t('form.submit')}
                 </Button>
               )}
               {advance && <Button type="button" className="wnext" variant={showFoot ? 'outline' : 'default'} onClick={next}>{advance}</Button>}
               {showFoot && isDraft && (
-                <Button type="button" disabled={!!saving} onClick={() => save(true)}>{t('form.saveDraft')}</Button>
+                <Button type="button" busy={saving === 'draft'} disabled={!!saving} onClick={() => save(true)}>{t('form.saveDraft')}</Button>
               )}
               {current !== null && current > 0 && <Button type="button" variant="ghost" onClick={() => go((current - 1) as Step)}>{t('form.prev')}</Button>}
               {showFoot && <Button asChild variant="ghost" className="wcancel [@media(max-width:47.5em)]:[.formfoot_&]:hidden"><Link to={back}>{t('common.cancel')}</Link></Button>}
@@ -730,14 +747,6 @@ type Step = 0 | 1 | 2 | 3
 const STEPS: Step[] = [0, 1, 2, 3]
 const STEP_KEYS = ['form.s1', 'form.s2', 'form.s3', 'form.s4'] as const
 
-function Check() {
-  return (
-    <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-      <path d="M2.5 6.2 5 8.5l4.5-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  )
-}
-
 /**
  * Side stepper (inline-start, so it flips in Hebrew) with the answer under each finished
  * step. On small screens it becomes a compact four-part progress bar at the top.
@@ -755,9 +764,9 @@ function Stepper({ titles, brief, current, done, onGo }: { titles: string[]; bri
       [&_.st:not(:last-child)::after]:content-[''] [&_.st:not(:last-child)::after]:absolute
       [&_.st:not(:last-child)::after]:start-[0.70312rem] [&_.st:not(:last-child)::after]:top-8
       [&_.st:not(:last-child)::after]:bottom-[-0.625rem] [&_.st:not(:last-child)::after]:w-[1.5px]
-      [&_.st:not(:last-child)::after]:bg-(--line2)
-      [&_.st:not(:last-child)::after]:[transition:background-color_0.2s_ease]
-      [&_.st.st-done:not(:last-child)::after]:bg-(--ink2) [@media(max-width:47.5em)]:[&_ol]:grid
+      [&_.st:not(:last-child)::after]:[background:linear-gradient(var(--ink2),var(--ink2))_top/100%_0%_no-repeat_var(--line2)]
+      [&_.st:not(:last-child)::after]:[transition:background-size_0.35s_var(--ease-enter)]
+      [&_.st.st-done:not(:last-child)::after]:[background-size:100%_100%] [@media(max-width:47.5em)]:[&_ol]:grid
       [@media(max-width:47.5em)]:[&_ol]:grid-cols-[repeat(4,_minmax(0,_1fr))]
       [@media(max-width:47.5em)]:[&_ol]:gap-1.5 [@media(max-width:47.5em)]:[&_.st_button]:flex-col
       [@media(max-width:47.5em)]:[&_.st_button]:items-stretch [@media(max-width:47.5em)]:[&_.st_button]:gap-1.5
@@ -784,7 +793,7 @@ function Stepper({ titles, brief, current, done, onGo }: { titles: string[]; bri
                   [@media(max-width:47.5em)]:[.stepper_.st_&]:bg-(--line2)
                   [@media(max-width:47.5em)]:[.stepper_&_svg]:[display:none]!
                   [@media(max-width:47.5em)]:[.stepper_.st-done_&]:bg-(--ink2)
-                  [@media(max-width:47.5em)]:[.stepper_.st-current_&]:bg-(--ink)" aria-hidden="true">{state === 'done' ? <Check /> : s + 1}</span>
+                  [@media(max-width:47.5em)]:[.stepper_.st-current_&]:bg-(--ink)" aria-hidden="true">{state === 'done' ? <DrawnCheck /> : s + 1}</span>
                 <span className="st-l [.stepper_&]:min-w-0 [@media(max-width:47.5em)]:[.stepper_&]:text-balance">
                   {titles[s]}
                   <span className="sr-only">, {t(state === 'done' ? 'form.stepDone' : state === 'current' ? 'form.stepCurrent' : 'form.stepUpcoming')}</span>

@@ -1,8 +1,11 @@
+import { AnimatePresence } from 'motion/react'
 import { Fragment, type FC, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from '@yusufceng1z/ding-react'
 import { Av, Quote } from '@/components/bits'
+import { IconSwap } from '@/components/icon-swap'
 import { Icon } from '@/components/icons'
+import { Collapse } from '@/components/ui/collapse'
 import { MiniAct } from '@/components/mini-act'
 import { personRow, textButton } from '@/components/ui/control-styles'
 import { useNow } from '@/hooks/use-now'
@@ -63,7 +66,7 @@ export const PersonRow: FC<PersonRowProps> = ({ p, d, onRecord, asking = false, 
     qc.invalidateQueries({ queryKey: ['downtimes'] })
   })
   return (
-    <li className={`${personRow} ps-row-${state} ${asking ? askingRow : ''}`}>
+    <li className={`${personRow} [&>.av]:[transition:box-shadow_0.2s] ps-row-${state} ${asking ? askingRow : ''}`}>
       <Av name={u?.name} />
       <span className="pm flex flex-col min-w-0 [&_b]:font-[500] [&_b]:wrap-anywhere [&_small]:wrap-anywhere">
         <b><bdi>{u?.name || u?.email}</bdi>{p.user === user?.id && <> <small>({t('common.you')})</small></>}</b>
@@ -85,8 +88,10 @@ export const PersonRow: FC<PersonRowProps> = ({ p, d, onRecord, asking = false, 
       <span className={`pst [.wsum_.person>&]:[grid-area:st] [.wsum_.person>&]:text-[0.84375rem] text-[0.875rem] text-(--mute)
         font-[500] whitespace-nowrap [&.ps-approved]:text-(--ink) [&.ps-approved::before]:content-['✓_']
         [&.ps-rejected]:text-(--danger) [.detail_&]:[grid-column:4] [.detail_&]:[grid-row:1] [.detail_&]:inline-flex
-        [.detail_&::before]:[content:none] ps-${asking ? 'pending' : state}`}><Icon name={asking ? 'clock' : state === 'approved' ? 'approve' : state === 'rejected' ? 'decline' : 'clock'} /></span>
-      {children && <div className="[grid-column:1_/_-1] [grid-row:5] mt-3">{children}</div>}
+        [.detail_&::before]:[content:none] ps-${asking ? 'pending' : state}`}><IconSwap name={asking ? 'clock' : state === 'approved' ? 'approve' : state === 'rejected' ? 'decline' : 'clock'} /></span>
+      <AnimatePresence initial={false}>
+        {children && <Collapse key={asking ? 'asking' : 'reason'} className="[grid-column:1_/_-1]"><div className="pt-3">{children}</div></Collapse>}
+      </AnimatePresence>
     </li>
   )
 }

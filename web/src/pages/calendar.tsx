@@ -1,5 +1,7 @@
-import { iconButton, segmentedControl, pageHeading } from '@/components/ui/control-styles'
+import { iconButton, segmentedControl, segmentedIndicator, pageHeading } from '@/components/ui/control-styles'
 import { Button } from '@/components/ui/button'
+import { SlidingIndicator } from '@/components/ui/sliding-indicator'
+import { Travel } from '@/components/ui/travel'
 import { addDays, addMilliseconds, addMonths, addWeeks, isSameDay, startOfDay, startOfMonth, startOfWeek } from 'date-fns'
 import FullCalendar from '@fullcalendar/react'
 import dayGrid from '@fullcalendar/daygrid'
@@ -42,7 +44,7 @@ function Ev({ d, on }: { d: Downtime; on?: Date }) {
     <span className="evw" style={{ '--c': sevColor(d) } as CSSProperties}>
       <Link to={`/downtimes/${d.id}`} className={`ev block text-[0.78125rem] leading-[1.35] py-[0.1875rem] px-1.5 rounded-[0.25rem] bg-(--soft)
         [border-inline-start:0.1875rem_solid_var(--c)] whitespace-nowrap overflow-hidden text-ellipsis
-        [transition:background_0.15s] text-(--ink) hover:bg-(--hover)! [&_bdi]:text-(--mute)
+        [transition:background_0.15s,opacity_0.12s] active:opacity-[0.7] text-(--ink) hover:bg-(--hover)! [&_bdi]:text-(--mute)
         [&.st-draft:not(:focus-visible)]:[background:none]
         [&.st-draft:not(:focus-visible)]:[outline:1px_dashed_var(--mute)]
         [&.st-draft:not(:focus-visible)]:[outline-offset:-1px] [&.st-cancelled]:text-(--mute)
@@ -123,7 +125,7 @@ export default function CalendarPage() {
           <button type="button" className={iconButton} onClick={() => step(1)} aria-label={t(month ? 'cal.nextMonth' : 'cal.next')}><span aria-hidden="true">›</span></button>
           <b className="cal-l font-[600] text-[1.0625rem] [margin-inline:0.625rem_0.75rem] [@media(max-width:43.75em)]:text-center
             [@media(max-width:43.75em)]:text-[1rem] [@media(max-width:43.75em)]:m-0
-            [@media(max-width:43.75em)]:[grid-column:2] [@media(max-width:43.75em)]:[grid-row:1]" aria-live="polite">{label}</b>
+            [@media(max-width:43.75em)]:[grid-column:2] [@media(max-width:43.75em)]:[grid-row:1]" aria-live="polite"><Travel position={rangeStart.getTime()}>{label}</Travel></b>
           <Button type="button" size="sm" onClick={today}>{t('cal.today')}</Button>
         </div>
         <div className={segmentedControl} role="group">
@@ -132,6 +134,7 @@ export default function CalendarPage() {
               {t(v === 'week' ? 'cal.viewWeek' : 'cal.viewMonth')}
             </button>
           ))}
+          <SlidingIndicator active={view} className={segmentedIndicator} />
         </div>
       </div>
 
@@ -145,6 +148,7 @@ export default function CalendarPage() {
       {month ? (
         <>
           <div className="fc-month">
+            <Travel key="month" position={monthStart.getTime()}>
             <FullCalendar
               key={monthStart.toISOString() + dir}
               plugins={[dayGrid]} initialView="dayGridMonth" initialDate={monthStart}
@@ -164,15 +168,19 @@ export default function CalendarPage() {
               events={visible.map((d) => ({ id: d.id, start: startOfDay(new Date(d.start)), end: addDays(lastDay(d), 1), allDay: true, extendedProps: { d } }))}
               eventContent={({ event }) => <Ev d={event.extendedProps.d} />}
             />
+            </Travel>
           </div>
           <section className="daylist mt-5" aria-live="polite">
             <h2 className="sec-h [font:600_0.9375rem/1.4_var(--sans)] text-(--ink) [margin:0_0_0.75rem]">{f.day(day)}</h2>
-            {dayList.length ? dayList.map((d) => <Ev key={d.id} d={d} on={day} />) : known && <p className="muted text-(--mute)">{t('cal.emptyDay')}</p>}
+            <div key={day.toDateString()} className="[animation:dt-fade_0.18s_ease-out]">
+              {dayList.length ? dayList.map((d) => <Ev key={d.id} d={d} on={day} />) : known && <p className="muted text-(--mute)">{t('cal.emptyDay')}</p>}
+            </div>
           </section>
           {known && !anyInRange && <p className="cal-empty mt-4 text-center muted text-(--mute)">{t('cal.emptyMonth')}</p>}
         </>
       ) : (
         <>
+          <Travel key="week" position={weekStart.getTime()}>
           <ol className="week [border-top:1px_solid_var(--line)] [&>li]:grid [&>li]:grid-cols-[8em_1fr] [&>li]:gap-4 [&>li]:py-3
             [&>li]:px-0 [&>li]:[border-bottom:1px_solid_var(--line)] [&>li]:[align-items:start]
             [@media(max-width:43.75em)]:[&>li]:grid-cols-[1fr] [@media(max-width:43.75em)]:[&>li]:gap-1">
@@ -187,6 +195,7 @@ export default function CalendarPage() {
               )
             })}
           </ol>
+          </Travel>
           {known && !anyInRange && <p className="cal-empty mt-4 text-center muted text-(--mute)">{t('cal.empty')}</p>}
         </>
       )}

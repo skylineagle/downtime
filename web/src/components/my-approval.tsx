@@ -50,19 +50,19 @@ export const MyApproval: FC<MyApprovalProps> = ({ p, d }) => {
   }
 
   return (
-    <ul className={asking ? 'pb-4 mb-4 border-b border-(--line2)' : 'mb-3.5'}>
+    <ul className={`[transition:padding_0.24s_var(--ease-enter),margin_0.24s_var(--ease-enter),border-color_0.2s] border-b ${asking ? 'pb-4 mb-4 border-(--line2)' : 'mb-[calc(0.875rem-1px)] border-transparent'}`}>
       <PersonRow p={p} d={d} asking={asking} onChange={open && !pending ? () => setChanging(true) : undefined}>
         {asking ? (
           <div role="group" aria-label={t('detail.canGoAhead')} className="flex flex-wrap gap-2 [@media(min-width:47.5em)]:max-w-96">
-            <Button type="button" variant="default" className="flex-1" disabled={!!busy} onClick={() => answer('approved')}><Icon name="approve" />{t('act.approve')}</Button>
-            <Button type="button" className="flex-1" disabled={!!busy} onClick={() => answer('rejected')}><Icon name="decline" />{t('act.decline')}</Button>
+            <Button type="button" variant="default" className="flex-1" busy={busy === 'approved'} disabled={!!busy} onClick={() => answer('approved')}><Icon name="approve" />{t('act.approve')}</Button>
+            <Button type="button" className="flex-1" busy={busy === 'rejected'} disabled={!!busy} onClick={() => answer('rejected')}><Icon name="decline" />{t('act.decline')}</Button>
             {changing && <Button type="button" variant="ghost" onClick={() => setChanging(false)}>{t('common.cancel')}</Button>}
           </div>
         ) : needsReason && (
           <form className="flex gap-2 max-w-130 [&_input]:min-w-0 [&_input]:flex-1 [&_input]:h-9.5 [&_input]:min-h-9.5" onSubmit={sendReason}>
             <Input autoFocus={justDeclined} value={reason} onChange={(event) => setReason(event.target.value)}
               placeholder={t('x.whyPh', { name: planner })} aria-label={t('ap.reasonLabel')} />
-            <Button disabled={busy === 'reason' || !reason.trim()}>{t('ap.reasonSend')}</Button>
+            <Button busy={busy === 'reason'} disabled={!reason.trim()}>{t('ap.reasonSend')}</Button>
           </form>
         )}
       </PersonRow>

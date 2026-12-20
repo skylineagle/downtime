@@ -1,8 +1,10 @@
 import { textButton, iconButton, searchField, noticeStyles, avatarStyles } from '@/components/ui/control-styles'
 import { Input } from '@/components/ui/input'
+import { Travel } from '@/components/ui/travel'
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useFormat, useI18n } from '@/lib/i18n'
 import type { Downtime, Severity } from '@/lib/pb'
+import { animateHeight } from '@/lib/animate-height'
 import { initials } from '@/lib/names'
 import { cn } from '@/lib/utils'
 
@@ -27,11 +29,11 @@ export function useStatusText() {
 export function StatusPill({ d, full }: { d: Pick<Downtime, 'status' | 'attention_reason'>; full?: boolean }) {
   const text = useStatusText()
   return (
-    <span className={`st inline-flex items-center gap-[0.4375rem] text-[0.875rem] font-[500] whitespace-nowrap text-(--ink2)
+    <span className={`st inline-flex items-center gap-[0.4375rem] text-[0.875rem] font-[500] whitespace-nowrap text-(--ink2) [transition:color_0.2s]
       [.st-attention&]:text-(--acc) [.st-attention_&]:text-(--acc) [.st-started&]:text-(--ink)
       [.st-finished&]:text-(--mute) [.st-cancelled&]:text-(--mute) [.st-postponed&]:text-(--mute)
       [.st-draft&]:text-(--mute) st-${d.status}`} data-status={d.status}>
-      <i className="sdot motion-reduce:animate-none! w-2 h-2 rounded-[50%] inline-block flex-none bg-(--mute) [.st-pending_&]:[background:none]
+      <i className="sdot [transition:background_0.2s,box-shadow_0.2s] motion-reduce:animate-none! w-2 h-2 rounded-[50%] inline-block flex-none bg-(--mute) [.st-pending_&]:[background:none]
         [.st-pending_&]:[box-shadow:inset_0_0_0_1.5px_var(--acc)] [.st-attention_&]:bg-(--acc)
         [.st-approved_&]:bg-(--ok) [.st-started_&]:bg-(--acc)
         [.st-started_&]:[animation:dt-pulse_2s_ease-in-out_infinite] [.st-draft_&]:[background:none]
@@ -45,7 +47,7 @@ export function StatusPill({ d, full }: { d: Pick<Downtime, 'status' | 'attentio
 export const StatusBadge = StatusPill
 
 export function SevDot({ color }: { color?: string }) {
-  return <i className="sev w-[0.5625rem] h-[0.5625rem] rounded-[2px] bg-(--c) inline-block flex-none
+  return <i className="sev w-[0.5625rem] h-[0.5625rem] rounded-[2px] bg-(--c) inline-block flex-none [transition:background_0.2s]
     [.sev-seg_button.on_&]:[box-shadow:0_0_0_1.5px_var(--bg)]
     [.sev-seg_button[aria-checked=true]_&]:[box-shadow:0_0_0_1.5px_var(--bg)] [.apfacts_&]:me-1 [.sys-names_&]:w-1
     [.sys-names_&]:h-4 [.detail_.systems_&]:self-stretch [.detail_.systems_&]:w-1 [.detail_.systems_&]:h-auto
@@ -185,7 +187,7 @@ export function MoreText({ text, className, clamp = 'line-clamp-4' }: { text: st
           // Folding a long text back up: bring its start back into view, below the sticky header.
           const under = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0
           if (open && ref.current && ref.current.getBoundingClientRect().top < under) ref.current.scrollIntoView({ block: 'start' })
-          setOpen(!open)
+          if (ref.current) animateHeight(ref.current, () => setOpen(!open))
         }}>{t(open ? 'detail.less' : 'detail.more')}</button>
       )}
     </div>
@@ -235,7 +237,7 @@ export function BigList<T>({ items, label, searchText, children, size = 8 }: {
           </span>
         )}
       </div>
-      {children(visible)}
+      <Travel position={current}>{children(visible)}</Travel>
     </div>
   )
 }

@@ -1,6 +1,7 @@
 import { textButton, iconButton } from '@/components/ui/control-styles'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
+import { AnimatedNumber } from '@/components/ui/animated-number'
 import { useIsMutating, useQueryClient } from '@tanstack/react-query'
 import { toast } from '@yusufceng1z/ding-react'
 import { AnimatePresence, motion, useIsPresent, usePresenceData, useReducedMotion, type Variants } from 'motion/react'
@@ -14,6 +15,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { isAdmin, useUser } from '@/lib/auth'
 import { errorText } from '@/lib/errors'
 import { useI18n } from '@/lib/i18n'
+import { easeEnter as OUT } from '@/lib/motion'
 import { firstName } from '@/lib/names'
 import { approvers, participants, windowEnded, type Downtime, type MailReply, type Participant } from '@/lib/pb'
 import { addReason, decide, handleReply, undoDecision, useMailReplies } from '@/lib/queries'
@@ -28,7 +30,6 @@ type Meaning = 'approved' | 'rejected' | 'dismissed'
 
 const PEEK = 10 // px of each card showing under the one in front
 const DEPTH = 3 // cards drawn at once
-const OUT = [0.23, 1, 0.32, 1] as const // strong ease-out
 // A handled card fills with its outcome, starting at the pressed button, then lifts away.
 const FILL = 0.24
 const LIFT_AT = 0.34
@@ -254,7 +255,7 @@ export function NeedsYou({ data: latest, now }: { data: Downtime[]; now: number 
   return (
     <section className="needs mt-8 [container:needs_/_inline-size]" aria-labelledby="needs-h">
       <div className="deck-h flex items-center justify-between gap-4 min-h-8.5 mb-2 [&_.sec-h]:m-0">
-        <h2 className="sec-h [font:600_0.9375rem/1.4_var(--sans)] text-(--ink) [margin:0_0_0.75rem]" id="needs-h">{t('x.needsYou')} {total > 0 && <span className="count font-[500] text-(--mute) tabular-nums ms-1 [.sec-h_&]:text-(--mute) [.sec-h_&]:font-[500] [.sec-h_&]:ms-1">{total}</span>}</h2>
+        <h2 className="sec-h [font:600_0.9375rem/1.4_var(--sans)] text-(--ink) [margin:0_0_0.75rem]" id="needs-h">{t('x.needsYou')} {total > 0 && <span className="count font-[500] text-(--mute) tabular-nums ms-1 [.sec-h_&]:text-(--mute) [.sec-h_&]:font-[500] [.sec-h_&]:ms-1"><AnimatedNumber value={total} /></span>}</h2>
         {total > 1 && (
           <div className="deck-nav flex items-center gap-[2px] text-[0.875rem] text-(--mute) [&_.icon]:text-[1.375rem]
             [&_.icon]:leading-[1] [&_.icon]:text-(--ink2) [&_.num]:min-w-[4.5em] [&_.num]:text-center">
@@ -484,7 +485,7 @@ function AskCard({ d, p, declined, titleId, onAnswer, onUndo, onClose }: {
         <form className="need-why [grid-column:1_/_-1] flex gap-2 [&_input]:flex-1 [&_input]:min-w-0
           [@container_needs_(max-width:38.75rem)]:flex-wrap [@container_needs_(max-width:38.75rem)]:[&_input]:basis-full" onSubmit={send}>
           <Input ref={field} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('x.whyPh', { name: by })} aria-label={t('ap.reasonLabel')} />
-          <Button variant="default" disabled={saving || !reason.trim()}>{t('ap.reasonSend')}</Button>
+          <Button variant="default" busy={saving} disabled={!reason.trim()}>{t('ap.reasonSend')}</Button>
           <Button type="button" variant="ghost" onClick={onClose}>{t('deck.skipReason')}</Button>
         </form>
       ) : (

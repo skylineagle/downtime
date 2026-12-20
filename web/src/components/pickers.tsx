@@ -1,4 +1,4 @@
-import { chipStyles, buttonRow, avatarStyles, pickerBox, pickerList } from '@/components/ui/control-styles'
+import { buttonRow, avatarStyles, pickerBox, pickerList } from '@/components/ui/control-styles'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -6,6 +6,10 @@ import { toast } from '@yusufceng1z/ding-react'
 import { Popover, PopoverTrigger, PopoverContent } from './ui/popover'
 import { useEffect, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { Sheet } from '@/components/bits'
+import { Chip } from '@/components/chip'
+import { ChipList } from '@/components/chip-list'
+import { DrawnCheck } from '@/components/ui/drawn-check'
+import { FieldError } from '@/components/ui/field-error'
 import { useI18n } from '@/lib/i18n'
 import { firstName, initials } from '@/lib/names'
 import { pb, type DirectoryPerson, type Group, type User } from '@/lib/pb'
@@ -65,7 +69,8 @@ export function SystemCombo({ items, value, onChange, placeholder, invalid, auto
       <PopoverTrigger asChild>
         <button type="button" className={`field [.bad_&]:border-(--danger) w-full text-start border border-(--line2) rounded-(--r) py-[0.5625rem] px-3
           bg-(--field) min-h-10 flex justify-between items-center gap-2 font-[500] [&.ph]:text-(--mute) [&.ph]:font-[400]
-          [&>span:last-child]:text-(--mute) [&>span:last-child]:text-[0.6875rem] ${value ? '' : 'ph'}`} aria-invalid={invalid || undefined} aria-haspopup="listbox">
+          [&>span:last-child]:text-(--mute) [&>span:last-child]:text-[0.6875rem] [transition:border-color_0.15s] hover:border-(--mute)
+          [&>span:last-child]:[transition:transform_0.2s_var(--ease-enter)] [&[data-state=open]>span:last-child]:[transform:rotate(180deg)] ${value ? '' : 'ph'}`} aria-invalid={invalid || undefined} aria-haspopup="listbox">
           <bdi className="min-w-0 truncate">{value || placeholder}</bdi>
           <span aria-hidden="true">▾</span>
         </button>
@@ -76,7 +81,7 @@ export function SystemCombo({ items, value, onChange, placeholder, invalid, auto
         <div className="pop-list [&_button:focus-visible]:[outline:2px_solid_var(--acc)] [&_button:focus-visible]:[outline-offset:-2px]
           grid gap-[1px] [&_button]:text-start [&_button]:py-[0.4375rem] [&_button]:px-2.5 [&_button]:rounded-[0.375rem]
           [&_button]:wrap-anywhere [&_button:hover]:bg-(--soft) [&_button:focus-visible]:bg-(--soft)
-          [&_button[data-active=true]]:bg-(--soft)" role="listbox">
+          [&_button[data-active=true]]:bg-(--soft) [&_button:active]:bg-(--hover)" role="listbox">
           {matches.length > 0 && <p className="pop-h text-[0.8125rem] text-(--mute) [margin:0.5rem_0.625rem_0.25rem] font-[500]">{t('cat.usedBefore')}</p>}
           {options.map((o, i) => (
             <button key={o} type="button" role="option" aria-selected={o === value} data-active={i === active}
@@ -102,16 +107,8 @@ export function TagInput({ items, value, onChange }: { items: CatalogItem[]; val
     setQ('')
   }
   return (
-    <ul className="chips flex flex-wrap gap-1.5 items-center">
-      {value.map((tag) => (
-        <li key={tag} className={chipStyles}>
-          <bdi>{tag}</bdi>
-          <button type="button" className="x [.chip_&]:w-6 [.chip_&]:h-6 [.chip_&]:rounded-[50%] [.chip_&]:text-(--mute) [.chip_&]:grid
-            [.chip_&]:place-items-center [.chip_&]:text-[1.0625rem] [.chip_&]:flex-none [.chip_&:hover]:bg-(--soft)
-            [.chip_&:hover]:text-(--ink)" aria-label={`${t('common.remove')} ${tag}`} onClick={() => onChange(value.filter((v) => v !== tag))}>×</button>
-        </li>
-      ))}
-      <li>
+    <ChipList trailing={
+      <>
         <Input className="taginput [width:9em]! [min-height:2rem]! py-1! px-3! [border-radius:var(--pill)]! [border-style:dashed]!" list="tag-options" value={q} placeholder={`+ ${t('form.addTag')}`} aria-label={t('form.addTag')}
           onChange={(e) => {
             const v = e.target.value
@@ -124,8 +121,14 @@ export function TagInput({ items, value, onChange }: { items: CatalogItem[]; val
         <datalist id="tag-options">
           {items.filter((i) => !lower.includes(i.name.toLowerCase())).map((i) => <option key={i.id} value={i.name} />)}
         </datalist>
-      </li>
-    </ul>
+      </>
+    }>
+      {value.map((tag) => (
+        <Chip key={tag} removeLabel={`${t('common.remove')} ${tag}`} onRemove={() => onChange(value.filter((v) => v !== tag))}>
+          <bdi>{tag}</bdi>
+        </Chip>
+      ))}
+    </ChipList>
   )
 }
 
@@ -163,28 +166,20 @@ export function PeopleChips({ value, onChange, addLabel, onAdd }: {
   }
   const remove = (emails: string[]) => onChange(value.filter((v) => !emails.includes(v.email)))
   return (
-    <ul className="chips flex flex-wrap gap-1.5 items-center">
+    <ChipList trailing={onAdd && <Button type="button" size="sm" onClick={onAdd}>+ {addLabel ?? t('form.addPerson')}</Button>}>
       {[...groups.entries()].map(([g, members]) => (
-        <li key={`g-${g}`} className={chipStyles} title={members.map((m) => m.name).join(', ')}>
+        <Chip key={`g-${g}`} title={members.map((m) => m.name).join(', ')} removeLabel={`${t('common.remove')} ${g}`}
+          onRemove={() => remove(members.map((m) => m.email))}>
           <bdi>{t('pp.group', { name: g, n: members.length })}</bdi>
-          <button type="button" className="x [.chip_&]:w-6 [.chip_&]:h-6 [.chip_&]:rounded-[50%] [.chip_&]:text-(--mute) [.chip_&]:grid
-            [.chip_&]:place-items-center [.chip_&]:text-[1.0625rem] [.chip_&]:flex-none [.chip_&:hover]:bg-(--soft)
-            [.chip_&:hover]:text-(--ink)" aria-label={`${t('common.remove')} ${g}`} onClick={() => remove(members.map((m) => m.email))}>×</button>
-        </li>
+        </Chip>
       ))}
       {single.map((p) => (
-        <li key={p.email} className={chipStyles} title={p.email}>
+        <Chip key={p.email} title={p.email} removeLabel={`${t('common.remove')} ${p.name || p.email}`} onRemove={() => remove([p.email])}>
           <bdi>{p.name || p.email}</bdi>
           {!p.userId && <small className={newPerson}>{t('x.newToApp')}</small>}
-          <button type="button" className="x [.chip_&]:w-6 [.chip_&]:h-6 [.chip_&]:rounded-[50%] [.chip_&]:text-(--mute) [.chip_&]:grid
-            [.chip_&]:place-items-center [.chip_&]:text-[1.0625rem] [.chip_&]:flex-none [.chip_&:hover]:bg-(--soft)
-            [.chip_&:hover]:text-(--ink)" aria-label={`${t('common.remove')} ${p.name || p.email}`} onClick={() => remove([p.email])}>×</button>
-        </li>
+        </Chip>
       ))}
-      {onAdd && (
-        <li><Button type="button" size="sm" onClick={onAdd}>+ {addLabel ?? t('form.addPerson')}</Button></li>
-      )}
-    </ul>
+    </ChipList>
   )
 }
 
@@ -269,7 +264,7 @@ export function PeopleList({ onPick, taken, withGroups = true, allowEmail = true
       <button type="button" disabled={disabled} onClick={onClick}>
         <span className={avatarStyles} aria-hidden="true">{mark}</span>
         <span className="pm flex flex-col min-w-0 [&_b]:font-[500] [&_b]:wrap-anywhere [&_small]:wrap-anywhere"><b>{label}</b><small>{sub}</small></span>
-        {disabled && <span className="ms-auto muted text-(--mute)" aria-hidden="true">✓</span>}
+        {disabled && <span className="ms-auto muted text-(--mute)" aria-hidden="true"><DrawnCheck size="0.875rem" /></span>}
       </button>
     </li>
   )
@@ -281,7 +276,7 @@ export function PeopleList({ onPick, taken, withGroups = true, allowEmail = true
         placeholder={t('pp.searchPh')} aria-label={t('pp.searchPh')} autoComplete="off"
         aria-invalid={invalidEmail || undefined} aria-describedby={invalidEmail ? 'pp-email-error' : undefined} />
       <div className={pickerBox} aria-live="polite">
-        {invalidEmail && <p role="alert" id="pp-email-error" className="ferr text-(--danger) text-[0.875rem] [margin:-2px_0_0.5rem] empty:hidden pad p-2.5">{t('pp.invalidEmail')}</p>}
+        {invalidEmail && <FieldError id="pp-email-error" className="pad p-2.5">{t('pp.invalidEmail')}</FieldError>}
         {addByEmail && (
           <ul className={pickerList}>
             {row(`e-${email}`, t('pp.addByEmail', { email }), <span className={newPerson}>{t('pp.notInApp')}</span>,

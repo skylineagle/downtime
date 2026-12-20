@@ -1,4 +1,4 @@
-import { textButton, chipStyles } from '@/components/ui/control-styles'
+import { textButton, chipStyles, disclosure } from '@/components/ui/control-styles'
 import { Fragment, type ReactNode } from 'react'
 import { Av, BigList, MoreText, Num, SevDot } from '@/components/bits'
 import { Icon } from '@/components/icons'
@@ -166,7 +166,7 @@ export function GroupedPeople<P>({ people, keyOf, groupOf, searchOf, renderPerso
                 [[dir=rtl]_&_details[open]_summary::before]:[transform:rotate(-90deg)] [&_summary_span]:font-[500]
                 [.detail_&_summary]:py-0.5 [.detail_&_summary]:px-0 [.detail_&_.people]:[padding-block-start:0.75rem]
                 [@media(min-width:47.5em)_and_(max-width:62.4375em)]:[.d-people_&]:[grid-column:1_/_-1]">
-                <details open={ms.length <= openUpTo}>
+                <details className={disclosure} open={ms.length <= openUpTo}>
                   <summary>
                     <span><bdi>{t('detail.groupExpand', { group: it.name, n: ms.length })}</bdi></span>
                     {groupNote && <>{' '}<small>{groupNote(ms)}</small></>}

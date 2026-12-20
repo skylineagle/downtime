@@ -6,6 +6,7 @@ import { ClientResponseError } from 'pocketbase'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { LanguageButton, Logo } from '@/components/app-shell'
+import { DrawnCheck } from '@/components/ui/drawn-check'
 import { BigList, LoadError, MoreText, Quote, SevDot, Skel } from '@/components/bits'
 import { I18nProvider, storedLang, useFormat, useI18n } from '@/lib/i18n'
 import { firstName } from '@/lib/names'
@@ -84,15 +85,16 @@ function ApproveInner({ token, q }: { token: string; q: ReturnType<typeof useQue
         <div className={`${buttonRow} big-btns [&_.btn]:min-h-11.5 [&_.btn]:px-[1.75rem] [&_.btn]:text-[1rem] sticky
           [.approve_.btns&]:sticky [.approve_.btns&]:bottom-0 [.approve_.btns&]:z-[2] [.approve_.btns&]:bg-(--bg)
           [.approve_.btns&]:[padding-block:0.75rem] [.approve_.btns&]:[margin-block:0]`}>
-          <Button type="button" variant="default" disabled={!!busy} onClick={() => decide('approved')}>{t('act.approve')}</Button>
-          <Button type="button" disabled={!!busy} onClick={() => decide('rejected')}>{t('act.decline')}</Button>
+          <Button type="button" variant="default" busy={busy === 'approved'} disabled={!!busy} onClick={() => decide('approved')}>{t('act.approve')}</Button>
+          <Button type="button" busy={busy === 'rejected'} disabled={!!busy} onClick={() => decide('rejected')}>{t('act.decline')}</Button>
           {changing && <Button type="button" variant="ghost" onClick={() => setChanging(false)}>{t('common.cancel')}</Button>}
         </div>
         <p className="hint text-(--mute) text-[0.875rem] mt-1.5 [.f_&]:mt-0">{t('ap.noLogin')}</p>
       </>
     else if (v.state === 'approved')
       body = <>
-        <p className="okmark w-10 h-10 rounded-[50%] bg-(--ink) text-(--bg) grid place-items-center text-[1.25rem] mb-2" aria-hidden="true">✓</p>
+        <p className="okmark w-10 h-10 rounded-[50%] bg-(--ink) text-(--bg) grid place-items-center mb-2 [animation:dt-pop_0.3s_var(--ease-enter)]
+          [&_path]:[animation-delay:0.12s]" aria-hidden="true"><DrawnCheck size="1.25rem" /></p>
         <h1>{t('ap.thanks')}</h1><p className="muted text-(--mute) lead">{t('ap.thanksText')}</p>
         {facts}
         <button type="button" className={textButton} onClick={() => setChanging(true)}>{t('ap.changeMind')}</button>
@@ -106,7 +108,7 @@ function ApproveInner({ token, q }: { token: string; q: ReturnType<typeof useQue
           <form className={`${fieldGroup} apr [margin:0.5rem_0_0] [&_div]:mt-1`} onSubmit={(e) => { e.preventDefault(); if (reason.trim()) void sendReason() }}>
             <label htmlFor="apr">{t('ap.reasonLabel')} <small>{t('ap.reasonHint')}</small></label>
             <Textarea id="apr" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('ap.reasonPh')} />
-            <div><Button disabled={busy === 'reason' || !reason.trim()}>{t('ap.reasonSend')}</Button></div>
+            <div><Button busy={busy === 'reason'} disabled={!reason.trim()}>{t('ap.reasonSend')}</Button></div>
           </form>
         )}
         {facts}
@@ -114,13 +116,15 @@ function ApproveInner({ token, q }: { token: string; q: ReturnType<typeof useQue
       </>
   }
 
+  const screen = !v ? 'empty' : changing ? 'changing' : `${v.state}-${v.reason ? 'explained' : ''}`
+
   return (
     <div className="solo [&_h1]:[font:var(--h1)] [&_h1]:tracking-[var(--h1ls)] [&_h1]:text-balance [&_h1]:wrap-anywhere
       min-h-[100dvh] grid place-items-center py-12 px-6 [&_h1]:[margin:0.375rem_0_1.25rem]
       [&_.lead]:[margin:-0.5rem_0_0.5rem] [@media(max-width:47.5em)]:[&_h1]:text-[1.5625rem] approve">
       <main className="solo-in [width:min(28.75rem,_100%)] wrap-anywhere" aria-live="polite">
         <p><Logo className="wordmark [font:650_1.25rem/1_var(--sans)] tracking-[-0.015em] mb-10 [&_svg]:w-8 [&_svg]:h-8 [&_svg]:[margin-inline:-0.375rem_-0.25em]" /></p>
-        {body}
+        <div key={screen} className="[animation:dt-enter_0.24s_var(--ease-enter)]">{body}</div>
         <p className="foot mt-10 pt-5 [border-top:1px_solid_var(--line)] hint text-(--mute) text-[0.875rem] mt-1.5 [.f_&]:mt-0">
           {t('ap.signIn')} <Link to="/login" className={textButton}>{t('login.signIn')}</Link>
           <span className="sep text-(--line2) mx-[0.375rem]" aria-hidden="true"> · </span><LanguageButton />

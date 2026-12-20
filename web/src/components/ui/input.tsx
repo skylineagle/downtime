@@ -6,9 +6,20 @@ const field = `w-full min-h-10 rounded-(--r) border border-(--line2) bg-(--field
   [transition:border-color_0.15s,box-shadow_0.15s] hover:border-(--mute) ${focus}`
 const placeholder = 'placeholder:text-(--mute) placeholder:opacity-100'
 
+const choice = `size-4 flex-none appearance-none forced-colors:appearance-auto relative grid place-items-center cursor-pointer
+  border-[1.5px] border-(--mute) bg-(--field) checked:border-(--ink) checked:bg-(--ink) not-checked:hover:border-(--ink)
+  [transition:background_0.15s,border-color_0.15s,transform_0.12s_var(--ease-enter)] active:[transform:scale(0.9)]`
+const checkMark = `before:content-[''] before:absolute before:inset-0 before:bg-(--bg) before:[mask:var(--check)_center/contain_no-repeat]
+  before:[clip-path:inset(0_100%_0_0)] checked:before:[clip-path:inset(0)] before:opacity-0 checked:before:opacity-100
+  before:[transition:clip-path_0.2s_var(--ease-enter),opacity_0.1s]`
+const radioMark = `before:content-[''] before:size-1.5 before:rounded-[50%] before:bg-(--bg) before:[transform:scale(0.4)] before:opacity-0
+  checked:before:[transform:scale(1)] checked:before:opacity-100 before:[transition:transform_0.18s_var(--ease-enter),opacity_0.12s]`
+
 export function Input({ type, className, ...props }: ComponentProps<'input'>) {
-  const appearance = type === 'checkbox' || type === 'radio'
-    ? 'size-4 accent-(--ink)'
+  const appearance = type === 'checkbox'
+    ? `${choice} rounded-[0.25rem] ${checkMark}`
+    : type === 'radio'
+    ? `${choice} rounded-[50%] ${radioMark}`
     : type === 'color' || type === 'range'
       ? focus
       : field

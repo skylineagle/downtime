@@ -1,6 +1,8 @@
 import { textButton, searchField, listRow, filterSelect } from '@/components/ui/control-styles'
 import { Input, Select } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
+import { AnimatedNumber } from '@/components/ui/animated-number'
+import { SlidingIndicator } from '@/components/ui/sliding-indicator'
 import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { LoadError, SearchIcon, Skel, StatusPill } from '@/components/bits'
@@ -109,7 +111,7 @@ export default function DashboardPage() {
               <button type="button" className={`stat text-(--ink2) rounded-[0.25rem] [transition:color_0.15s] [&_b]:font-[600] [&_b]:text-(--ink)
                 hover:text-(--ink) hover:underline hover:underline-offset-[0.1875rem] hover:decoration-(--line2)
                 [&.zero]:text-(--mute) [&.zero]:font-[400] [&.zero_b]:text-(--mute) [&.zero_b]:font-[400] ${n ? '' : 'zero'}`} disabled={!known} onClick={() => showStat(k)}>
-                <b className="num">{known ? n : '–'}</b> {t(`x.stat.${k}`)}
+                <b className="num">{known ? <AnimatedNumber value={n} /> : '–'}</b> {t(`x.stat.${k}`)}
               </button>
             </span>
           ))}
@@ -164,16 +166,15 @@ export default function DashboardPage() {
           [@media(min-width:61.25em)]:[.home-two>.list>&]:[align-self:start]
           [@media(min-width:61.25em)]:[.home-two>.list>&]:min-w-0
           [@media(min-width:61.25em)]:[.home-two>.list>&]:[scroll-margin-top:7.5rem]" ref={listRef}>
-        <div className="tabs flex gap-5.5 [border-bottom:1px_solid_var(--line)] overflow-x-auto [scrollbar-width:none] mt-2" role="tablist" aria-label={t('nav.downtimes')}>
+        <div className="tabs relative flex gap-5.5 [border-bottom:1px_solid_var(--line)] overflow-x-auto [scrollbar-width:none] mt-2" role="tablist" aria-label={t('nav.downtimes')}>
           {tabs.map((k) => (
             <button key={k} type="button" role="tab" className="tab py-2.5 px-0 text-(--mute) text-[0.9375rem] [border-bottom:2px_solid_transparent] mb-[-1px] whitespace-nowrap
-              [transition:color_0.15s,_border-color_0.2s] hover:text-(--ink) [&.on]:text-(--ink) [&.on]:border-(--ink)
-              [&.on]:font-[500] [&[aria-selected=true]]:text-(--ink) [&[aria-selected=true]]:border-(--ink)
-              [&[aria-selected=true]]:font-[500]" aria-selected={!searching && tab === k}
+              [transition:color_0.15s] hover:text-(--ink) [&[aria-selected=true]]:text-(--ink) [&[aria-selected=true]]:font-[500]" aria-selected={!searching && tab === k}
               onClick={() => { setTab(k); setQ('') }}>
               {t(`dash.tab.${k}`)}
             </button>
           ))}
+          <SlidingIndicator active={searching ? '' : tab} className="[border-bottom:2px_solid_var(--ink)]" />
         </div>
         {searching && (
           <p className="searching text-[0.875rem] text-(--mute) [padding:0.75rem_0_0]" role="status">
@@ -183,9 +184,9 @@ export default function DashboardPage() {
         {downtimes.isPending ? (
           <div className="mt-3 grid gap-2">{[0, 1, 2].map((i) => <Skel key={i} h={58} />)}</div>
         ) : list.length ? (
-          <ol className="rows">{list.map((d) => <Row key={d.id} d={d} />)}</ol>
+          <ol key={searching ? 'search' : tab} className="rows [animation:dt-fade_0.18s_ease-out]">{list.map((d) => <Row key={d.id} d={d} />)}</ol>
         ) : known && (
-          <div className="empty py-12 px-0 text-(--mute) text-center grid gap-3 [justify-items:center]">{empty}</div>
+          <div className="empty [animation:dt-enter_var(--t-page)_var(--ease-enter)] py-12 px-0 text-(--mute) text-center grid gap-3 [justify-items:center]">{empty}</div>
         )}
         </div>
       </section>
