@@ -51,6 +51,7 @@ export interface AppSettings extends RecordModel {
   email_language: Lang
   app_url: string
   sender_name: string
+  user_requests: boolean
 }
 export const SETTINGS_ID = 'app000000000000'
 

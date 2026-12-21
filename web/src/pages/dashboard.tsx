@@ -9,6 +9,7 @@ import { LoadError, SearchIcon, Skel, StatusPill } from '@/components/bits'
 import { When } from '@/components/downtime-view'
 import { NeedsYou } from '@/components/needs-you'
 import { useNow } from '@/hooks/use-now'
+import { useCanCreate } from '@/hooks/use-can-create'
 import { isAdmin, useUser } from '@/lib/auth'
 import { useFormat, useI18n } from '@/lib/i18n'
 import { firstName } from '@/lib/names'
@@ -55,6 +56,7 @@ export default function DashboardPage() {
   const [q, setQ] = useState('')
   const listRef = useRef<HTMLDivElement>(null)
   const admin = isAdmin(user)
+  const { canCreate } = useCanCreate()
   const now = useNow(...data.map((d) => d.end))
 
   const count = (s: Downtime['status']) => data.filter((d) => d.status === s).length
@@ -106,7 +108,7 @@ export default function DashboardPage() {
   let empty
   if (searching) empty = <><p>{t('x.noMatch', { q: q.trim() })}</p><button className={textButton} onClick={() => setQ('')}>{t('x.clearSearch')}</button></>
   else if (system || tag) empty = <><p>{t('dash.empty')}</p><button className={textButton} onClick={() => { setSystem(''); setTag('') }}>{t('x.clearFilters')}</button></>
-  else empty = <><p>{t(`x.empty.${tab}`)}</p>{tab !== 'past' && tab !== 'requests' && <Button asChild><Link to="/downtimes/new">+ {t(admin ? 'nav.plan' : 'nav.request')}</Link></Button>}</>
+  else empty = <><p>{t(`x.empty.${tab}`)}</p>{tab !== 'past' && tab !== 'requests' && canCreate && <Button asChild><Link to="/downtimes/new">+ {t(admin ? 'nav.plan' : 'nav.request')}</Link></Button>}</>
 
   return (
     <div className={`page home ${side ? twoColumns : ''}`}>

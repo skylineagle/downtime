@@ -115,13 +115,15 @@ export function useUsers(enabled = true) {
   })
 }
 
-export const useAppSettings = (enabled = true) =>
-  useQuery({
+export function useAppSettings(enabled = true) {
+  useRealtime(enabled ? ['app_settings'] : [], [['app_settings']])
+  return useQuery({
     queryKey: ['app_settings'],
     enabled,
     staleTime: 60_000,
     queryFn: () => pb.collection('app_settings').getOne<AppSettings>(SETTINGS_ID),
   })
+}
 
 /* ------------------------------------------------------------------ actions */
 

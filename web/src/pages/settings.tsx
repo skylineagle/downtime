@@ -228,19 +228,19 @@ function Defaults() {
   const { data } = useAppSettings()
   if (!data) return null
   // key: reseed the form when the saved settings change
-  return <DefaultsForm key={JSON.stringify([data.default_reminders, data.default_language, data.email_language, data.app_url, data.sender_name])} data={data} />
+  return <DefaultsForm key={JSON.stringify([data.default_reminders, data.default_language, data.email_language, data.app_url, data.sender_name, data.user_requests])} data={data} />
 }
 
 function DefaultsForm({ data }: { data: AppSettings }) {
   const { t } = useI18n()
   const qc = useQueryClient()
-  const [form, setForm] = useState({ reminders: data.default_reminders ?? [], lang: data.default_language as Lang, emailLang: data.email_language || 'he', url: data.app_url, sender: data.sender_name })
+  const [form, setForm] = useState({ reminders: data.default_reminders ?? [], lang: data.default_language as Lang, emailLang: data.email_language || 'he', url: data.app_url, sender: data.sender_name, userRequests: data.user_requests })
   const { run, busy } = useAction()
   const save = (e: FormEvent) => {
     e.preventDefault()
     void run('def', async () => {
       await pb.collection('app_settings').update(SETTINGS_ID, {
-        default_reminders: form.reminders, default_language: form.lang, email_language: form.emailLang, app_url: form.url, sender_name: form.sender,
+        default_reminders: form.reminders, default_language: form.lang, email_language: form.emailLang, app_url: form.url, sender_name: form.sender, user_requests: form.userRequests,
       })
       await qc.invalidateQueries({ queryKey: ['app_settings'] })
     }, t('common.saved'))
@@ -248,6 +248,13 @@ function DefaultsForm({ data }: { data: AppSettings }) {
   return (
     <form onSubmit={save}>
       <h2>{t('set.appDefaults')} <small className="muted text-(--mute)">{t('set.admins')}</small></h2>
+      <label className="check mt-4 mb-6 flex gap-2.5 items-start cursor-pointer [&_input]:mt-[0.3125rem] [&_input]:flex-none">
+        <Input type="checkbox" checked={form.userRequests} aria-describedby="user-requests-hint" onChange={(e) => setForm((s) => ({ ...s, userRequests: e.target.checked }))} />
+        <span>
+          {t('set.userRequests')}
+          <small id="user-requests-hint" className="block text-[0.875rem] text-(--mute)">{t('set.userRequestsHint')}</small>
+        </span>
+      </label>
       <div className={fieldGroup}>
         <span>{t('set.defaultReminders')}</span>
         <OffsetChips value={form.reminders} onChange={(v) => setForm((s) => ({ ...s, reminders: v }))} />

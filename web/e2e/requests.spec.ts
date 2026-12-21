@@ -157,3 +157,32 @@ test('a viewer keeps a draft private to staff and must pick an admin', async ({ 
     await closePage(maya)
   }
 })
+
+test('an admin turns requests off and on for everyone else', async ({ page, browser }) => {
+  await login(page)
+  const dana = await extraPage(browser)
+  const save = async (allowed: boolean) => {
+    await page.goto('/settings')
+    await page.getByRole('button', { name: 'App defaults' }).click()
+    const defaults = page.locator('form').filter({ has: page.getByRole('heading', { name: /App defaults/ }) })
+    await defaults.getByLabel('Let users request downtimes').setChecked(allowed)
+    if (!allowed) await shot(page, 'settings')
+    await defaults.getByRole('button', { name: 'Save', exact: true }).click()
+    await expect(page.getByText('Saved', { exact: true }).first()).toBeVisible()
+  }
+  try {
+    await login(dana, 'dlevi')
+    await expect(link(dana, 'Request a downtime').first()).toBeVisible()
+    await save(false)
+    await expect(link(dana, 'Request a downtime')).toHaveCount(0)
+    await expect(link(page, 'Plan a downtime').first()).toBeVisible()
+    await dana.goto('/downtimes/new')
+    await expect(dana).toHaveURL('/')
+    await dana.goto('/settings')
+    await expect(dana.getByLabel('Let users request downtimes')).toHaveCount(0)
+  } finally {
+    await save(true)
+    await expect(link(dana, 'Request a downtime').first()).toBeVisible()
+    await closePage(dana)
+  }
+})

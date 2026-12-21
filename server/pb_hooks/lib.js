@@ -11,6 +11,7 @@ function settings() {
   return {
     reminders: Array.isArray(reminders) ? reminders : [1440, 180, 30],
     emailLanguage: (r && r.getString("email_language")) || "he",
+    userRequests: !r || r.getBool("user_requests"),
     language: (r && r.getString("default_language")) || "en",
     appUrl: ((r && r.getString("app_url")) || $os.getenv("APP_URL") || "http://localhost:8090").replace(/\/+$/, ""),
     senderName: (r && r.getString("sender_name")) || $app.settings().meta.senderName || "Downtime",
@@ -787,6 +788,7 @@ const isActiveAdmin = (u) => !!u && u.getString("role") === "admin" && !u.getBoo
 const nameOf = (u) => (u ? u.getString("name") : "")
 
 function startOwnDraft(d, userId) {
+  if (!settings().userRequests) throw new ForbiddenError("Only admins can create downtimes right now.")
   for (const field of ADMIN_ONLY_FIELDS) d.set(field, null)
   d.set("status", "draft")
   d.set("creator", userId)

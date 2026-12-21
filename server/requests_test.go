@@ -204,3 +204,19 @@ func mustCollection(t *testing.T, f *fixture, name string) *core.Collection {
 	}
 	return collection
 }
+
+func TestAdminsCanTurnRequestsOff(t *testing.T) {
+	f := newFixture(t)
+	_, token := f.user("dana@example.com", "user")
+	started := f.request(token, nil)
+	settings := "/api/collections/app_settings/records/app000000000000"
+	f.want(404, "PATCH", settings, token, map[string]any{"user_requests": false})
+	f.want(200, "PATCH", settings, f.admin, map[string]any{"user_requests": false})
+
+	f.want(403, "POST", downtimesPath, token, map[string]any{"name": "Not allowed", "start": started.GetString("start"), "end": started.GetString("end")})
+	f.request(f.admin, nil)
+	f.want(200, "POST", "/api/downtimes/"+started.Id+"/request-review", token, map[string]any{"reviewer": f.adminUser().Id})
+
+	f.want(200, "PATCH", settings, f.admin, map[string]any{"user_requests": true})
+	f.request(token, nil)
+}

@@ -37,6 +37,8 @@ Users and viewers can open **Request a downtime**, fill in the same form and pic
 
 Any admin can review a request, not only the one who was picked. Requesters can take a request back until it is published. After that, only admins can change it.
 
+To stop new requests, turn off **Settings → App defaults → Let users request downtimes**. Requests already started can still be finished.
+
 ## Adding someone outside the directory
 
 Open **Add person or group** under **Needs to approve** or **Keep informed** and paste one email address. You can also type it and choose **Add by email**. The address appears immediately. Saving reuses a matching account or creates a regular user. Drafts send no invitations until published. Approvers can respond from their email. To sign in to the app, an external participant needs an app password. Check the address before publishing, since an external recipient will receive downtime details.

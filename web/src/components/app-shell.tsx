@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router'
 import { Menu } from '@/components/bits'
 import { SlidingIndicator } from '@/components/ui/sliding-indicator'
 import { ProfilePhoto } from '@/components/profile-photo'
+import { useCanCreate } from '@/hooks/use-can-create'
 import { isAdmin, logout, updateMe, useUser } from '@/lib/auth'
 import { crossFade } from '@/lib/cross-fade'
 import { useI18n, type MessageKey } from '@/lib/i18n'
@@ -126,6 +127,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const user = useUser()
   const { t, lang } = useI18n()
   const admin = isAdmin(user)
+  const { canCreate } = useCanCreate()
   const loc = useLocation()
   const navigate = useNavigate()
   const switchLang = useSwitchLang()
@@ -194,7 +196,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="shell-account flex items-center whitespace-nowrap [justify-self:end] gap-5 [@media(max-width:61.25em)]:gap-2.5">
             {user?.role === 'viewer' && <span className="shell-viewer py-1 px-[0.5625rem] rounded-[0.375rem] bg-(--soft) text-(--mute) text-[0.9375rem]
               [@media(max-width:61.25em)]:text-[0.75rem] [@media(max-width:22.8125em)]:whitespace-normal">{t('role.viewerBadge')}</span>}
-            {user && (
+            {canCreate && (
               <Link to="/downtimes/new" className="shell-plan flex items-center whitespace-nowrap gap-2 justify-center h-[2.4375rem] px-[1rem] rounded-(--r)
                 bg-(--btn) text-(--btn-ink) font-[600] hover:bg-(--ink2) [@media(max-width:61.25em)]:w-9
                 [@media(max-width:61.25em)]:h-9 [@media(max-width:61.25em)]:p-0 [@media(max-width:61.25em)]:[&_span]:hidden" aria-label={t(admin ? 'nav.plan' : 'nav.request')}>

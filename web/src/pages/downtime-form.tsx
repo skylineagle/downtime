@@ -19,6 +19,7 @@ import {
 } from '@/components/pickers'
 import { ReviewerPicker } from '@/components/reviewer-picker'
 import { SentencePicker } from '@/components/sentence-picker'
+import { useCanCreate } from '@/hooks/use-can-create'
 import { useChangeDirection } from '@/hooks/use-change-direction'
 import { useNow } from '@/hooks/use-now'
 import { isAdmin, useUser } from '@/lib/auth'
@@ -82,12 +83,13 @@ export default function DowntimeFormPage() {
   const user = useUser()
   const { data: existing, isPending } = useDowntime(sourceId)
   const { data: severities, isPending: sevPending } = useSeverities()
-  if ((sourceId && isPending) || sevPending) return <div className="form max-w-[45rem] grid gap-4"><Skel h={36} className="w-64" /><Skel h={320} /></div>
+  const { canCreate, checking } = useCanCreate()
+  if ((sourceId && isPending) || sevPending || (!id && checking)) return <div className="form max-w-[45rem] grid gap-4"><Skel h={36} className="w-64" /><Skel h={320} /></div>
   const list = severities ?? []
   const defaultSeverity = list.find((s) => s.order === 30)?.id ?? list[0]?.id ?? ''
   // key: a fresh form (fresh initial state) per edited/copied downtime
   return (
-    <EditGate key={`${id ?? ''}|${copyId ?? ''}`} allowed={!id || !existing || canEdit(existing, user)} fallback={`/downtimes/${id}`}>
+    <EditGate key={`${id ?? ''}|${copyId ?? ''}`} allowed={id ? !existing || canEdit(existing, user) : canCreate} fallback={id ? `/downtimes/${id}` : '/'}>
       <DowntimeForm id={id} copyId={copyId} existing={sourceId ? existing : undefined} defaultSeverity={defaultSeverity} />
     </EditGate>
   )
