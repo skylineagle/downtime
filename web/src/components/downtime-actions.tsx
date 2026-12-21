@@ -9,14 +9,14 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { Sheet } from '@/components/bits'
 import { Icon } from '@/components/icons'
-import { DateTimeField, type TimeDraft } from '@/components/date-time'
 import { ensureUsers, PeopleList } from '@/components/pickers'
+import { RescheduleSheet } from '@/components/reschedule-sheet'
 import { SendBackSheet } from '@/components/send-back-sheet'
 import { useNow } from '@/hooks/use-now'
 import { useRefreshDowntimes } from '@/hooks/use-refresh-downtimes'
 import { useFormat, useI18n } from '@/lib/i18n'
 import { approvers, participants, pb, windowEnded, type Downtime, type Participant } from '@/lib/pb'
-import { cancelDowntime, recordAnswer, resend, reschedule, resolve, undoDecision, useAction } from '@/lib/queries'
+import { cancelDowntime, recordAnswer, resend, resolve, undoDecision, useAction } from '@/lib/queries'
 import { shake } from '@/lib/shake'
 import { undoToast } from '@/lib/undo-toast'
 
@@ -146,93 +146,6 @@ function RecordSheet({ d, open, person, onClose }: SheetProps & { person: Partic
       <div className={buttonRow}>
         <Button type="button" variant="default" busy={busy === 'approved'} disabled={!!busy || !p} onClick={() => submit('approved')}>{t('rec.yes')}</Button>
         <Button type="button" busy={busy === 'rejected'} disabled={!!busy || !p} onClick={() => submit('rejected')}>{t('rec.no')}</Button>
-        <Button type="button" variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
-      </div>
-    </Sheet>
-  )
-}
-
-/* ------------------------------------------------------------------ reschedule / postpone */
-
-function RescheduleSheet({ d, open, mode, onClose }: SheetProps & { mode: 'reschedule' | 'postpone' }) {
-  const { t } = useI18n()
-  const f = useFormat()
-  const refresh = useRefreshDowntimes()
-  const { run, busy } = useAction()
-  const lengthMin = d.start && d.end ? Math.round((new Date(d.end).getTime() - new Date(d.start).getTime()) / 60000) : 120
-  const [start, setStart] = useState(() => {
-    if (d.start) {
-      // Same time a week later, or the first such week still ahead.
-      const s = new Date(d.start)
-      do s.setDate(s.getDate() + 7)
-      while (s.getTime() <= Date.now())
-      return s
-    }
-    const s = new Date()
-    s.setDate(s.getDate() + 7)
-    s.setHours(22, 0, 0, 0)
-    return s
-  })
-  const [end, setEnd] = useState(() => new Date(start.getTime() + lengthMin * 60000))
-  const [reason, setReason] = useState('')
-  const postpone = mode === 'postpone'
-  const [draft, setDraft] = useState<TimeDraft | null>(null)
-  const [endDraft, setEndDraft] = useState<TimeDraft | null>(null)
-  const newLength = Math.round((end.getTime() - start.getTime()) / 60000)
-  const backwards = !draft && !endDraft && newLength <= 0
-  // Moving the start takes the end along, so the length only changes when the end is edited.
-  const moveStart = (s: Date) => {
-    setEnd(new Date(s.getTime() + (newLength > 0 ? newLength : lengthMin) * 60000))
-    setEndDraft(null)
-    setStart(s)
-  }
-  const submit = async () => {
-    if (!postpone && (draft || endDraft || backwards)) {
-      const field = document.querySelector<HTMLElement>('.sheet [aria-invalid]')
-      field?.focus()
-      return shake(field)
-    }
-    const ok = await run('go', () => reschedule(d.id, postpone ? { tbd: true, reason } : { start: start.toISOString(), end: end.toISOString(), reason }),
-      t(postpone ? 'x.postponed' : 'x.rescheduled'))
-    if (ok) {
-      refresh()
-      onClose()
-    }
-  }
-  return (
-    <Sheet open={open} onOpenChange={close(onClose)} title={t(postpone ? 'rs.titlePostpone' : 'rs.titleReschedule', { name: d.name })}>
-      <p className="muted text-(--mute)">{t('rs.text')}</p>
-      {postpone ? (
-        <p className={noticeStyles}>{t('rs.tbd')}</p>
-      ) : (
-        <>
-          <div className={fieldGroup}>
-            <label htmlFor="rs-start">{t('x.newStart')}</label>
-            <DateTimeField id="rs-start" label={t('x.newStart')} value={start} onChange={moveStart} draft={draft} onDraft={setDraft} describedBy={draft ? 'rs-err' : undefined} />
-            {draft && <FieldError id="rs-err">{t('form.badTime')}</FieldError>}
-          </div>
-          <div className={fieldGroup}>
-            <label htmlFor="rs-end">{t('x.newEnd')}</label>
-            <DateTimeField id="rs-end" label={t('x.newEnd')} value={end} onChange={setEnd} draft={endDraft} onDraft={setEndDraft} invalid={backwards}
-              describedBy={endDraft || backwards ? 'rs-end-err' : 'rs-len'} />
-            {endDraft || backwards
-              ? <FieldError id="rs-end-err">{t(endDraft ? 'form.badTime' : 'form.needTimes')}</FieldError>
-              : !draft && (
-                <p className="hint text-(--mute) text-[0.875rem] mt-1.5 [.f_&]:mt-0" id="rs-len" aria-live="polite">
-                  {d.start && newLength !== lengthMin
-                    ? t('x.lengthWas', { len: f.duration(newLength), was: f.duration(lengthMin) })
-                    : t('form.length', { len: f.duration(newLength) })}
-                </p>
-              )}
-          </div>
-        </>
-      )}
-      <label className={fieldGroup}>
-        <span>{t('rs.reason')} <small>{t('common.optional')}</small></span>
-        <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('rs.reasonPh')} />
-      </label>
-      <div className={buttonRow}>
-        <Button type="button" variant="default" busy={!!busy} onClick={submit}>{t('rs.submit')}</Button>
         <Button type="button" variant="ghost" onClick={onClose}>{t('common.cancel')}</Button>
       </div>
     </Sheet>

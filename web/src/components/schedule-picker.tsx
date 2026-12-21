@@ -1,7 +1,6 @@
-import type { FC } from 'react'
+import type { FC, ReactNode } from 'react'
 import { Num } from '@/components/bits'
 import { CalendarDay } from '@/components/calendar-day'
-import { RollbackPicker } from '@/components/rollback-picker'
 import { ScheduleBlank } from '@/components/schedule-blank'
 import { ScheduleNotes } from '@/components/schedule-notes'
 import { ScheduleQuestion } from '@/components/schedule-question'
@@ -11,11 +10,10 @@ import { useFormat, useI18n } from '@/lib/i18n'
 
 export interface SchedulePickerProps {
   schedule: Schedule
-  rollback: number
   passed: boolean
   error: string
   excluded: (string | undefined)[]
-  onRollback: (rollback: number) => void
+  children?: ReactNode
 }
 
 const pageButton = `rounded-(--rl) font-[400] leading-[1.55] text-[1rem] [&_.cal-page]:[transition:border-color_0.15s]
@@ -27,7 +25,7 @@ const landing = `[--travel:1] [--travel-x:-0.6rem] [animation:dt-travel_0.24s_0.
 const shortScreenEnd = `[@media(min-width:47.5em)_and_(max-height:42em)]:grid-flow-col [@media(min-width:47.5em)_and_(max-height:42em)]:items-center`
 const emptyBlank = 'text-(--mute)!'
 
-export const SchedulePicker: FC<SchedulePickerProps> = ({ schedule, rollback, passed, error, excluded, onRollback }) => {
+export const SchedulePicker: FC<SchedulePickerProps> = ({ schedule, passed, error, excluded, children }) => {
   const { t } = useI18n()
   const f = useFormat()
   const { day, start, end, endDay, minutes, question, completed, areaRef } = schedule
@@ -65,7 +63,7 @@ export const SchedulePicker: FC<SchedulePickerProps> = ({ schedule, rollback, pa
         {question && <ScheduleQuestion schedule={schedule} question={question} />}
         {!question && start && end && minutes && (
           <div className={completed ? '[animation:dt-fade_0.2s_ease]' : ''}>
-            <RollbackPicker end={end} minutes={minutes} rollback={rollback} onChange={onRollback} />
+            {children}
             <ScheduleNotes start={start} end={end} passed={passed} error={error} excluded={excluded} />
           </div>
         )}

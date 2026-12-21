@@ -1,5 +1,4 @@
 import { set } from 'date-fns'
-import { parseTime } from '@/components/date-time'
 
 const DAY = 1440
 const LONGEST = 365 * DAY
@@ -12,9 +11,11 @@ export function parseLength(text: string): number | null {
   return minutes <= LONGEST ? minutes : null
 }
 
+/** "2230", "22:30", "22.30" or "9:05" as minutes after midnight; anything else is null. */
 export function parseClock(text: string): number | null {
-  const time = parseTime(text)
-  return time && time[0] * 60 + time[1]
+  const match = text.trim().match(/^(\d{1,2})[:.]?(\d{2})$/)
+  if (!match || Number(match[1]) > 23 || Number(match[2]) > 59) return null
+  return Number(match[1]) * 60 + Number(match[2])
 }
 
 export const clockOf = (date: Date) => date.getHours() * 60 + date.getMinutes()
