@@ -22,7 +22,8 @@ const EXTENSIONS: Record<FileKind, readonly string[]> = {
   slides: ['pptx'],
   sheet: ['xlsx', 'xlsm', 'xls', 'csv', 'tsv'],
   markdown: ['md', 'markdown'],
-  text: ['txt', 'json', 'ndjson', 'log', 'xml', 'yaml', 'yml', 'toml', 'ini', 'conf', 'cfg', 'properties', 'sql', 'sh', 'ps1', 'bat', 'py', 'js', 'ts', 'css', 'html', 'htm'],
+  text: ['txt', 'json', 'ndjson', 'log', 'xml', 'yaml', 'yml', 'toml', 'ini', 'conf', 'cfg', 'properties', 'sql', 'sh', 'ps1', 'bat', 'py', 'js', 'ts', 'css', 'html', 'htm',
+    'rst', 'tex', 'diff', 'patch', 'env', 'reg', 'cmd', 'vbs', 'psm1', 'jsx', 'tsx', 'scss', 'go', 'rs', 'java', 'cs', 'c', 'h', 'cpp', 'rb', 'php', 'tf', 'hcl'],
   download: ['doc', 'ppt'],
 }
 

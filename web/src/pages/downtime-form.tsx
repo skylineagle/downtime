@@ -355,13 +355,14 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
 
       report(4)
       try {
-        for (const a of savedFiles.filter((x) => removedFiles.has(x.id))) {
-          await pb.collection('downtime_attachments').delete(a.id)
-        }
         for (const file of addedFiles) {
           await uploadAttachment(d.id, file.added, me!.id)
           // A failed save of an existing downtime is retried on the same record.
           if (editing) removeFile(file)
+        }
+        // Only once every replacement is stored.
+        for (const a of savedFiles.filter((x) => removedFiles.has(x.id))) {
+          await pb.collection('downtime_attachments').delete(a.id)
         }
       } catch (error) {
         // A new downtime is created again on retry, so the half-saved one goes.

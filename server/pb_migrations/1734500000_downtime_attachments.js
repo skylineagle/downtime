@@ -17,7 +17,7 @@ migrate((app) => {
       // PocketBase renames stored files, so the name people see is kept beside it.
       new TextField({
         name: "name", required: true, max: 255,
-      pattern: "(?i)\\.(png|jpe?g|gif|webp|bmp|avif|svg|pdf|docx?|pptx?|xlsx?|xlsm|txt|md|markdown|csv|tsv|json|ndjson|log|xml|ya?ml|toml|ini|conf|cfg|properties|sql|sh|ps1|bat|py|js|ts|css|html?)$",
+      pattern: "(?i)\\.(png|jpe?g|gif|webp|bmp|avif|svg|pdf|docx?|pptx?|xlsx?|xlsm|txt|md|markdown|csv|tsv|json|ndjson|log|xml|ya?ml|toml|ini|conf|cfg|properties|sql|sh|ps1|bat|py|js|ts|css|html?|rst|tex|diff|patch|env|reg|cmd|vbs|psm1|jsx|tsx|scss|go|rs|java|cs|c|h|cpp|rb|php|tf|hcl)$",
       }),
       new NumberField({ name: "size", onlyInt: true, min: 0 }),
       new RelationField({ name: "uploader", collectionId: users.id, maxSelect: 1 }),
