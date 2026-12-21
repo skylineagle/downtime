@@ -49,7 +49,49 @@ export async function frontCard(page: Page, name: string) {
   return card
 }
 
+/** Open one of the schedule's questions, unless it is already being asked. */
+export async function ask(page: Page, question: 'day' | 'time' | 'length' | 'endDay' | 'endTime') {
+  const blank = page.locator(`#schedule-${question}`)
+  if (await blank.getAttribute('aria-expanded') !== 'true') await blank.click()
+  await expect(blank).toHaveAttribute('aria-expanded', 'true')
+}
+
+export async function typeAnswer(page: Page, question: 'time' | 'length' | 'endTime', text: string) {
+  await ask(page, question)
+  await page.locator('#schedule-typed').fill(text)
+  await page.locator('#schedule-typed').press('Enter')
+}
+
 export async function setDuration(page: Page, id: 'duration' | 'rollback', minutes: number) {
-  await page.locator(`#${id}`).selectOption(String(Math.floor(minutes / 60)))
-  await page.locator(`#${id}-minutes`).selectOption(String(minutes % 60))
+  if (id === 'duration') return typeAnswer(page, 'length', `${minutes}m`)
+  await page.locator('#rollback').click()
+  const popover = page.locator('[data-slot="popover-content"][data-state="open"]')
+  await popover.getByRole('textbox').fill(`${minutes}m`)
+  await page.keyboard.press('Enter')
+  await expect(popover).toHaveCount(0)
+}
+
+/** Pick a day (yyyy-MM-dd), moving forward month by month. */
+export async function pickDay(page: Page, question: 'day' | 'endDay', day: string) {
+  await ask(page, question)
+  const panel = page.locator('#schedule-question')
+  const target = panel.locator(`[data-date="${day}"]`)
+  for (let i = 0; i < 24 && !(await target.count()); i++) await panel.getByRole('button', { name: 'Next month' }).click()
+  await target.click()
+}
+
+/** From the open Schedule step: tomorrow, 20:00 to 22:00. */
+export async function fillSchedule(page: Page) {
+  await page.locator('#schedule-question').getByRole('button', { name: 'Tomorrow', exact: true }).click()
+  await page.locator('#schedule-question').getByRole('button', { name: '20:00', exact: true }).click()
+  await page.locator('#schedule-question').getByRole('button', { name: /^2h/ }).click()
+  await expect(page.locator('.rollback')).toBeVisible()
+}
+
+/** Fill the schedule of a new downtime and return to the details. */
+export async function scheduleTomorrow(page: Page) {
+  const steps = page.getByRole('navigation', { name: 'Steps' })
+  await steps.getByRole('button', { name: /^Schedule/ }).click()
+  await fillSchedule(page)
+  await steps.getByRole('button', { name: /^Details/ }).click()
 }

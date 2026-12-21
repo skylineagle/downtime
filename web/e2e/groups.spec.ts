@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures'
-import { login } from './helpers'
+import { login, scheduleTomorrow } from './helpers'
 
 test('admin can create, edit, delete, and import groups with their members', async ({ page }) => {
   await login(page)
@@ -54,6 +54,7 @@ test('admin can create, edit, delete, and import groups with their members', asy
 
   await page.goto('/downtimes/new')
   await page.locator('#name').fill('Group picker check')
+  await scheduleTomorrow(page)
   // The stepper checks the steps on the way, then opens the people step.
   await page.getByRole('navigation', { name: 'Steps' }).getByRole('button', { name: /^Who needs to know/ }).click()
   await page.getByPlaceholder('Type a name or email…').first().fill('Network Team')

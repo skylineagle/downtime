@@ -50,13 +50,42 @@ export const avatarStyles = `av [.wsum_.person>&]:[grid-area:av] [.wsum_.person>
 export const overlapWarning = `ovl [animation:dt-enter_var(--t-page)_var(--ease-enter)] block [font-style:normal] text-[0.875rem] text-(--acc) mt-[0.1875rem] [&::before]:content-['⚠_']
   [&::before]:text-[0.75rem]`
 
-export const sentencePicker = `sentence-picker min-h-0 border-0 [border-bottom:1px_dashed_var(--blank)] rounded-[0] [background:none]
-  text-(--blank) font-[700] leading-[1.75rem] tabular-nums [transition:background_0.15s,color_0.15s] hover:bg-(--acc-soft) [&:focus-within]:outline-none
-  [&:focus-within]:[box-shadow:none] [&:focus-within]:[border-bottom-style:solid] [&:focus-within]:bg-(--acc-soft)
-  [&:has([aria-invalid=true])]:border-(--danger) [&:has([aria-invalid=true])]:text-(--danger) inline-grid
-  grid-cols-[auto_auto] items-center gap-2.5 [padding-inline:0.4375rem_0.25rem] [vertical-align:baseline]
-  [&_svg]:[grid-area:1_/_2] [&_svg]:pointer-events-none [&:focus-within_input]:opacity-[1]
-  [&.is-empty_input]:opacity-[1] [&:has(select)_svg]:[justify-self:end]`
+export const timeBlank = `blank text-[1.3125rem] font-[600] leading-[1.35] tabular-nums px-1 whitespace-nowrap
+  text-[color-mix(in_srgb,var(--acc)_80%,var(--ink))] [border-bottom:1px_dashed_currentColor] [transition:background_0.15s]
+  hover:bg-(--acc-soft) data-[state=open]:bg-(--acc-soft) data-[state=open]:[border-bottom-style:solid]
+  aria-invalid:text-(--danger)`
+
+export const choiceChip = `min-h-8 px-3 rounded-(--pill) border border-(--line2) bg-(--panel) text-[0.875rem] tabular-nums
+  [transition:background_0.15s,color_0.15s,border-color_0.15s,transform_0.12s_var(--ease-enter)] active:[transform:scale(0.97)]
+  hover:bg-(--soft) aria-pressed:bg-(--ink) aria-pressed:text-(--bg) aria-pressed:border-(--ink)`
+
+export const windowLayout = `win grid grid-cols-[auto_minmax(0,_1fr)_auto] items-center gap-3.5`
+
+export const windowMiddle = `win-mid grid [justify-items:center] gap-[0.4375rem] min-w-0 text-center leading-[1.25] [&_small]:text-(--mute)
+  [&_small]:text-[0.875rem] [&_b]:font-[600]`
+
+export const windowArrow = `win-line relative w-full h-[0.5625rem] [&::before]:content-[''] [&::before]:absolute
+            [&::before]:[inset:0.25rem_0_auto] [&::before]:h-[1px] [&::before]:bg-(--line2) [&::after]:content-['']
+            [&::after]:absolute [&::after]:end-[1px] [&::after]:top-[0.0625rem] [&::after]:w-[0.4375rem]
+            [&::after]:h-[0.4375rem] [&::after]:border-solid [&::after]:border-(--mute) [&::after]:[border-width:1.5px_1.5px_0_0]
+            [&::after]:[transform:rotate(45deg)] [[dir=rtl]_&::after]:[transform:rotate(-135deg)]`
+
+export const windowEnd = `win-end [&:first-child_.cal-page>i]:bg-(--ink) [&:first-child_.cal-page>i]:text-(--bg)
+  [&:first-child_.cal-page>i]:border-(--ink) grid [justify-items:center] gap-2 text-[1.3125rem] font-[600]
+  leading-[1]`
+
+export const calendarDay = `cal-page block w-19 flex-none border border-(--line2) rounded-[0.75rem] overflow-hidden text-center
+  whitespace-nowrap [&>i]:block [&>i]:py-1 [&>i]:px-0 [&>i]:[border-bottom:1px_solid_var(--line)]
+  [&>i]:bg-(--soft) [&>i]:text-(--ink2) [&>i]:text-[0.8125rem] [&>i]:font-[600] [&>i]:[font-style:normal]
+  [&>i]:leading-[1.35] [&>b]:block [&>b]:pt-[0.4375rem] [&>b]:text-[1.8125rem] [&>b]:font-[600] [&>b]:leading-[1]
+  [&>b]:tabular-nums [&>small]:block [&>small]:[padding:0.125rem_0_0.375rem] [&>small]:text-(--mute)
+  [&>small]:text-[0.8125rem] [&>small]:leading-[1.35]
+  [button.no-date_&]:[transition:border-color_0.15s,_background_0.15s]
+  [@media(hover:hover)]:[button.no-date:hover_&]:border-(--mute)
+  [@media(hover:hover)]:[button.no-date:hover_&]:bg-(--soft) [.no-date_&]:w-14 [.no-date_&]:[border-style:dashed]
+  [.no-date_&>i]:h-3.5 [.no-date_&>i]:p-0 [.no-date_&>i]:[border-bottom-style:dashed]
+  [.no-date_&>i]:[background:none] [.no-date_&>b]:[padding:0.375rem_0_0.4375rem] [.no-date_&>b]:text-[1.375rem]
+  [.no-date_&>b]:text-(--mute)`
 
 export const listRow = `row [.rows>li>&]:grid [.rows>li>&]:grid-cols-[1fr_auto] [.rows>li>&]:[gap:0.25rem_1.25rem]
   [.rows>li>&]:items-center [.rows>li>&]:py-3.5 [.rows>li>&]:px-1

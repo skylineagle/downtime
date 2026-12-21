@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { closePage, extraPage, test, expect, type Page } from './fixtures'
-import { authHeaders, login, mail, setDuration } from './helpers'
+import { authHeaders, fillSchedule, login, mail, scheduleTomorrow, setDuration } from './helpers'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const records = (collection: string) => '/api/collections/' + collection + '/records'
@@ -162,6 +162,7 @@ test('planner suggests the historical group for the chosen system and adds its m
   await page.goto('/downtimes/new')
   await page.locator('#name').fill('Future release ' + suffix)
   await button(page, 'Next').click()
+  await fillSchedule(page)
   await button(page, 'Next').click()
   await page.locator('.sysrow button.field').first().click()
   await page.getByPlaceholder('Search or type a new one…').fill(system)
@@ -199,6 +200,7 @@ test('email approver adds a decline reason that remains visible to the approver 
   await page.goto('/downtimes/new')
   await page.locator('#name').fill(name)
   await button(page, 'Next').click()
+  await fillSchedule(page)
   await button(page, 'Next').click()
   await page.locator('.sysrow button.field').first().click()
   await page.getByPlaceholder('Search or type a new one…').fill('Billing')
@@ -302,6 +304,7 @@ test('changing Schedule refreshes overlap warnings while the systems are out of 
   })
   await page.goto('/downtimes/new')
   await page.locator('#name').fill('Shorter window')
+  await scheduleTomorrow(page)
   await page.getByRole('navigation', { name: 'Steps' }).getByRole('button', { name: /^What's affected/ }).click()
   await page.locator('.sysrow button.field').first().click()
   await page.getByPlaceholder('Search or type a new one…').fill(system)

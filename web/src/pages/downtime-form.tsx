@@ -6,6 +6,7 @@ import { Collapse } from '@/components/ui/collapse'
 import { FieldError } from '@/components/ui/field-error'
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from '@yusufceng1z/ding-react'
+import { addDays, addMinutes } from 'date-fns'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
@@ -13,7 +14,6 @@ import { AttachmentField } from '@/components/attachments/attachment-field'
 import { FileGrid } from '@/components/attachments/file-grid'
 import { FileTile } from '@/components/attachments/file-tile'
 import { Av, LoadError, Num, SevDot, Skel } from '@/components/bits'
-import { DurationPicker } from '@/components/duration-picker'
 import { EditGate } from '@/components/edit-gate'
 import { Icon } from '@/components/icons'
 import { Facts, GroupedPeople, InformedChips, Prose, SystemsList, WhenLine } from '@/components/downtime-view'
@@ -21,12 +21,13 @@ import {
   ensureUsers, PeopleChips, PeopleList, PeopleSheet, personFromUser, SystemCombo, TagInput, type CatalogItem, type PickedPerson,
 } from '@/components/pickers'
 import { ReviewerPicker } from '@/components/reviewer-picker'
-import { SentencePicker } from '@/components/sentence-picker'
+import { SchedulePicker } from '@/components/schedule-picker'
 import { useCanCreate } from '@/hooks/use-can-create'
 import { useChangeDirection } from '@/hooks/use-change-direction'
 import { uploadAttachment, useAttachments } from '@/lib/attachment-queries'
 import { savedFile, type AttachmentFile } from '@/lib/attachments'
 import { useNow } from '@/hooks/use-now'
+import { useSchedule, type ScheduleWindow } from '@/hooks/use-schedule'
 import { isAdmin, useUser } from '@/lib/auth'
 import { easeEnter } from '@/lib/motion'
 import { shake } from '@/lib/shake'
@@ -38,6 +39,7 @@ import {
   fetchGroupSuggestions, fetchOverlaps, requestReview, useAction, useDowntime, useGroups, useSeverities, useTags, useTargets, useUsers,
 } from '@/lib/queries'
 import { canEdit, isReviewing } from '@/lib/requests'
+import { atClock, clockOf, minutesBetween } from '@/lib/schedule'
 import { normalizeEmail } from '@/lib/utils'
 
 const stepSummary = `wsum [&_.sec-h]:mb-1.5 [&_.pm]:contents [&_.pm>b]:[grid-area:name] [&_.pm>small]:[grid-area:sub]
@@ -73,11 +75,13 @@ async function upsertByName(collection: 'targets' | 'tags', names: string[], kno
   return ids
 }
 
-function nextEvening() {
-  const d = new Date()
-  d.setDate(d.getDate() + 1)
-  d.setHours(20, 0, 0, 0)
-  return d
+/** An edit keeps its window. A copy gets the same hours tomorrow. */
+function initialWindow({ start, end }: Downtime, copied: boolean): ScheduleWindow | null {
+  if (!start || !end) return null
+  const window = { start: new Date(start), end: new Date(end) }
+  if (!copied) return window
+  const tomorrow = atClock(addDays(new Date(), 1), clockOf(window.start))
+  return { start: tomorrow, end: addMinutes(tomorrow, minutesBetween(window.start, window.end)) }
 }
 
 export default function DowntimeFormPage() {
@@ -142,29 +146,9 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
     const u = existing && !(requester && copyId) ? existing.expand?.contact ?? existing.expand?.creator : me
     return u ? personFromUser(u) : null
   })
-  const [initialStart] = useState<Date>(() => {
-    if (existing?.start && !copyId) return new Date(existing.start)
-    const s = nextEvening()
-    if (existing?.start) s.setHours(new Date(existing.start).getHours(), new Date(existing.start).getMinutes())
-    return s
-  })
-  const [day, setDay] = useState(() => f.date(initialStart, 'yyyy-MM-dd'))
-  const [time, setTime] = useState(() => f.hm(initialStart))
-  const [minutes, setMinutes] = useState(() => {
-    if (!existing?.start || !existing.end) return 120
-    return Math.max(0, Math.round((Date.parse(existing.end) - Date.parse(existing.start)) / 60000))
-  })
-  const localStart = new Date(`${day}T${time}`)
-  // A local time in a daylight-saving gap is silently shifted forward by Date.
-  const timesTyped = Number.isFinite(localStart.getTime()) && f.hm(localStart) === time && f.date(localStart, 'yyyy-MM-dd') === day
-  // Keep the original instant on unrelated edits, including repeated times when DST ends.
-  const sameStart = day === f.date(initialStart, 'yyyy-MM-dd') && time === f.hm(initialStart)
-  const start = timesTyped && !sameStart ? localStart : initialStart
-  const finish = new Date(start.getTime() + minutes * 60000)
-  const validLength = minutes > 0 && Number.isFinite(finish.getTime()) && finish.getFullYear() <= 9999
-  const originalEnd = existing?.end && !copyId && sameStart ? new Date(existing.end) : null
-  const keepEnd = originalEnd && Math.round((originalEnd.getTime() - start.getTime()) / 60000) === minutes
-  const end = keepEnd ? originalEnd : validLength ? finish : start
+  const schedule = useSchedule(existing ? initialWindow(existing, !!copyId) : null)
+  const { start, end } = schedule
+  const startPassed = useNow(start?.toISOString()) >= (start?.getTime() ?? Infinity)
   const [rows, setRows] = useState<AffectedRow[]>(() => initialRows(existing, copyId, defaultSeverity))
   const [tagNames, setTagNames] = useState<string[]>(() => existing?.expand?.tags?.map((tg) => tg.name) ?? [])
   const [approvers, setApprovers] = useState<PickedPerson[]>(() => pickPeople(existing, 'approve'))
@@ -194,11 +178,11 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   const targetOf = (r: AffectedRow) => byName.get(r.target.trim().toLowerCase())
   const targetIds = rows.map(targetOf).filter(Boolean) as string[]
   const tKey = targetIds.join(',')
-  const startIso = start.toISOString()
-  const endIso = end.toISOString()
+  const startIso = start?.toISOString() ?? ''
+  const endIso = end?.toISOString() ?? ''
   const overlapCheck = useQuery({
     queryKey: ['overlaps', 'form', tKey, startIso, endIso, id ?? ''],
-    enabled: targetIds.length > 0 && timesTyped && end > start,
+    enabled: targetIds.length > 0 && !!start && !!end,
     queryFn: () => fetchOverlaps(targetIds, startIso, endIso, id ?? ''),
   })
   const overlaps = overlapCheck.data ?? []
@@ -223,13 +207,11 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   const inList = (list: PickedPerson[], gName: string, members: { email: string }[]) =>
     members.length > 0 && members.every((m) => list.some((p) => normalizeEmail(p.email) === normalizeEmail(m.email))) || list.some((p) => p.group === gName)
 
-  const startPassed = useNow(start.toISOString()) >= start.getTime()
   const filled = rows.filter((r) => r.target.trim())
   const needsTarget = (row: AffectedRow) => !!row.note.trim() && !row.target.trim()
   const errors = {
     name: !name.trim() ? t('form.needName') : '',
-    times: !timesTyped ? t('form.enterStart') : !validLength ? t('form.enterLength')
-      : startPassed && (requester || reviewing) ? t('req.needFutureStart') : '',
+    times: schedule.missing ? t('form.askEnd') : startPassed && (requester || reviewing) ? t('req.needFutureStart') : '',
     systems: rows.some(needsTarget) ? t('form.needTarget') : filled.some((r) => !r.severity) ? t('form.needSeverity') : '',
   }
   const isDraft = !editing || existing?.status === 'draft'
@@ -267,6 +249,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   const fail = (s: Step) => {
     transition({ step: s, kind: 'error' })
     setTried((cur) => new Set(cur).add(s))
+    if (s === SCHEDULE) schedule.refuse()
   }
   const stepTitle = (s: Step) => t(STEP_KEYS[s]).replace(/^\d+\.\s*/, '')
 
@@ -298,12 +281,18 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   const nextOf = (c: Step) => STEPS.find((k) => k > c && !done.has(k)) ?? STEPS.find((k) => k !== c && !done.has(k))
   function next() {
     if (current === null) return
+    if (current === SCHEDULE && schedule.goForward()) return
     const c = current
     if (!valid(c)) return fail(c)
     const k = nextOf(c)
     transition({ step: k ?? c, kind: 'heading' })
     setDone((cur) => new Set(cur).add(c))
     setCurrent(k ?? null)
+  }
+
+  function previous() {
+    if (!current || (current === SCHEDULE && schedule.goBack())) return
+    go((current - 1) as Step)
   }
 
   async function save(asDraft: boolean) {
@@ -321,6 +310,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
       setReviewerMissing(true)
       return shake(formRef.current?.querySelector<HTMLElement>('#reviewer'))
     }
+    if (!start || !end) return
     // Keep fast saves quiet. For slower operations show completed stages, not a timer.
     let progress = 0
     let notification: ReturnType<typeof toast.loading> | undefined
@@ -427,17 +417,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   const err = (k: keyof typeof errors, s: Step, idAttr: string) => triedOn(s) && errors[k] ? <FieldError id={idAttr}>{errors[k]}</FieldError> : null
   const title = t(requester ? (editing ? 'req.edit' : 'nav.request') : editing ? 'form.editTitle' : copyId ? 'form.copyTitle' : 'form.newTitle')
   const back = editing ? `/downtimes/${id}` : copyId ? `/downtimes/${copyId}` : '/'
-  const typedDay = new Date(`${day}T00:00`)
-  const scheduleTime = (date: Date) => f.date(date, 'EEE d MMM, HH:mm')
-  const rollbackStart = scheduleTime(new Date(end.getTime() - rollback * 60000))
-  const scheduleField = (label: string, invalid: boolean) => ({
-    'aria-label': label,
-    'aria-invalid': invalid,
-    'aria-describedby': invalid ? 'time-error' : undefined,
-    dir: 'ltr',
-  })
   const nameBad = triedOn(0) && !!errors.name
-  const timesBad = !!errors.times
   const requestLine = !reviewer ? t('req.summaryPick')
     : total ? tn('req.summary', total, { name: firstName(reviewer.name) }) : t('req.summaryNobody', { name: firstName(reviewer.name) })
   const peopleLine = requester ? requestLine : editing && existing?.status !== 'draft' ? t('form.summaryEdit')
@@ -489,42 +469,8 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   )
 
   const editSchedule = (
-    <div className="schedule-sentence [--blank:color-mix(in_srgb,_var(--acc)_80%,_var(--ink))] grid gap-5 text-[1.25rem]
-      leading-[3.125rem] [&_p]:m-0 [&_p>span]:whitespace-nowrap [&_.sentence-picker_input]:[grid-area:1_/_1_/_2_/_3]
-      [&_.sentence-picker_input]:w-full [&_.sentence-picker_input]:min-h-0 [&_.sentence-picker_input]:p-0
-      [&_.sentence-picker_input]:border-0 [&_.sentence-picker_input]:rounded-[0]
-      [&_.sentence-picker_input]:[box-shadow:none] [&_.sentence-picker_input]:[background:none]
-      [&_.sentence-picker_input]:[color:inherit] [&_.sentence-picker_input]:font-[700]
-      [&_.sentence-picker_input]:leading-[1.75rem] [&_.sentence-picker_input]:tabular-nums
-      [&_.sentence-picker_input]:opacity-[0] [&_.sentence-picker_input]:cursor-pointer
-      [&_.sentence-picker_input::-webkit-calendar-picker-indicator]:hidden [&_select]:[grid-area:1_/_1_/_2_/_3]
-      [&_select]:w-auto [&_select]:min-h-0 [&_select]:p-0 [&_select]:pe-5.5 [&_select]:border-0 [&_select]:rounded-[0]
-      [&_select]:[background:none] [&_select]:[color:inherit] [&_select]:font-[700] [&_select]:leading-[1.75rem]
-      [&_select]:tabular-nums [&_select]:[field-sizing:content] [&_select]:cursor-pointer
-      [&_select:focus]:outline-none [&_select:focus]:[box-shadow:none] [&_option]:text-(--ink) [&_option]:bg-(--panel)
-      [&_.ferr]:text-[0.9375rem] [&_.ferr]:leading-[1.5] [@media(max-height:45em)]:gap-2.5
-      [@media(max-height:45em)]:leading-[2.5rem]">
-      <p>
-        <span>{t('form.onDay')} <SentencePicker id="starts" type="date" value={day} max="9999-12-31"
-          text={Number.isFinite(typedDay.getTime()) ? f.date(typedDay, 'EEE d MMM') : ''}
-          {...scheduleField(t('form.startDate'), !day)} onChange={(e) => setDay(e.target.value)} /></span>{' '}
-        <span>{t('form.atTime')} <SentencePicker id="start-time" type="time" value={time} text={time}
-          {...scheduleField(t('form.startTime'), !time || (!!day && !timesTyped))} onChange={(e) => setTime(e.target.value)} />{t('form.scheduleFor').slice(0, 1)}</span>
-        {t('form.scheduleFor').slice(1)}{' '}
-        <span><DurationPicker id="duration" label={t('form.duration')} minutes={minutes} onChange={setMinutes}
-          invalid={!validLength} describedBy={validLength ? undefined : 'time-error'} />.</span>{' '}
-        {t('form.rollbackTimeWillBe')}{' '}
-        <span><DurationPicker id="rollback" label={t('form.rollback')} minutes={rollback} onChange={setRollback} />.</span>
-      </p>
-      {timesBad ? <FieldError id="time-error">{errors.times}</FieldError> : (
-        <div className="schedule-result grid gap-[0.1875rem] py-3.5 px-[0.8125rem] rounded-(--r) bg-(--soft) text-[0.9375rem]
-          leading-[1.5] [&_strong]:font-[700] [&_strong]:text-(--acc) num" aria-live="polite">
-          <span><bdi>{scheduleTime(start)}</bdi> <span className="flip [[dir=rtl]_&]:inline-block [[dir=rtl]_&]:[transform:scaleX(-1)]">→</span> <bdi>{scheduleTime(end)}</bdi></span>
-          <span>{t('form.totalLength', { len: f.duration(minutes) })}{rollback > 0 && rollback < minutes && <> · {t('form.workLength', { len: f.duration(minutes - rollback) })}</>}</span>
-          {rollback > 0 && <strong>{rollback > minutes ? t('form.rollbackTooLong') : t('form.startRollbackBy', { time: rollbackStart })}</strong>}
-        </div>
-      )}
-    </div>
+    <SchedulePicker schedule={schedule} rollback={rollback} onRollback={setRollback}
+      passed={startPassed && !(editing && schedule.isUnchanged)} error={schedule.missing ? '' : errors.times} excluded={[id, ...overlaps.map((o) => o.id)]} />
   )
 
   // Finished steps are drawn with the downtime page's own pieces, so the summary is what the page will show.
@@ -540,7 +486,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
 
   const viewSchedule = (
     <div className={stepSummary}>
-      <WhenLine start={start} end={end} rollback={rollback} />
+      <WhenLine start={end ? start ?? undefined : undefined} end={end ?? undefined} rollback={rollback} />
     </div>
   )
 
@@ -710,7 +656,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   const first = filled[0]?.target.trim()
   const brief: Record<Step, ReactNode> = {
     0: <bdi>{name.trim()}</bdi>,
-    1: <>{f.day(start)} · <Num>{f.hm(start)}–{f.hm(end)}</Num></>,
+    1: start && end && <>{f.day(start)} · <Num>{f.hm(start)}–{f.hm(end)}</Num></>,
     2: first ? <><bdi>{first}</bdi>{filled.length > 1 && <Num> +{filled.length - 1}</Num>}</> : t('form.noSystems'),
     3: total ? tn('common.people', total) : t('form.noPeople'),
   }
@@ -721,7 +667,6 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
       [.woverview_&_h2]:[font:600_0.9375rem/1.4_var(--sans)] [.woverview_&_h2]:text-(--mute)
       [@media(max-width:47.5em)]:[&_h2]:text-[1.0625rem]">
       <h2 id={`step-h-${s}`} tabIndex={-1}>{stepTitle(s)}</h2>
-      {!view && s === 1 && Number.isFinite(typedDay.getTime()) && <span className="text-[0.875rem] font-[600] text-mute">{f.date(typedDay, 'LLLL yyyy')}</span>}
       {view && (
         <button type="button" className={`${textButton} sm`} aria-label={t('form.editStepLabel', { step: stepTitle(s) })} onClick={() => go(s)}>
           {t('form.editStep')}
@@ -801,7 +746,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
               {showFoot && isDraft && (
                 <Button type="button" busy={saving === 'draft'} disabled={!!saving} onClick={() => save(true)}>{t(reviewing ? 'form.submitEdit' : requester ? 'req.saveDraft' : 'form.saveDraft')}</Button>
               )}
-              {current !== null && current > 0 && <Button type="button" variant="ghost" onClick={() => go((current - 1) as Step)}>{t('form.prev')}</Button>}
+              {current !== null && current > 0 && <Button type="button" variant="ghost" onClick={previous}>{t('form.prev')}</Button>}
               {showFoot && <Button asChild variant="ghost" className="wcancel [@media(max-width:47.5em)]:[.formfoot_&]:hidden"><Link to={back}>{t('common.cancel')}</Link></Button>}
             </div>
           </footer>
@@ -818,6 +763,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
 
 type Step = 0 | 1 | 2 | 3
 const STEPS: Step[] = [0, 1, 2, 3]
+const SCHEDULE: Step = 1
 const STEP_KEYS = ['form.s1', 'form.s2', 'form.s3', 'form.s4'] as const
 
 /**

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from './fixtures'
-import { login } from './helpers'
+import { fillSchedule, login } from './helpers'
 
 const shot = async (page: Page, name: string) => {
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/form-${name}.png` })
@@ -56,6 +56,10 @@ test('every planner step and its buttons fit the screen', async ({ page }) => {
   }
   await check(0)
   await button(page, 'Next').click()
+  const calendarCells = page.locator('#schedule-question .grid > *')
+  while (await calendarCells.count() <= 7 + 5 * 7) await button(page, 'Next month').click()
+  await check(1)
+  await fillSchedule(page)
   await check(1)
   await button(page, 'Next').click()
   await page.locator('.sysrow button.field').click()

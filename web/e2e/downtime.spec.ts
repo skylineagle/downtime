@@ -1,5 +1,5 @@
 import { closePage, extraPage, test, expect, type Page } from './fixtures'
-import { authHeaders, frontCard, login, mail, setAppPassword, signIn, setDuration } from './helpers'
+import { authHeaders, frontCard, login, mail, setAppPassword, signIn, pickDay, scheduleTomorrow, setDuration, typeAnswer } from './helpers'
 
 function approvalPath(html: string) {
   const path = html.match(/\/approve\/[a-zA-Z0-9]+/)?.[0]
@@ -24,6 +24,7 @@ async function planAnother(page: Page, name: string) {
   await page.locator('#name').fill(name)
   await page.locator('#purpose').fill('Move the gateway to the new release')
   await page.locator('#meaning').fill('Checkout is read-only for ten minutes')
+  await scheduleTomorrow(page)
 }
 async function system(page: Page, value: string, index = 0) {
   await step(page, "What's affected")
@@ -80,9 +81,9 @@ async function more(page: Page, name: string) {
 test('draft, edit, publish, find by tag, calendar, duplicate and delete', async ({ page }) => {
   const name = 'Gateway refresh'
   await plan(page, name)
-  await page.locator('#name').press('Enter')
+  await step(page, 'Schedule')
   await setDuration(page, 'rollback', 45)
-  await expect(page.getByText(/Start rollback by .*\d{2}:\d{2}/)).toBeVisible()
+  await expect(page.getByText(/start by \d{2}:\d{2}/)).toBeVisible()
   await categorize(page, 'Gateway API', 'nightly')
   await page.getByPlaceholder(/Note \(optional/).fill('Failover active')
   // Finished steps show their answer in the stepper.
@@ -109,8 +110,8 @@ test('draft, edit, publish, find by tag, calendar, duplicate and delete', async 
   await step(page, 'Who needs to know')
   await expect(page.getByPlaceholder('Type a name or email…').first()).toBeVisible()
   await step(page, 'Schedule')
-  await expect(page.getByLabel('Start time')).toBeVisible()
-  await expect(page.getByLabel('Duration, hours')).toBeVisible()
+  await expect(page.locator('#schedule-time')).toBeVisible()
+  await expect(page.locator('#schedule-endTime')).toBeVisible()
   await step(page, 'Details')
   await page.locator('#name').fill(name + ' revised')
   await save(page, true)
@@ -135,7 +136,7 @@ test('draft, edit, publish, find by tag, calendar, duplicate and delete', async 
   await expect(page.getByText('nightly', { exact: true })).toBeVisible()
   await page.locator('#name').fill('Disposable duplicate')
   await step(page, 'Schedule')
-  await expect(page.getByLabel('Rollback time, minutes')).toHaveValue('45')
+  await expect(page.locator('.rollback').getByRole('button', { name: '45m' })).toHaveAttribute('aria-pressed', 'true')
   await step(page, "What's affected")
   await expect(page.getByPlaceholder(/Note \(optional/)).toHaveValue('Failover active')
   await save(page, true)
@@ -332,6 +333,7 @@ test('scheduler starts approved work, finishes it and holds unapproved work for 
   await expect(page.getByText('Finished', { exact: true }).first()).toBeVisible()
   await page.goto('/downtimes/new')
   await page.locator('#name').fill('Missing signoff')
+  await scheduleTomorrow(page)
   await pick(page, 'Dana Levi')
   await save(page)
   await shift(30)
@@ -465,21 +467,17 @@ test('dashboard filters a published plan by system and tag and remembers dark mo
   await expect(page.locator('html')).toHaveClass(/dark/)
 })
 
-test('invalid duration blocks sending and an overnight window ends tomorrow', async ({ page }) => {
+test('an impossible end is refused and an overnight window ends tomorrow', async ({ page }) => {
   await plan(page, 'Overnight maintenance')
-  await button(page, 'Next').click()
-  const duration = page.locator('#duration')
-  await setDuration(page, 'duration', 0)
-  await expect(page.getByText('Choose a duration longer than zero.')).toBeVisible()
-  await expect(duration).toHaveAttribute('aria-invalid', 'true')
-  await button(page, 'Next').click()
-  await expect(page.getByText('Fix the highlighted fields to continue.')).toBeVisible()
-  await expect(duration).toBeFocused()
-  await expect(page).toHaveURL('/downtimes/new')
-  await page.locator('#start-time').fill('22:00')
-  await setDuration(page, 'duration', 480)
-  await expect(page.locator('.schedule-result')).toContainText('06:00')
-  await expect(page.locator('.schedule-result')).toContainText('8h total')
+  await step(page, 'Schedule')
+  for (const typed of ['0m', 'later', '25:00']) {
+    await typeAnswer(page, 'length', typed)
+    await expect(page.getByText('Enter a length like 20m or 1h 30m.')).toBeVisible()
+    await expect(page.locator('#schedule-endTime')).toContainText('22:00')
+  }
+  await typeAnswer(page, 'time', '22:00')
+  await typeAnswer(page, 'length', '8h')
+  await expect(page.locator('#schedule-endTime')).toContainText('06:00')
   await save(page, true)
   await expect(page.getByText(/This is a draft/)).toBeVisible()
   await expect(page.locator('.win')).toContainText(/22:00.*8h.*06:00/)
@@ -581,28 +579,98 @@ test('a note without a system focuses the system field, and a decline surfaces o
   await expect(page.getByRole('heading', { name: / declined$/ })).toBeVisible()
 })
 
-test('time adjustments keep the chosen duration and flag a cleared time', async ({ page }) => {
+test('time adjustments keep the chosen duration, and the end can move by day', async ({ page }) => {
   await plan(page, 'Schedule adjustments')
-  await button(page, 'Next').click()
-  const start = page.locator('#start-time')
-  const result = page.locator('.schedule-result')
-  await page.locator('#starts').fill('2030-12-31')
-  await start.fill('23:45')
+  await step(page, 'Schedule')
+  const year = new Date().getFullYear() + 1
+  const end = page.locator('#schedule-endTime')
+  const endDay = page.locator('#schedule-endDay')
+  const length = page.locator('#schedule-length')
+  const rollback = page.locator('.rollback')
+  await pickDay(page, 'day', `${year}-12-31`)
+  await typeAnswer(page, 'time', '23:45')
   await setDuration(page, 'duration', 30)
-  await expect(result).toContainText('1 Jan, 00:15')
+  await expect(end).toContainText('00:15')
+  await expect(endDay).toContainText('Jan')
   await setDuration(page, 'rollback', 20)
-  await expect(result).toContainText('31 Dec, 23:55')
-  await expect(result).toContainText('30m total · 10m work')
+  await expect(rollback).toContainText('start by 23:55')
   await setDuration(page, 'rollback', 45)
-  await expect(result).toContainText('The rollback takes longer than the downtime window.')
-  await setDuration(page, 'rollback', 0)
-  await start.fill('20:00')
-  await expect(result).toContainText('31 Dec, 20:30')
-  await start.clear()
-  await expect(start).toHaveAttribute('aria-invalid', 'true')
-  await start.fill('20:00')
-  await expect(start).not.toHaveAttribute('aria-invalid', 'true')
-  await expect(result).toContainText('31 Dec, 20:30')
+  await expect(rollback).toContainText('The rollback takes longer than the downtime window.')
+  await rollback.getByRole('button', { name: 'None' }).click()
+  await typeAnswer(page, 'time', '20:00')
+  await expect(end).toContainText('20:30')
+  await expect(endDay).toContainText('Dec')
+  await expect(length).toContainText('30m')
+  await pickDay(page, 'endDay', `${year + 1}-01-02`)
+  await expect(length).toContainText('48h 30m')
+  await typeAnswer(page, 'endTime', '06:00')
+  await expect(length).toContainText('34h')
+})
+
+test('the schedule asks one question at a time, and Back returns through them', async ({ page }) => {
+  await login(page)
+  await page.goto('/downtimes/new')
+  await page.locator('#name').fill('Guided window')
+  await button(page, 'Next').click()
+  const panel = page.locator('#schedule-question')
+  const asks = (text: string) => expect(panel.getByRole('heading')).toHaveText(text)
+  const asked = (question: string) => expect(page.locator(`#schedule-${question}`)).toHaveAttribute('aria-expanded', 'true')
+  await asks('Which day does it start?')
+  await button(page, 'Next').click()
+  await expect(panel.getByText('Choose the day it starts.')).toBeVisible()
+  await expect(page.locator('#schedule-day')).toBeFocused()
+  await panel.getByRole('button', { name: 'Tomorrow', exact: true }).click()
+  await asks('What time does it start?')
+  // Next accepts a typed answer that wasn't confirmed with Enter.
+  await page.locator('#schedule-typed').fill('22:00')
+  await button(page, 'Next').click()
+  await asks('When does it end?')
+  await expect(page.locator('#schedule-time')).toContainText('22:00')
+  await button(page, 'Set the end date').click()
+  await asked('endDay')
+  const after = new Date()
+  after.setDate(after.getDate() + 2)
+  await pickDay(page, 'endDay', `${after.getFullYear()}-${String(after.getMonth() + 1).padStart(2, '0')}-${String(after.getDate()).padStart(2, '0')}`)
+  await asked('endTime')
+  await panel.getByRole('button', { name: '06:00', exact: true }).click()
+  await expect(page.locator('#schedule-length')).toContainText('8h')
+  await expect(panel).toHaveCount(0)
+  for (const question of ['endTime', 'endDay', 'time', 'day']) {
+    await button(page, 'Back').click()
+    await asked(question)
+  }
+  await button(page, 'Back').click()
+  await expect(page.locator('#name')).toHaveValue('Guided window')
+  // Nothing was lost, so the schedule returns as it was left.
+  await step(page, 'Schedule')
+  await expect(panel).toHaveCount(0)
+  await expect(page.locator('#schedule-length')).toContainText('8h')
+  await button(page, 'Next').click()
+  await expect(page.locator('.sysrow')).toBeVisible()
+})
+
+test('the schedule step names what else is planned that day and flags a start that has passed', async ({ page }) => {
+  await plan(page, 'Crowded day')
+  const day = new Date()
+  day.setDate(day.getDate() + 40)
+  const at = (hour: number) => new Date(new Date(day).setHours(hour, 0, 0, 0)).toISOString()
+  const headers = await authHeaders(page)
+  for (const [name, start, end, status] of [['Evening swap', 21, 23, 'pending'], ['Morning renewal', 8, 9, 'pending'], ['Unsent idea', 20, 22, 'draft']] as const) {
+    const made = await page.request.post('/api/collections/downtimes/records', { headers, data: { name, start: at(start), end: at(end), status } })
+    expect(made.ok(), await made.text()).toBe(true)
+  }
+  await step(page, 'Schedule')
+  const iso = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`
+  await pickDay(page, 'day', iso)
+  const notes = page.locator('.schedule-notes')
+  await expect(notes).toContainText('“Evening swap” runs at the same time, 21:00–23:00.')
+  await expect(notes).toContainText('Also that day: “Morning renewal”, 08:00–09:00.')
+  await expect(notes).not.toContainText('Unsent idea')
+  await page.locator('#schedule-day').click()
+  await expect(page.locator(`#schedule-question [data-date="${iso}"]`)).toHaveAttribute('data-busy', 'true')
+  await page.getByRole('button', { name: 'Today', exact: true }).click()
+  await typeAnswer(page, 'time', '00:00')
+  await expect(notes).toContainText('This start has already passed.')
 })
 
 test('slow saves show progress and recover and recover from an error without losing input', async ({ page }) => {
@@ -655,6 +723,7 @@ for (const method of ['search', 'paste'] as const) {
     const name = `Outlook group by ${method} ${Date.now()}`
     await page.goto('/downtimes/new')
     await page.locator('#name').fill(name)
+    await scheduleTomorrow(page)
     await system(page, `System for ${name}`)
     await step(page, 'Who needs to know')
     if (method === 'paste') await paste(page, 'IT-Infra-Managers@corp.local')

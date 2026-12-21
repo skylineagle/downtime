@@ -161,6 +161,7 @@
   }
 }
 @keyframes dt-draw { from { opacity: 0; stroke-dashoffset: 1; } 20% { opacity: 1; } }
+@keyframes dt-line { from { transform: scaleX(0); } }
 @keyframes dt-arrive { from { opacity: 0; height: 0; } }
 @keyframes dt-flash { from { background-color: var(--acc-soft); } }
 
@@ -176,6 +177,7 @@
   @keyframes wopen { from { opacity: 0; } }
   @keyframes dt-travel { from { opacity: var(--travel-from, 0); } }
   @keyframes dt-draw { from { opacity: 0; } }
+  @keyframes dt-line { from { opacity: 0; } }
   @keyframes dt-arrive { from { opacity: 0; } }
   @keyframes dt-breathe { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
   *, *::before, *::after {

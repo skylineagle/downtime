@@ -186,6 +186,22 @@ export async function fetchOverlaps(targets: string[], start: string, end: strin
   return rows.sort((a, b) => a.start.localeCompare(b.start))
 }
 
+export type PlannedWindow = Pick<Downtime, 'id' | 'name' | 'start' | 'end'>
+
+/** Downtimes still planned to run at some point between two moments. */
+export const usePlannedWindows = (from: Date, to: Date) =>
+  useQuery({
+    queryKey: ['downtimes', 'planned', from.toISOString(), to.toISOString()],
+    queryFn: () => pb.collection('downtimes').getFullList<PlannedWindow>({
+      filter: pb.filter(
+        "start < {:to} && end > {:from} && status != 'cancelled' && status != 'draft' && status != 'finished' && status != 'postponed'",
+        { from, to },
+      ),
+      sort: 'start',
+      fields: 'id,name,start,end',
+    }),
+  })
+
 export interface GroupSuggestion {
   groupId: string
   name: string
