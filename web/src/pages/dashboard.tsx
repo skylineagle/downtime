@@ -9,13 +9,15 @@ import { LoadError, SearchIcon, Skel, StatusPill } from '@/components/bits'
 import { When } from '@/components/downtime-view'
 import { NeedsYou } from '@/components/needs-you'
 import { useNow } from '@/hooks/use-now'
+import { useCanCreate } from '@/hooks/use-can-create'
 import { isAdmin, useUser } from '@/lib/auth'
 import { useFormat, useI18n } from '@/lib/i18n'
 import { firstName } from '@/lib/names'
 import { affected, approvers, type Downtime } from '@/lib/pb'
 import { useDowntimes } from '@/lib/queries'
+import { isRequester, isReviewing, isSentBack } from '@/lib/requests'
 
-type TabKey = 'upcoming' | 'started' | 'past' | 'drafts' | 'all'
+type TabKey = 'requests' | 'upcoming' | 'started' | 'past' | 'drafts' | 'all'
 
 function inTab(d: Downtime, tab: TabKey, now: number) {
   const end = d.end ? new Date(d.end).getTime() : Infinity
@@ -26,6 +28,8 @@ function inTab(d: Downtime, tab: TabKey, now: number) {
       return d.status === 'started'
     case 'past':
       return d.status === 'finished' || d.status === 'cancelled' || (d.status !== 'draft' && end <= now && d.status !== 'attention')
+    case 'requests':
+      return isReviewing(d)
     case 'drafts':
       return d.status === 'draft'
     default:
@@ -52,6 +56,7 @@ export default function DashboardPage() {
   const [q, setQ] = useState('')
   const listRef = useRef<HTMLDivElement>(null)
   const admin = isAdmin(user)
+  const { canCreate } = useCanCreate()
   const now = useNow(...data.map((d) => d.end))
 
   const count = (s: Downtime['status']) => data.filter((d) => d.status === s).length
@@ -71,6 +76,7 @@ export default function DashboardPage() {
   const searching = !!q.trim()
   const list = data
     .filter((d) => searching || inTab(d, tab, now))
+    .filter((d) => searching || tab !== 'drafts' || (admin ? !isReviewing(d) : isRequester(d, user)))
     .filter((d) => !system || affected(d).some((a) => a.target === system))
     .filter((d) => !tag || d.tags.includes(tag))
     .filter((d) => {
@@ -81,11 +87,17 @@ export default function DashboardPage() {
     })
     .sort((a, b) => (tab === 'past' && !searching ? startTime(b) - startTime(a) : startTime(a) - startTime(b)))
 
-  const side = user?.role !== 'viewer' || data.some((d) => approvers(d).some((p) => p.user === user.id))
+  const side = user?.role !== 'viewer' || data.some((d) =>
+    approvers(d).some((p) => p.user === user.id) || (isSentBack(d) && isRequester(d, user)))
   const hour = new Date().getHours()
   const first = firstName(user?.name)
   const greeting = t(hour < 12 ? 'dash.morning' : hour < 18 ? 'dash.afternoon' : 'dash.evening', { name: first })
-  const tabs: TabKey[] = admin ? ['upcoming', 'started', 'past', 'drafts', 'all'] : ['upcoming', 'started', 'past', 'all']
+  const openRequests = admin ? data.filter(isReviewing).length : 0
+  const showRequests = openRequests > 0 || tab === 'requests'
+  const showDrafts = admin || tab === 'drafts' || data.some((d) => d.status === 'draft' && isRequester(d, user))
+  const tabs: TabKey[] = [
+    ...(showRequests ? ['requests' as const] : []), 'upcoming', 'started', 'past', ...(showDrafts ? ['drafts' as const] : []), 'all',
+  ]
 
   const showStat = (k: 'started' | 'attention' | 'pending') => {
     setQ('')
@@ -96,7 +108,7 @@ export default function DashboardPage() {
   let empty
   if (searching) empty = <><p>{t('x.noMatch', { q: q.trim() })}</p><button className={textButton} onClick={() => setQ('')}>{t('x.clearSearch')}</button></>
   else if (system || tag) empty = <><p>{t('dash.empty')}</p><button className={textButton} onClick={() => { setSystem(''); setTag('') }}>{t('x.clearFilters')}</button></>
-  else empty = <><p>{t(`x.empty.${tab}`)}</p>{admin && tab !== 'past' && <Button asChild><Link to="/downtimes/new">+ {t('nav.plan')}</Link></Button>}</>
+  else empty = <><p>{t(`x.empty.${tab}`)}</p>{tab !== 'past' && tab !== 'requests' && canCreate && <Button asChild><Link to="/downtimes/new">+ {t(admin ? 'nav.plan' : 'nav.request')}</Link></Button>}</>
 
   return (
     <div className={`page home ${side ? twoColumns : ''}`}>
@@ -171,7 +183,7 @@ export default function DashboardPage() {
             <button key={k} type="button" role="tab" className="tab py-2.5 px-0 text-(--mute) text-[0.9375rem] [border-bottom:2px_solid_transparent] mb-[-1px] whitespace-nowrap
               [transition:color_0.15s] hover:text-(--ink) [&[aria-selected=true]]:text-(--ink) [&[aria-selected=true]]:font-[500]" aria-selected={!searching && tab === k}
               onClick={() => { setTab(k); setQ('') }}>
-              {t(`dash.tab.${k}`)}
+              {t(`dash.tab.${k}`)}{k === 'requests' && <span className="ms-1.5 font-[500] text-(--mute) tabular-nums"><AnimatedNumber value={openRequests} /></span>}
             </button>
           ))}
           <SlidingIndicator active={searching ? '' : tab} className="[border-bottom:2px_solid_var(--ink)]" />
@@ -195,6 +207,7 @@ export default function DashboardPage() {
 }
 
 export function Row({ d }: { d: Downtime }) {
+  const user = useUser()
   const { t } = useI18n()
   const f = useFormat()
   const aps = approvers(d)
@@ -202,6 +215,8 @@ export function Row({ d }: { d: Downtime }) {
   const no = aps.filter((p) => p.state === 'rejected').length
   const now = Date.now()
   const meta: React.ReactNode[] = []
+  if (isReviewing(d)) meta.push(d.reviewer === user?.id ? t('req.waitingForYou') : t('req.waitingFor', { name: firstName(d.expand?.reviewer?.name) }))
+  if (isSentBack(d)) meta.push(t('req.sentBackBy', { name: firstName(d.expand?.reviewed_by?.name) }))
   if (aps.length && !['draft', 'cancelled', 'finished'].includes(d.status)) meta.push(t('dash.approvedCount', { ok, of: aps.length }))
   if (no && !['cancelled', 'finished'].includes(d.status)) meta.push(<span className="neg text-(--danger)">{t('dash.declinedCount', { n: no })}</span>)
   if (d.status === 'started') meta.push(t('dash.endsRel', { rel: f.relative(d.end) }))
@@ -216,7 +231,8 @@ export function Row({ d }: { d: Downtime }) {
         <span className="flex flex-col min-w-0 gap-[1px]">
           <b className="r-name font-[500] wrap-anywhere [.st-cancelled_&]:line-through [.st-cancelled_&]:decoration-(--mute) [.st-cancelled_&]:text-(--mute)"><bdi>{d.name}</bdi></b>
           <span className="r-when text-(--mute) text-[0.875rem] [&_.sep]:mx-[0.25rem] [.groups_.rows_&]:whitespace-nowrap
-            [.groups_.rows_&]:overflow-hidden [.groups_.rows_&]:text-ellipsis"><When d={d} />{sys && <><span className="sep text-(--line2) mx-[0.375rem]">·</span><bdi>{sys}</bdi></>}</span>
+            [.groups_.rows_&]:overflow-hidden [.groups_.rows_&]:text-ellipsis"><When d={d} />{sys && <><span className="sep text-(--line2) mx-[0.375rem]">·</span><bdi>{sys}</bdi></>}
+            {isReviewing(d) && !isRequester(d, user) && <><span className="sep text-(--line2) mx-[0.375rem]">·</span>{t('req.requestedBy', { name: firstName(d.expand?.creator?.name) })}</>}</span>
         </span>
         <span className="r-side text-end flex flex-col items-end gap-[2px] text-[0.875rem] [@media(max-width:43.75em)]:flex-row
           [@media(max-width:43.75em)]:flex-wrap [@media(max-width:43.75em)]:items-center

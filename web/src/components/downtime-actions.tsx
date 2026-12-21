@@ -11,22 +11,16 @@ import { Sheet } from '@/components/bits'
 import { Icon } from '@/components/icons'
 import { DateTimeField, type TimeDraft } from '@/components/date-time'
 import { ensureUsers, PeopleList } from '@/components/pickers'
+import { SendBackSheet } from '@/components/send-back-sheet'
 import { useNow } from '@/hooks/use-now'
+import { useRefreshDowntimes } from '@/hooks/use-refresh-downtimes'
 import { useFormat, useI18n } from '@/lib/i18n'
 import { approvers, participants, pb, windowEnded, type Downtime, type Participant } from '@/lib/pb'
 import { cancelDowntime, recordAnswer, resend, reschedule, resolve, undoDecision, useAction } from '@/lib/queries'
 import { shake } from '@/lib/shake'
 import { undoToast } from '@/lib/undo-toast'
 
-export type SheetKind = 'record' | 'reschedule' | 'postpone' | 'swap' | 'cancel' | 'delete' | 'late'
-
-function useRefresh() {
-  const qc = useQueryClient()
-  return () => {
-    qc.invalidateQueries({ queryKey: ['downtimes'] })
-    qc.invalidateQueries({ queryKey: ['activity'] })
-  }
-}
+export type SheetKind = 'record' | 'reschedule' | 'postpone' | 'swap' | 'cancel' | 'delete' | 'late' | 'sendBack'
 
 export interface Choice {
   key: 'go' | 'reschedule' | 'remind' | 'swap' | 'cancel'
@@ -38,7 +32,7 @@ export interface Choice {
 /** What an admin can do about a held downtime. Used by the downtime page and the cards on home. */
 export function useAttentionChoices(d: Downtime, onSheet: (k: SheetKind) => void) {
   const { t, tn } = useI18n()
-  const refresh = useRefresh()
+  const refresh = useRefreshDowntimes()
   const { run, busy } = useAction()
   const now = useNow(d.start, d.end)
   const aps = approvers(d)
@@ -95,6 +89,7 @@ export function ActionSheets({ d, open, person, onClose }: { d: Downtime; open: 
     case 'swap': return <SwapSheet key={key} {...rest} />
     case 'cancel': return <CancelSheet key={key} {...rest} />
     case 'late': return <LateStartSheet key={key} {...rest} />
+    case 'sendBack': return <SendBackSheet key={key} {...rest} />
     case 'delete': return <DeleteSheet key={key} {...rest} />
     default: return null
   }
@@ -106,7 +101,7 @@ const close = (onClose: () => void) => (v: boolean) => !v && onClose()
 
 function RecordSheet({ d, open, person, onClose }: SheetProps & { person: Participant | null }) {
   const { t } = useI18n()
-  const refresh = useRefresh()
+  const refresh = useRefreshDowntimes()
   const { run, busy } = useAction()
   const waiting = approvers(d).filter((p) => p.state === 'pending')
   const [who, setWho] = useState(person?.id ?? waiting[0]?.id ?? '')
@@ -162,7 +157,7 @@ function RecordSheet({ d, open, person, onClose }: SheetProps & { person: Partic
 function RescheduleSheet({ d, open, mode, onClose }: SheetProps & { mode: 'reschedule' | 'postpone' }) {
   const { t } = useI18n()
   const f = useFormat()
-  const refresh = useRefresh()
+  const refresh = useRefreshDowntimes()
   const { run, busy } = useAction()
   const lengthMin = d.start && d.end ? Math.round((new Date(d.end).getTime() - new Date(d.start).getTime()) / 60000) : 120
   const [start, setStart] = useState(() => {
@@ -248,7 +243,7 @@ function RescheduleSheet({ d, open, mode, onClose }: SheetProps & { mode: 'resch
 
 function SwapSheet({ d, open, onClose }: SheetProps) {
   const { t } = useI18n()
-  const refresh = useRefresh()
+  const refresh = useRefreshDowntimes()
   const { run, busy } = useAction()
   const ps = approvers(d)
   const [from, setFrom] = useState(() => (ps.find((p) => p.state === 'rejected') ?? ps.find((p) => p.state === 'pending') ?? ps[0])?.id ?? '')
@@ -304,7 +299,7 @@ function SwapSheet({ d, open, onClose }: SheetProps) {
 
 function CancelSheet({ d, open, onClose }: SheetProps) {
   const { t } = useI18n()
-  const refresh = useRefresh()
+  const refresh = useRefreshDowntimes()
   const { run, busy } = useAction()
   const [reason, setReason] = useState('')
   const [err, setErr] = useState(false)
@@ -353,7 +348,7 @@ function LateStartSheet({ d, open, onClose }: SheetProps) {
   const { t } = useI18n()
   const f = useFormat()
   const now = useNow(d.end, new Date(Date.now() + 60_000).toISOString())
-  const refresh = useRefresh()
+  const refresh = useRefreshDowntimes()
   const { run, busy } = useAction()
   const left = Math.ceil((new Date(d.end).getTime() - now) / 60000)
   const submit = async () => {

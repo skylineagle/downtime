@@ -19,7 +19,8 @@ async function expectAdminRoutesBlocked(page: Page) {
   await expect(page.getByRole('link', { name: 'Users', exact: true })).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Groups', exact: true })).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Plan a downtime' })).toHaveCount(0)
-  for (const path of ['/users', '/groups', '/downtimes/new']) {
+  await expect(page.getByRole('link', { name: 'Request a downtime' })).toBeVisible()
+  for (const path of ['/users', '/groups']) {
     await page.goto(path)
     await expect(page).toHaveURL(/\/$/)
   }
@@ -247,7 +248,7 @@ test('manages roles and account activation from the user directory', async ({ pa
     await row.getByRole('button', { name: 'Activate' }).click()
     await expect(row.getByText('Deactivated', { exact: true })).toHaveCount(0)
     await login(user, 'mcohen')
-    await expect(user.getByText('Viewer · read only')).toBeVisible()
+    await expect(user.getByText('Viewer', { exact: true })).toBeVisible()
     await expectAdminRoutesBlocked(user)
     await user.goto('/settings')
     await expect(user.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible()

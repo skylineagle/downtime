@@ -5,22 +5,27 @@
 // ---------------------------------------------------------------- downtimes (admin edits via the API)
 
 onRecordCreateRequest((e) => {
+  const lib = require(`${__hooks}/lib.js`)
   if (!e.record.getString("status")) e.record.set("status", "pending")
   if (e.auth) e.record.set("creator", e.auth.id)
+  if (!lib.isAdmin(e) && !e.hasSuperuserAuth()) lib.startOwnDraft(e.record, e.auth.id)
   e.next()
-  const lib = require(`${__hooks}/lib.js`)
   lib.log(e.record.id, e.record.getString("status") === "draft" ? "drafted" : "created", e.auth && e.auth.id)
   lib.recomputeStatus(e.record.id) // no approvers = approved right away
 }, "downtimes")
 
 onRecordUpdateRequest((e) => {
   const lib = require(`${__hooks}/lib.js`)
+  const trusted = lib.isAdmin(e) || e.hasSuperuserAuth()
+  if (!trusted) lib.keepAdminFields(e.record)
   const before = e.record.original()
   const was = before.getString("status")
   const now = e.record.getString("status")
   const timeChanged = before.getString("start") !== e.record.getString("start") ||
     before.getString("end") !== e.record.getString("end")
   if (timeChanged) e.record.set("ics_sequence", before.getInt("ics_sequence") + 1)
+  const publishedRequest = was === "draft" && now === "pending" && !!e.auth && lib.isRequest(before)
+  if (publishedRequest) lib.setReview(e.record, { reviewer: before.getString("reviewer"), reviewed_by: e.auth.id, reviewed_at: new DateTime() })
   e.next()
 
   const d = e.record
@@ -35,6 +40,7 @@ onRecordUpdateRequest((e) => {
     lib.log(d.id, fresh ? "created" : "published", actor)
     lib.notifyAll(d, "invite")
     lib.recomputeStatus(d.id)
+    if (publishedRequest) lib.notifyRequester(d, "requestPublished", e.auth)
     return
   }
   if (now === "draft") return
@@ -56,9 +62,10 @@ onRecordUpdateRequest((e) => {
 // ---------------------------------------------------------------- participants
 
 onRecordCreateRequest((e) => {
+  const lib = require(`${__hooks}/lib.js`)
+  if (!lib.isAdmin(e) && !e.hasSuperuserAuth()) lib.clearAnswer(e.record)
   if (e.record.getString("kind") === "approve" && !e.record.getString("state")) e.record.set("state", "pending")
   e.next()
-  const lib = require(`${__hooks}/lib.js`)
   const d = $app.findRecordById("downtimes", e.record.getString("downtime"))
   if (d.getString("status") === "draft") return // emailed on publish
   lib.log(d.id, "participant_added", e.auth && e.auth.id, e.record.getString("user"), "", { kind: e.record.getString("kind") })

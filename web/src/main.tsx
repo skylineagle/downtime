@@ -70,13 +70,13 @@ const router = createBrowserRouter([
     children: [
       { path: '/', element: <DashboardPage /> },
       { path: '/calendar', element: <CalendarPage /> },
+      { path: '/downtimes/new', element: <DowntimeFormPage /> },
       { path: '/downtimes/:id', element: <DowntimePage /> },
+      { path: '/downtimes/:id/edit', element: <DowntimeFormPage /> },
       { path: '/settings', element: <SettingsPage /> },
       {
         element: <RequireAdmin />,
         children: [
-          { path: '/downtimes/new', element: <DowntimeFormPage /> },
-          { path: '/downtimes/:id/edit', element: <DowntimeFormPage /> },
           { path: '/groups', element: <GroupsPage /> },
           { path: '/users', element: <UsersPage /> },
         ],

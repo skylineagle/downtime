@@ -11,6 +11,7 @@ function settings() {
   return {
     reminders: Array.isArray(reminders) ? reminders : [1440, 180, 30],
     emailLanguage: (r && r.getString("email_language")) || "he",
+    userRequests: !r || r.getBool("user_requests"),
     language: (r && r.getString("default_language")) || "en",
     appUrl: ((r && r.getString("app_url")) || $os.getenv("APP_URL") || "http://localhost:8090").replace(/\/+$/, ""),
     senderName: (r && r.getString("sender_name")) || $app.settings().meta.senderName || "Downtime",
@@ -96,6 +97,17 @@ const STR = {
     "unapproved.subject": "Not approved in time: {dt}",
     "unapproved.heading": "Start time reached without full approval",
     "unapproved.intro": "this downtime did not start because not all approvers approved. Open it to start it anyway, reschedule or cancel.",
+    "reviewRequested.subject": "{who} asks you to publish: {dt}",
+    "reviewRequested.heading": "A downtime request to review",
+    "reviewRequested.intro": "{who} asked you to check this downtime and publish it. Nobody else has been emailed yet.",
+    reviewBtn: "Review request",
+    "sentBack.subject": "Sent back: {dt}",
+    "sentBack.heading": "{who} sent your request back",
+    "sentBack.intro": "you can fix the request and send it again.",
+    sentBackBtn: "Open request",
+    "requestPublished.subject": "Published: {dt}",
+    "requestPublished.heading": "Your downtime was published",
+    "requestPublished.intro": "{who} published the downtime you requested. Everyone on its lists was emailed.",
     tbd: "Date to be decided",
     reason: "Reason",
     days: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
@@ -170,6 +182,17 @@ const STR = {
     "unapproved.subject": "לא אושרה בזמן: {dt}",
     "unapproved.heading": "מועד ההתחלה הגיע בלי אישור מלא",
     "unapproved.intro": "ההשבתה לא התחילה כי לא כל המאשרים אישרו. פתחו אותה כדי להתחיל בכל זאת, לקבוע מועד חדש או לבטל.",
+    "reviewRequested.subject": "בקשה לפרסום מאת {who}: {dt}",
+    "reviewRequested.heading": "בקשת השבתה לבדיקה",
+    "reviewRequested.intro": "{who} מבקש/ת שתבדוק/י את ההשבתה ותפרסם/י אותה. אף אחד אחר עוד לא קיבל מייל.",
+    reviewBtn: "בדיקת הבקשה",
+    "sentBack.subject": "הוחזרה: {dt}",
+    "sentBack.heading": "הבקשה שלך הוחזרה על ידי {who}",
+    "sentBack.intro": "אפשר לתקן את הבקשה ולשלוח אותה שוב.",
+    sentBackBtn: "פתיחת הבקשה",
+    "requestPublished.subject": "פורסמה: {dt}",
+    "requestPublished.heading": "ההשבתה שלך פורסמה",
+    "requestPublished.intro": "ההשבתה שביקשת פורסמה על ידי {who}. נשלח מייל לכל הרשומים אליה.",
     tbd: "המועד ייקבע בהמשך",
     reason: "סיבה",
     days: ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"],
@@ -521,8 +544,11 @@ function notifyAll(d, kind, extra) {
 
 // Email all admins (declines, unapproved at start time), or only the ones given.
 function notifyAdmins(d, kind, vars, only, extra) {
-  const admins = only || $app.findRecordsByFilter("users", "role = 'admin' && disabled != true", "", 0, 0)
-  for (const u of admins) {
+  notifyUsers(only || $app.findRecordsByFilter("users", "role = 'admin' && disabled != true", "", 0, 0), d, kind, vars, extra)
+}
+
+function notifyUsers(users, d, kind, vars, extra) {
+  for (const u of users) {
     try {
       const lang = emailLang(u)
       const v = Object.assign({ dt: d.getString("name") }, vars || {})
@@ -532,7 +558,7 @@ function notifyAdmins(d, kind, vars, only, extra) {
         link: settings().appUrl + "/downtimes/" + d.id, quote: v.reason ? { text: v.reason } : null,
       }, extra || {}), lang))
     } catch (err) {
-      $app.logger().error("admin email failed", "kind", kind, "error", String(err))
+      $app.logger().error("email failed", "kind", kind, "error", String(err))
     }
   }
 }
@@ -752,9 +778,88 @@ function addReason(p, reason) {
   notifyAdmins(d, "declineReason", { who: u ? u.getString("name") : "", reason })
 }
 
+// ---------------------------------------------------------------- requests: a draft someone asks an admin to publish
+
+const REVIEW_FIELDS = ["reviewer", "reviewed_by", "reviewed_at", "review_note"]
+const ADMIN_ONLY_FIELDS = ["status", "attention_reason", "override", "creator", "contact", "ics_sequence", ...REVIEW_FIELDS]
+const ANSWER_FIELDS = ["state", "via", "recorded_by", "reason", "decided_at", "last_emailed", "token_hash", "reply_key"]
+
+const isActiveAdmin = (u) => !!u && u.getString("role") === "admin" && !u.getBool("disabled")
+const nameOf = (u) => (u ? u.getString("name") : "")
+
+function startOwnDraft(d, userId) {
+  if (!settings().userRequests) throw new ForbiddenError("Only admins can create downtimes right now.")
+  for (const field of ADMIN_ONLY_FIELDS) d.set(field, null)
+  d.set("status", "draft")
+  d.set("creator", userId)
+  d.set("contact", userId)
+}
+
+function keepAdminFields(d) {
+  const before = d.original()
+  for (const field of ADMIN_ONLY_FIELDS) d.set(field, before.get(field))
+}
+
+function clearAnswer(p) {
+  for (const field of ANSWER_FIELDS) p.set(field, null)
+}
+
+function isRequest(d) {
+  const creator = userById(d.getString("creator"))
+  return !!d.getString("reviewer") || (!!creator && creator.getString("role") !== "admin")
+}
+
+function ownRequest(e) {
+  const d = findDowntime(e.request.pathValue("id"))
+  if (d.getString("creator") !== e.auth.id) throw new NotFoundError("")
+  if (d.getString("status") !== "draft") throw new BadRequestError("This downtime was already published.")
+  return d
+}
+
+function setReview(d, values) {
+  for (const field of REVIEW_FIELDS) d.set(field, values[field] || null)
+}
+
+function requestReview(d, reviewerId, requester) {
+  const reviewer = userById(reviewerId)
+  if (d.getString("reviewer")) throw new BadRequestError("This request is already in review.")
+  if (!isActiveAdmin(reviewer)) throw new BadRequestError("Choose an admin to review it.")
+  if (!d.getString("start") || toDate(d.getString("start")).getTime() <= Date.now()) {
+    throw new BadRequestError("Set a start time that has not passed.")
+  }
+  setReview(d, { reviewer: reviewer.id })
+  $app.save(d)
+  log(d.id, "review_requested", requester.id, reviewer.id)
+  notifyUsers([reviewer], d, "reviewRequested", { who: nameOf(requester) }, { button: "reviewBtn" })
+}
+
+function takeBackRequest(d, requesterId) {
+  if (!d.getString("reviewer")) throw new BadRequestError("This request is not in review.")
+  setReview(d, {})
+  $app.save(d)
+  log(d.id, "review_withdrawn", requesterId)
+}
+
+function sendBackRequest(d, note, admin) {
+  const text = String(note || "").trim().slice(0, 1000)
+  if (d.getString("status") !== "draft" || !d.getString("reviewer")) throw new BadRequestError("This request is not in review.")
+  if (!text) throw new BadRequestError("Write a note about what to change.")
+  setReview(d, { reviewed_by: admin.id, reviewed_at: new DateTime(), review_note: text })
+  $app.save(d)
+  log(d.id, "sent_back", admin.id, d.getString("creator"), text)
+  notifyRequester(d, "sentBack", admin, { reason: text }, { button: "sentBackBtn" })
+}
+
+function notifyRequester(d, kind, admin, vars, extra) {
+  const requester = userById(d.getString("creator"))
+  if (!requester || requester.getBool("disabled") || requester.id === admin.id) return
+  notifyUsers([requester], d, kind, Object.assign({ who: nameOf(admin) }, vars), extra)
+}
+
 const isAdmin = (e) => !!e.auth && e.auth.getString("role") === "admin"
 
 module.exports = {
   settings, prefs, toDate, notify, notifyAll, notifyAdmins, log, recomputeStatus, setDecision,
   undoDecision, resetApprovals, participantByToken, findParticipant, findDowntime, adminOnly, addReason, approvalView, handleReply, reopenReply, notifyReply, isAdmin, userById, OPEN, windowEnded,
+  startOwnDraft, keepAdminFields, clearAnswer, isRequest, ownRequest, setReview, requestReview, takeBackRequest, sendBackRequest, notifyRequester,
 }
