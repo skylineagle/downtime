@@ -1,5 +1,5 @@
 import { closePage, extraPage, test, expect, type Page } from './fixtures'
-import { authHeaders, frontCard, login, mail } from './helpers'
+import { ask, authHeaders, fillSchedule, frontCard, login, mail } from './helpers'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const link = (page: Page, name: string) => page.getByRole('link', { name, exact: true })
@@ -21,6 +21,8 @@ async function writeRequest(page: Page, name: string, approver?: string, attachm
   await page.locator('#purpose').fill('Move the busiest volumes to the new aggregate')
   await expect(button(page, 'Change')).toHaveCount(0)
   if (attachment) await page.getByTestId('attachment-input').setInputFiles({ name: attachment, mimeType: 'text/plain', buffer: Buffer.from('volumes') })
+  await formStep(page, 'Schedule')
+  await fillSchedule(page)
   await formStep(page, "What's affected")
   await page.locator('.sysrow button.field').first().click()
   await page.getByPlaceholder('Search or type a new one…').fill(`System of ${name}`)
@@ -161,6 +163,25 @@ test('a viewer keeps a draft private to staff and must pick an admin', async ({ 
     await page.request.patch(yossi, { headers, data: { role: 'user' } })
     await closePage(maya)
   }
+})
+
+test('a request cannot start in the past', async ({ page }) => {
+  await login(page, 'dlevi')
+  await page.goto('/downtimes/new')
+  await page.locator('#name').fill('Too late')
+  await formStep(page, 'Schedule')
+  const question = page.locator('#schedule-question')
+  await button(page, 'Today').click()
+  await question.getByRole('button', { name: '00:00', exact: true }).click()
+  await question.getByRole('button', { name: /^30m/ }).click()
+  await button(page, 'Next').click()
+  await expect(page.getByText('Pick a start time that has not passed.')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Schedule' })).toBeVisible()
+  await ask(page, 'day')
+  await button(page, 'Tomorrow').click()
+  await expect(page.getByText('Pick a start time that has not passed.')).toHaveCount(0)
+  await button(page, 'Next').click()
+  await expect(page.locator('.sysrow')).toBeVisible()
 })
 
 test('an admin turns requests off and on for everyone else', async ({ page, browser }) => {

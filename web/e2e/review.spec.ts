@@ -1,5 +1,5 @@
 import { closePage, extraPage, test, expect, type Page } from './fixtures'
-import { authHeaders, frontCard, login, setDuration } from './helpers'
+import { authHeaders, frontCard, login, scheduleTomorrow, setDuration, typeAnswer } from './helpers'
 
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true })
 const LIST = '**/api/collections/downtimes/records?*'
@@ -98,62 +98,37 @@ test('a failed load says so instead of "nothing needs you", and recovers', async
   await expect(page.locator('.stat b').first()).not.toHaveText('–')
 })
 
-test('a missing start or duration is kept, explained, and blocks every way forward', async ({ page }) => {
+test('a mistyped time is explained, never replaces the schedule, and edits carry over', async ({ page }) => {
   await login(page)
   await page.goto('/downtimes/new')
   await page.locator('#name').fill('Typo in the time')
-  await button(page, 'Next').click()
-  const date = page.locator('#starts')
-  const start = page.locator('#start-time')
-  const duration = page.locator('#duration')
-  const result = page.locator('.schedule-result')
-  const error = page.locator('#time-error')
+  await scheduleTomorrow(page)
   const steps = page.getByRole('navigation', { name: 'Steps' })
-  await start.clear()
-  await expect(start).toHaveAttribute('aria-describedby', 'time-error')
-  await expect(error).toHaveText('Enter a valid start date and time.')
+  const start = page.locator('#schedule-time')
+  const field = page.locator('#schedule-typed')
+  await steps.getByRole('button', { name: /^Schedule/ }).click()
+  await typeAnswer(page, 'time', '9')
+  await expect(field).toHaveAttribute('aria-invalid', 'true')
+  await expect(page.getByText('Enter a time like 21:30.')).toBeVisible()
+  await expect(start).toContainText('20:00')
   await shot(page, 'bad-time')
-  await button(page, 'Next').click()
+  await field.fill('21:15')
+  await expect(field).not.toHaveAttribute('aria-invalid', 'true')
+  await page.keyboard.press('Enter')
   await expect(start).toBeFocused()
-  await steps.getByRole('button', { name: /^Who needs/ }).click()
-  await expect(start).toBeVisible()
-  // Going back and returning doesn't quietly restore the old time either.
-  await steps.getByRole('button', { name: /^Details/ }).click()
-  await button(page, 'Next').click()
-  await expect(start).toHaveValue('')
-  // Changing the day keeps the missing time on screen.
-  const day = await page.evaluate(() => { const d = new Date(Date.now() + 5 * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })
-  await date.fill(day)
-  await expect(start).toHaveValue('')
-  await start.fill('21:15')
-  await expect(error).toHaveCount(0)
-  await expect(date).toHaveValue(day)
-  await expect(result).toContainText('23:15')
-  // An empty date is an error too.
-  await date.clear()
-  await expect(error).toBeVisible()
-  await expect(date).toHaveAttribute('aria-invalid', 'true')
-  await date.fill(day)
-  await setDuration(page, 'duration', 0)
-  await expect(error).toHaveText('Choose a duration longer than zero.')
+  await expect(start).toContainText('21:15')
+  await expect(page.locator('#schedule-endTime')).toContainText('23:15')
   await setDuration(page, 'duration', 60)
-  await expect(error).toHaveCount(0)
-  await button(page, 'Next').click()
   await steps.getByRole('button', { name: /^Who needs/ }).click()
   await button(page, 'Save as draft (no emails)').click()
   await expect(page).toHaveURL(/\/downtimes\/[a-z0-9]{15}$/)
   await expect(page.locator('.win')).toContainText(/21:15.*22:15/)
 
-  // Same rules when editing, where Save is always on screen.
-  const url = page.url()
-  await page.goto(url + '/edit')
+  await page.goto(page.url() + '/edit')
   await button(page, 'Edit Schedule').click()
-  await expect(start).toHaveValue('21:15')
-  await expect(duration).toHaveValue('1')
-  await start.clear()
-  await button(page, 'Save as draft (no emails)').click()
-  await expect(error).toBeVisible()
-  await expect(page).toHaveURL(url + '/edit')
+  await expect(page.locator('#schedule-question')).toHaveCount(0)
+  await expect(start).toContainText('21:15')
+  await expect(page.locator('#schedule-endTime')).toContainText('22:15')
 })
 
 test('an ended window can only be rescheduled or cancelled, and a late start asks first', async ({ page, browser }) => {

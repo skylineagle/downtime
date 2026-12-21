@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures'
-import { authHeaders, login } from './helpers'
+import { authHeaders, login, scheduleTomorrow } from './helpers'
 
 const file = (name: string, content: string) => ({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(content) })
 
@@ -13,6 +13,7 @@ test('attachments are added, previewed, downloaded, removed and kept private', a
     file('video.mp4', 'no'),
   ])
   await expect(page.getByText('Not added, the file type is not supported: video.mp4')).toBeVisible()
+  await scheduleTomorrow(page)
   await page.getByRole('button', { name: /Who needs to know/ }).click()
   await page.getByRole('button', { name: 'Save as draft (no emails)' }).click()
   await expect(page).toHaveURL(/\/downtimes\/[a-z0-9]{15}$/)

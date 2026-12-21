@@ -1,4 +1,5 @@
-import { textButton, disclosure, noticeStyles, overlapWarning, backLink } from '@/components/ui/control-styles'
+import { textButton, disclosure, noticeStyles, overlapWarning, backLink, calendarDay, windowArrow, windowEnd, windowLayout, windowMiddle } from '@/components/ui/control-styles'
+import { CalendarDay } from '@/components/calendar-day'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
@@ -31,19 +32,6 @@ import { useFormat, useI18n, type MessageKey } from '@/lib/i18n'
 import { LIVE, affected, approvers, participants, pb, windowEnded, type Activity, type Downtime, type Participant, type Status } from '@/lib/pb'
 import { fetchOverlaps, resend, useAction, useActivity, useDowntime } from '@/lib/queries'
 import { canEdit, isRequest, isRequester, isReviewing } from '@/lib/requests'
-
-const calendarDay = `cal-page block w-19 flex-none border border-(--line2) rounded-[0.75rem] overflow-hidden text-center
-  whitespace-nowrap [&>i]:block [&>i]:py-1 [&>i]:px-0 [&>i]:[border-bottom:1px_solid_var(--line)]
-  [&>i]:bg-(--soft) [&>i]:text-(--ink2) [&>i]:text-[0.8125rem] [&>i]:font-[600] [&>i]:[font-style:normal]
-  [&>i]:leading-[1.35] [&>b]:block [&>b]:pt-[0.4375rem] [&>b]:text-[1.8125rem] [&>b]:font-[600] [&>b]:leading-[1]
-  [&>b]:tabular-nums [&>small]:block [&>small]:[padding:0.125rem_0_0.375rem] [&>small]:text-(--mute)
-  [&>small]:text-[0.8125rem] [&>small]:leading-[1.35]
-  [button.no-date_&]:[transition:border-color_0.15s,_background_0.15s]
-  [@media(hover:hover)]:[button.no-date:hover_&]:border-(--mute)
-  [@media(hover:hover)]:[button.no-date:hover_&]:bg-(--soft) [.no-date_&]:w-14 [.no-date_&]:[border-style:dashed]
-  [.no-date_&>i]:h-3.5 [.no-date_&>i]:p-0 [.no-date_&>i]:[border-bottom-style:dashed]
-  [.no-date_&>i]:[background:none] [.no-date_&>b]:[padding:0.375rem_0_0.4375rem] [.no-date_&>b]:text-[1.375rem]
-  [.no-date_&>b]:text-(--mute)`
 
 const undated = `no-date flex items-center gap-4 text-(--ink2) text-pretty [button&]:[width:fit-content] [button&]:max-w-full
   [button&]:text-start [button&]:rounded-[0.75rem] [button&]:[transition:transform_0.12s_var(--ease-enter)] [button&:active]:[transform:scale(0.98)] [button&_.link]:whitespace-nowrap
@@ -299,17 +287,12 @@ function Window({ start, end, rollback }: { start: string; end: string; rollback
   const f = useFormat()
   const stop = new Date(end).getTime()
   return (
-    <span className="win grid grid-cols-[auto_minmax(0,_1fr)_auto] items-center gap-3.5">
+    <span className={windowLayout}>
       <CalendarPage at={start} label={t('form.starts')} />
-      <span className="win-mid grid [justify-items:center] gap-[0.4375rem] min-w-0 text-center leading-[1.25] [&_small]:text-(--mute)
-        [&_small]:text-[0.875rem] [&_b]:font-[600]">
+      <span className={windowMiddle}>
         <small>{f.soon(start)}</small>
         {end && <>
-          <i className="win-line relative w-full h-[0.5625rem] [&::before]:content-[''] [&::before]:absolute
-            [&::before]:[inset:0.25rem_0_auto] [&::before]:h-[1px] [&::before]:bg-(--line2) [&::after]:content-['']
-            [&::after]:absolute [&::after]:end-[1px] [&::after]:top-[0.0625rem] [&::after]:w-[0.4375rem]
-            [&::after]:h-[0.4375rem] [&::after]:border-solid [&::after]:border-(--mute) [&::after]:[border-width:1.5px_1.5px_0_0]
-            [&::after]:[transform:rotate(45deg)] [[dir=rtl]_&::after]:[transform:rotate(-135deg)]" />
+          <i className={windowArrow} />
           <b>{f.duration((stop - new Date(start).getTime()) / 60000)}</b>
           {rollback > 0 && (
             <small className="win-back" title={t('detail.rollbackBy', { time: f.hm(new Date(stop - rollback * 60000)) })}>
@@ -338,13 +321,10 @@ function NoDate({ postponed, onPick }: { postponed: boolean; onPick?: () => void
 
 function CalendarPage({ at, label }: { at: string; label: string }) {
   const f = useFormat()
-  const { weekday, day, month } = f.page(at)
   return (
-    <span className="win-end [&:first-child_.cal-page>i]:bg-(--ink) [&:first-child_.cal-page>i]:text-(--bg)
-      [&:first-child_.cal-page>i]:border-(--ink) grid [justify-items:center] gap-2 text-[1.3125rem] font-[600]
-      leading-[1]">
+    <span className={windowEnd}>
       <span className="sr absolute w-[1px] h-[1px] overflow-hidden [clip:rect(0_0_0_0)] whitespace-nowrap">{label} </span>
-      <span className={calendarDay}><i>{weekday}</i> <b>{day}</b> <small>{month}</small></span>{' '}
+      <CalendarDay at={at} />{' '}
       <Num>{f.hm(at)}</Num>
     </span>
   )
