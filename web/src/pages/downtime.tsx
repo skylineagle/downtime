@@ -16,17 +16,21 @@ import { Icon, type IconName } from '@/components/icons'
 import { AttachmentList } from '@/components/attachments/attachment-list'
 import { DowntimeContact } from '@/components/downtime-contact'
 import { MyApproval } from '@/components/my-approval'
+import { OwnerBar } from '@/components/owner-bar'
 import { PersonRow } from '@/components/person-row'
+import { RequestSteps } from '@/components/request-steps'
 import { GroupedPeople, InformedChips, Prose, SystemsList } from '@/components/downtime-view'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ActionSheets, useAttentionChoices, type SheetKind } from '@/components/downtime-actions'
 import { useNow } from '@/hooks/use-now'
+import { usePublish } from '@/hooks/use-publish'
+import { useRefreshDowntimes } from '@/hooks/use-refresh-downtimes'
 import { isAdmin, useUser } from '@/lib/auth'
 import { useNewest } from '@/hooks/use-newest'
-import { celebrate } from '@/lib/celebrate'
 import { useFormat, useI18n, type MessageKey } from '@/lib/i18n'
 import { LIVE, affected, approvers, participants, pb, windowEnded, type Activity, type Downtime, type Participant, type Status } from '@/lib/pb'
 import { fetchOverlaps, resend, useAction, useActivity, useDowntime } from '@/lib/queries'
+import { canEdit, isRequest, isRequester, isReviewing } from '@/lib/requests'
 
 const calendarDay = `cal-page block w-19 flex-none border border-(--line2) rounded-[0.75rem] overflow-hidden text-center
   whitespace-nowrap [&>i]:block [&>i]:py-1 [&>i]:px-0 [&>i]:[border-bottom:1px_solid_var(--line)]
@@ -77,6 +81,7 @@ function Detail({ d, failed }: { d: Downtime; failed: ReactNode }) {
   const { data: activity = [] } = useActivity(d.id)
   const contact = d.expand?.contact ?? d.expand?.creator
   const aps = approvers(d)
+  const request = isRequest(d)
   const systems = affected(d)
   const cancelled = d.status === 'cancelled' ? activity.find((a) => a.type === 'cancelled') : undefined
   const open = (k: SheetKind, p: Participant | null = null) => {
@@ -113,7 +118,7 @@ function Detail({ d, failed }: { d: Downtime; failed: ReactNode }) {
             [&_.btn:not(.primary,.ghost)]:border-transparent
             [@media(hover:hover)]:[&_.btn:not(.primary,.ghost):hover:not(:disabled)]:bg-(--hover)
             [@media(max-width:47.4375em)]:[flex:1_1_auto]">
-            {admin && <AdminBar d={d} onSheet={open} />}
+            {admin ? <AdminBar d={d} onSheet={open} /> : canEdit(d, user) && <OwnerBar d={d} onDelete={() => open('delete')} />}
           </div>
         </div>
         {failed}
@@ -126,7 +131,7 @@ function Detail({ d, failed }: { d: Downtime; failed: ReactNode }) {
           [@media(min-width:62.5em)]:[&:has(>.d-people:empty)]:grid-cols-[minmax(0,_1fr)]">
           <div className="d-story grid gap-8 [align-content:start] min-w-0 [&>*]:min-w-0 [@media(min-width:62.5em)]:[grid-area:1_/_1]">
             <header className="d-head">
-              {contact && <DowntimeContact contact={contact} subject={d.name} />}
+              {contact && <DowntimeContact contact={contact} subject={d.name} requested={request && contact.id === d.creator} />}
               <h1 className="d-title font-[600] leading-[1.2] tracking-[var(--h1ls)] text-balance wrap-anywhere m-0 text-[1.75rem]
                 [@media(min-width:47.5em)]:text-[2.125rem] [@media(min-width:47.5em)]:leading-[1.15] [.wsum_&]:m-0"><bdi>{d.name}</bdi></h1>
               <div className="d-key grid gap-5.5 mt-4.5 [@media(min-width:47.5em)]:flex [@media(min-width:47.5em)]:items-center
@@ -145,7 +150,7 @@ function Detail({ d, failed }: { d: Downtime; failed: ReactNode }) {
               </div>
             </header>
 
-            {d.status === 'draft' && <p className={noticeStyles}>{t('detail.draftNote')}</p>}
+            {d.status === 'draft' && !request && <p className={noticeStyles}>{t(admin ? 'detail.draftNote' : 'req.draftNote')}</p>}
             {d.override && ['approved', 'started'].includes(d.status) && <p className={noticeStyles}>{t(aps.some((p) => p.state === 'rejected') ? 'detail.overridden' : 'attn.overriddenMissing')}</p>}
             {cancelled && (
               <div className={noticeStyles}>
@@ -168,7 +173,9 @@ function Detail({ d, failed }: { d: Downtime; failed: ReactNode }) {
             [@media(min-width:62.5em)_and_(min-height:37.5em)]:flex-col
             [@media(min-width:62.5em)_and_(min-height:37.5em)]:[max-height:calc(100dvh_-_var(--shell-h)_-_6.5rem)]
             [@media(min-width:62.5em)_and_(min-height:37.5em)]:[&>*]:flex-none">
-            <Approvals d={d} onRecord={(p) => open('record', p)} />
+            {request ? (
+              <RequestSteps d={d} onSendBack={() => open('sendBack')}><Approvals d={d} titled={false} onRecord={(p) => open('record', p)} /></RequestSteps>
+            ) : <Approvals d={d} onRecord={(p) => open('record', p)} />}
             <Informed d={d} />
           </div>
 
@@ -250,6 +257,7 @@ function BigStatus({ d }: { d: Downtime }) {
   const { t } = useI18n()
   const f = useFormat()
   const why = useStatusText()
+  const reviewing = isReviewing(d)
   const aps = approvers(d)
   const more = d.status === 'pending' && aps.length ? t('detail.ofCount', { ok: aps.filter((p) => p.state === 'approved').length, of: aps.length })
     : d.status === 'attention' ? why(d)
@@ -265,8 +273,9 @@ function BigStatus({ d }: { d: Downtime }) {
       [&>b~span]:leading-[1.15] [&>b~span]:font-[500] [&.is-pending]:bg-(--acc-soft) [&.is-pending]:text-(--acc)
       [&.is-pending]:[box-shadow:inset_0_0_0_1.5px_var(--acc)] [&.is-approved]:bg-(--ok) [&.is-approved]:text-(--bg)
       [&.is-attention]:bg-(--acc) [&.is-attention]:text-(--bg) [&.is-started]:bg-(--ink) [&.is-started]:text-(--bg)
-      is-${d.status}`} data-status={d.status}>
-      <IconSwap name={STATUS_ICON[d.status]} /><b key={d.status} className="[animation:dt-enter_0.24s_var(--ease-enter)]">{f.status(d.status)}</b>{more && <>{' '}<span>{more}</span></>}
+      [&.is-review]:bg-(--panel) [&.is-review]:text-(--ink) [&.is-review]:[box-shadow:inset_0_0_0_1.5px_var(--ink)]
+      is-${reviewing ? 'review' : d.status}`} data-status={d.status}>
+      <IconSwap name={reviewing ? 'review' : STATUS_ICON[d.status]} /><b key={reviewing ? 'review' : d.status} className="[animation:dt-enter_0.24s_var(--ease-enter)]">{reviewing ? t('status.review') : f.status(d.status)}</b>{more && <>{' '}<span>{more}</span></>}
     </p>
   )
 }
@@ -346,24 +355,15 @@ function CalendarPage({ at, label }: { at: string; label: string }) {
 function AdminBar({ d, onSheet }: { d: Downtime; onSheet: (k: SheetKind) => void }) {
   const { t, tn } = useI18n()
   const navigate = useNavigate()
-  const qc = useQueryClient()
-  const { run, busy } = useAction()
+  const { publish, publishing } = usePublish(d)
+  const refresh = useRefreshDowntimes()
+  const { run, busy: acting } = useAction()
+  const busy = publishing ? 'publish' : acting
   const s = d.status
   const live = LIVE.includes(s)
   const now = useNow(d.end)
   const waiting = windowEnded(d, now) ? 0 : approvers(d).filter((p) => p.state === 'pending').length
 
-  const refresh = () => {
-    qc.invalidateQueries({ queryKey: ['downtimes'] })
-    qc.invalidateQueries({ queryKey: ['activity'] })
-  }
-  const publish = async () => {
-    const ok = await run('publish', () => pb.collection('downtimes').update(d.id, { status: 'pending' }))
-    if (ok) {
-      celebrate('plan', t('stamp.plan'), d.name)
-      refresh()
-    }
-  }
   const send = async (ids?: string[]) => {
     await run('send', async () => {
       const r = await resend(d.id, ids)
@@ -375,7 +375,8 @@ function AdminBar({ d, onSheet }: { d: Downtime; onSheet: (k: SheetKind) => void
   const dup = () => navigate(`/downtimes/new?copy=${d.id}`)
 
   const vis: { key?: string; icon: IconName; label: string; on: () => void; primary?: boolean }[] = []
-  if (s === 'draft') vis.push({ key: 'publish', icon: 'send', label: t('act.publish'), on: publish, primary: true }, { icon: 'edit', label: t('common.edit'), on: edit })
+  if (s === 'draft' && !isReviewing(d)) vis.push({ key: 'publish', icon: 'send', label: t('act.publish'), on: () => void publish(), primary: true })
+  if (s === 'draft') vis.push({ icon: 'edit', label: t('common.edit'), on: edit })
   if (s === 'postponed') vis.push({ icon: 'calendar', label: t('x.pickDate'), on: () => onSheet('reschedule'), primary: true }, { icon: 'edit', label: t('common.edit'), on: edit })
   if (live || s === 'started') vis.push({ icon: 'edit', label: t('common.edit'), on: edit })
   if (s === 'pending' && waiting) vis.push({ key: 'send', icon: 'remind', label: t('act.remindAll'), on: () => send() })
@@ -463,7 +464,7 @@ function AttentionPanel({ d, onSheet }: { d: Downtime; onSheet: (k: SheetKind) =
 /* ------------------------------------------------------------------ people */
 
 /** Approvers, people who came from a group fold into one expandable row. */
-function Approvals({ d, onRecord }: { d: Downtime; onRecord: (p: Participant) => void }) {
+function Approvals({ d, titled = true, onRecord }: { d: Downtime; titled?: boolean; onRecord: (p: Participant) => void }) {
   const user = useUser()
   const { t } = useI18n()
   const priority = (p: Participant) => (p.state === 'rejected' ? 0 : p.state === 'approved' ? 2 : 1)
@@ -477,11 +478,11 @@ function Approvals({ d, onRecord }: { d: Downtime; onRecord: (p: Participant) =>
       [@media(min-width:62.5em)_and_(min-height:37.5em)]:[.d-people>&]:min-h-36
       [@media(min-width:62.5em)_and_(min-height:37.5em)]:[.d-people>&]:flex
       [@media(min-width:62.5em)_and_(min-height:37.5em)]:[.d-people>&]:flex-col
-      [@media(min-width:62.5em)_and_(min-height:37.5em)]:[&>*]:flex-none" aria-labelledby="ap-h">
-      <h2 className="sec-h [font:600_0.9375rem/1.4_var(--sans)] text-(--ink) [margin:0_0_0.75rem]" id="ap-h">{t('detail.approvals')} <span className="count font-[500] text-(--mute) tabular-nums ms-1 [.sec-h_&]:text-(--mute) [.sec-h_&]:font-[500] [.sec-h_&]:ms-1"><AnimatedNumber value={ok} text={`${ok}/${aps.length}`} /></span></h2>
+      [@media(min-width:62.5em)_and_(min-height:37.5em)]:[&>*]:flex-none" aria-label={t('detail.approvals')}>
+      {titled && <h2 className="sec-h [font:600_0.9375rem/1.4_var(--sans)] text-(--ink) [margin:0_0_0.75rem]">{t('detail.approvals')} <span className="count font-[500] text-(--mute) tabular-nums ms-1 [.sec-h_&]:text-(--mute) [.sec-h_&]:font-[500] [.sec-h_&]:ms-1"><AnimatedNumber value={ok} text={`${ok}/${aps.length}`} /></span></h2>}
       <ApprovalBar ok={ok} no={aps.filter((p) => p.state === 'rejected').length} total={aps.length} />
       {mine && <MyApproval p={mine} d={d} />}
-      {others.length > 0 && <Scroller labelledBy="ap-h"><GroupedPeople size={20} openUpTo={6} people={others} keyOf={(p) => p.id} groupOf={(p) => p.group_name || undefined}
+      {others.length > 0 && <Scroller label={t('detail.approvals')}><GroupedPeople size={20} openUpTo={6} people={others} keyOf={(p) => p.id} groupOf={(p) => p.group_name || undefined}
         searchOf={(p) => [p.expand?.user?.name, p.expand?.user?.email].join(' ')}
         renderPerson={(p) => <PersonRow p={p} d={d} onRecord={onRecord} />}
         groupNote={(ms) => t('x.groupProgress', { ok: ms.filter((x) => x.state === 'approved').length, of: ms.length })} /></Scroller>}
@@ -514,6 +515,7 @@ function Informed({ d }: { d: Downtime }) {
 /* ------------------------------------------------------------------ activity */
 
 const EVENT_ICONS: Record<string, IconName> = {
+  review_requested: 'review', review_withdrawn: 'undo', sent_back: 'rollback',
   comment: 'comment', created: 'plus', drafted: 'edit', published: 'send', edited: 'edit', approved: 'approve', approved_all: 'approve',
   declined: 'decline', decline_reason: 'comment', recorded: 'edit', recorded_how: 'comment', reminded: 'remind', postponed: 'reschedule',
   rescheduled: 'reschedule', cancelled: 'cancel', attention: 'warn', override: 'go', override_undone: 'undo', undone: 'undo',
@@ -581,7 +583,7 @@ function ActivityFeed({ d, activity }: { d: Downtime; activity: Activity[] }) {
   return (
     <section className="d-activity" aria-labelledby="act-h">
         <h2 className="sec-h [font:600_0.9375rem/1.4_var(--sans)] text-(--ink) [margin:0_0_0.75rem]" id="act-h">{t('detail.activity')} {activity.length > 0 && <span className="count font-[500] text-(--mute) tabular-nums ms-1 [.sec-h_&]:text-(--mute) [.sec-h_&]:font-[500] [.sec-h_&]:ms-1">{activity.length}</span>}</h2>
-        {user?.role !== 'viewer' || participants(d).some((p) => p.user === user?.id) ? (
+        {user?.role !== 'viewer' || isRequester(d, user) || participants(d).some((p) => p.user === user?.id) ? (
           <form className="comment relative flex items-center [margin:0.625rem_0_0.75rem] [&_input]:w-full [&_input]:min-w-0 [&_input]:h-11
             [&_input]:[padding-inline:1rem_3rem] [&_input]:rounded-(--pill) [&_.btn]:absolute [&_.btn]:end-[0.375rem]
             [&_.btn]:w-8 [&_.btn]:min-h-8 [&_.btn]:p-0 [&_.btn]:rounded-[50%] [&_input:not(:focus)]:bg-(--soft)

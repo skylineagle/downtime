@@ -144,6 +144,13 @@ func TestEnsurePickedUsers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	post(guestToken, `{"people":[{"email":"another@example.com","emailOnly":true}]}`, http.StatusForbidden)
+	added := post(guestToken, `{"people":[{"email":"another@example.com","name":"Chosen By Guest"}]}`, http.StatusOK)
+	another, err := app.FindRecordById("users", added["another@example.com"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if another.GetString("name") != another.Email() || another.GetString("source") != "local" {
+		t.Fatal("a requester chose the profile of someone else's account")
+	}
 	post(adminToken, `{"people":[{"email":"Admin <admin@example.com>","emailOnly":true}]}`, http.StatusBadRequest)
 }

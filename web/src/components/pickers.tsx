@@ -12,6 +12,7 @@ import { ChipList } from '@/components/chip-list'
 import { DrawnCheck } from '@/components/ui/drawn-check'
 import { SearchProgress } from '@/components/ui/search-progress'
 import { FieldError } from '@/components/ui/field-error'
+import { isAdmin, useUser } from '@/lib/auth'
 import { useI18n } from '@/lib/i18n'
 import { firstName, initials } from '@/lib/names'
 import { pb, type DirectoryPerson, type Group, type User } from '@/lib/pb'
@@ -200,6 +201,7 @@ export function PeopleList({ onPick, taken, withGroups = true, allowEmail = true
   placeholder?: string
   renderChips?: (input: ReactNode) => ReactNode
 }) {
+  const linksGroups = isAdmin(useUser()) && withGroups
   const [focused, setFocused] = useState(false)
   const { t } = useI18n()
   const [q, setQ] = useState('')
@@ -213,7 +215,7 @@ export function PeopleList({ onPick, taken, withGroups = true, allowEmail = true
   const { data: groups = [] } = useGroups()
   const { data: directoryGroups = [], isFetching: isFetchingGroups } = useQuery({
     queryKey: ['dir-groups', dq.trim()],
-    enabled: withGroups && dq.trim().length >= 2,
+    enabled: linksGroups && dq.trim().length >= 2,
     queryFn: () => searchOutlookGroups(dq.trim()),
   })
   const queryClient = useQueryClient()
@@ -244,7 +246,7 @@ export function PeopleList({ onPick, taken, withGroups = true, allowEmail = true
   }
   const addByAddress = (address: string) => {
     const pickPerson = () => pick([{ email: address, name: address, emailOnly: true }])
-    if (!withGroups) return pickPerson()
+    if (!linksGroups) return pickPerson()
     if (busy) return
     void run(address, async () => {
       const group = await linkOutlookGroup(address)

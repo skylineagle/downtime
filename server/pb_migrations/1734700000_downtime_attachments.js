@@ -1,15 +1,17 @@
 /// <reference path="../pb_data/types.d.ts" />
-// Files attached to a downtime. Whoever can see the downtime can open them; only admins change them.
+// Files attached to a downtime. Whoever can see the downtime can open them; whoever can edit it can add and remove them.
 migrate((app) => {
   const downtimes = app.findCollectionByNameOrId("downtimes")
   const users = app.findCollectionByNameOrId("users")
-  const admin = `@request.auth.role = "admin"`
-  const listed = `@request.auth.id != "" && (@request.auth.role = "admin" || @request.auth.role = "viewer" || (downtime.status != "draft" && downtime.downtime_participants_via_downtime.user ?= @request.auth.id))`
+  const authed = `@request.auth.id != ""`
+  const listed = `${authed} && (@request.auth.role = "admin" || @request.auth.role = "viewer" || downtime.creator = @request.auth.id || (downtime.status != "draft" && downtime.downtime_participants_via_downtime.user ?= @request.auth.id))`
+  const editable = `${authed} && (@request.auth.role = "admin" || (downtime.creator = @request.auth.id && downtime.status = "draft" && downtime.reviewer = ""))`
   // PocketBase reads an unset size as 5 MB; this is the largest it takes, so there is no limit of ours.
   const unlimited = Number.MAX_SAFE_INTEGER
   const attachments = new Collection({
     type: "base", name: "downtime_attachments",
-    listRule: listed, viewRule: listed, createRule: admin, updateRule: admin, deleteRule: admin,
+    listRule: listed, viewRule: listed, deleteRule: editable,
+    createRule: `${editable} && @request.body.uploader = @request.auth.id`,
   })
   for (const field of [
       new RelationField({ name: "downtime", collectionId: downtimes.id, maxSelect: 1, required: true, cascadeDelete: true }),

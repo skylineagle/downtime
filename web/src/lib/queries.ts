@@ -115,13 +115,15 @@ export function useUsers(enabled = true) {
   })
 }
 
-export const useAppSettings = (enabled = true) =>
-  useQuery({
+export function useAppSettings(enabled = true) {
+  useRealtime(enabled ? ['app_settings'] : [], [['app_settings']])
+  return useQuery({
     queryKey: ['app_settings'],
     enabled,
     staleTime: 60_000,
     queryFn: () => pb.collection('app_settings').getOne<AppSettings>(SETTINGS_ID),
   })
+}
 
 /* ------------------------------------------------------------------ actions */
 
@@ -154,6 +156,15 @@ export const resolve = (downtimeId: string, action: 'proceed' | 'undo_proceed') 
 /** notify: false cancels without emailing anyone; their calendar entry then stays. */
 export const cancelDowntime = (downtimeId: string, reason: string, notify: boolean) =>
   pb.send(`/api/downtimes/${downtimeId}/resolve`, { method: 'POST', body: { action: 'cancel', reason, notify } })
+
+export const requestReview = (downtimeId: string, reviewer: string) =>
+  pb.send(`/api/downtimes/${downtimeId}/request-review`, { method: 'POST', body: { reviewer } })
+
+export const takeBackRequest = (downtimeId: string) =>
+  pb.send(`/api/downtimes/${downtimeId}/take-back`, { method: 'POST' })
+
+export const sendBackRequest = (downtimeId: string, note: string) =>
+  pb.send(`/api/downtimes/${downtimeId}/send-back`, { method: 'POST', body: { note } })
 
 export interface Overlap {
   id: string

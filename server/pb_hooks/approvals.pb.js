@@ -175,13 +175,40 @@ routerAdd("POST", "/api/downtimes/{id}/resolve", (e) => {
     const body = e.requestInfo().body
     const reason = String(body.reason || "").trim().slice(0, 500)
     const quiet = body.notify === false // anything else emails, as it always did
+    const request = wasDraft && lib.isRequest(d)
+    if (request) lib.setReview(d, {})
     d.set("status", "cancelled")
     $app.unsafeWithoutHooks().save(d)
     lib.log(d.id, "cancelled", e.auth.id, "", reason, quiet && !wasDraft ? { quiet: true } : null)
     if (!wasDraft && !quiet) lib.notifyAll(d, "cancelled", { reason })
+    if (request) lib.notifyRequester(d, "cancelled", e.auth, { reason })
   } else {
     throw new BadRequestError("Unknown action.")
   }
+  return e.json(200, d)
+}, $apis.requireAuth("users"))
+
+// ---------------------------------------------------------------- requests
+
+routerAdd("POST", "/api/downtimes/{id}/request-review", (e) => {
+  const lib = require(`${__hooks}/lib.js`)
+  const d = lib.ownRequest(e)
+  lib.requestReview(d, String(e.requestInfo().body.reviewer || ""), e.auth)
+  return e.json(200, d)
+}, $apis.requireAuth("users"))
+
+routerAdd("POST", "/api/downtimes/{id}/take-back", (e) => {
+  const lib = require(`${__hooks}/lib.js`)
+  const d = lib.ownRequest(e)
+  lib.takeBackRequest(d, e.auth.id)
+  return e.json(200, d)
+}, $apis.requireAuth("users"))
+
+routerAdd("POST", "/api/downtimes/{id}/send-back", (e) => {
+  const lib = require(`${__hooks}/lib.js`)
+  lib.adminOnly(e)
+  const d = lib.findDowntime(e.request.pathValue("id"))
+  lib.sendBackRequest(d, e.requestInfo().body.note, e.auth)
   return e.json(200, d)
 }, $apis.requireAuth("users"))
 
@@ -189,7 +216,6 @@ routerAdd("POST", "/api/downtimes/{id}/resolve", (e) => {
 
 // Groups used before on downtimes that affected these systems.
 routerAdd("GET", "/api/suggest/groups", (e) => {
-  require(`${__hooks}/lib.js`).adminOnly(e)
   const ids = String(e.request.url.query().get("targets") || "").split(",").filter(Boolean).slice(0, 20)
   if (!ids.length) return e.json(200, [])
   const params = {}

@@ -14,21 +14,30 @@ import { FileGrid } from '@/components/attachments/file-grid'
 import { FileTile } from '@/components/attachments/file-tile'
 import { Av, LoadError, Num, SevDot, Skel } from '@/components/bits'
 import { DurationPicker } from '@/components/duration-picker'
+import { EditGate } from '@/components/edit-gate'
+import { Icon } from '@/components/icons'
 import { Facts, GroupedPeople, InformedChips, Prose, SystemsList, WhenLine } from '@/components/downtime-view'
 import {
   ensureUsers, PeopleChips, PeopleList, PeopleSheet, personFromUser, SystemCombo, TagInput, type CatalogItem, type PickedPerson,
 } from '@/components/pickers'
+import { ReviewerPicker } from '@/components/reviewer-picker'
 import { SentencePicker } from '@/components/sentence-picker'
+import { useCanCreate } from '@/hooks/use-can-create'
 import { useChangeDirection } from '@/hooks/use-change-direction'
 import { uploadAttachment, useAttachments } from '@/lib/attachment-queries'
 import { savedFile, type AttachmentFile } from '@/lib/attachments'
-import { useUser } from '@/lib/auth'
+import { useNow } from '@/hooks/use-now'
+import { isAdmin, useUser } from '@/lib/auth'
 import { easeEnter } from '@/lib/motion'
 import { shake } from '@/lib/shake'
 import { celebrate } from '@/lib/celebrate'
 import { useFormat, useI18n } from '@/lib/i18n'
+import { firstName } from '@/lib/names'
 import { affected, participants, pb, type Downtime } from '@/lib/pb'
-import { fetchGroupSuggestions, fetchOverlaps, useAction, useDowntime, useGroups, useSeverities, useTags, useTargets } from '@/lib/queries'
+import {
+  fetchGroupSuggestions, fetchOverlaps, requestReview, useAction, useDowntime, useGroups, useSeverities, useTags, useTargets, useUsers,
+} from '@/lib/queries'
+import { canEdit, isReviewing } from '@/lib/requests'
 import { normalizeEmail } from '@/lib/utils'
 
 const stepSummary = `wsum [&_.sec-h]:mb-1.5 [&_.pm]:contents [&_.pm>b]:[grid-area:name] [&_.pm>small]:[grid-area:sub]
@@ -76,13 +85,19 @@ export default function DowntimeFormPage() {
   const [search] = useSearchParams()
   const copyId = search.get('copy') ?? undefined
   const sourceId = id ?? copyId
+  const user = useUser()
   const { data: existing, isPending } = useDowntime(sourceId)
   const { data: severities, isPending: sevPending } = useSeverities()
-  if ((sourceId && isPending) || sevPending) return <div className="form max-w-[45rem] grid gap-4"><Skel h={36} className="w-64" /><Skel h={320} /></div>
+  const { canCreate, checking } = useCanCreate()
+  if ((sourceId && isPending) || sevPending || (!id && checking)) return <div className="form max-w-[45rem] grid gap-4"><Skel h={36} className="w-64" /><Skel h={320} /></div>
   const list = severities ?? []
   const defaultSeverity = list.find((s) => s.order === 30)?.id ?? list[0]?.id ?? ''
   // key: a fresh form (fresh initial state) per edited/copied downtime
-  return <DowntimeForm key={`${id ?? ''}|${copyId ?? ''}`} id={id} copyId={copyId} existing={sourceId ? existing : undefined} defaultSeverity={defaultSeverity} />
+  return (
+    <EditGate key={`${id ?? ''}|${copyId ?? ''}`} allowed={id ? !existing || canEdit(existing, user) : canCreate} fallback={id ? `/downtimes/${id}` : '/'}>
+      <DowntimeForm id={id} copyId={copyId} existing={sourceId ? existing : undefined} defaultSeverity={defaultSeverity} />
+    </EditGate>
+  )
 }
 
 function initialRows(existing: Downtime | undefined, copyId: string | undefined, defaultSeverity: string): AffectedRow[] {
@@ -106,6 +121,13 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   const { t, tn } = useI18n()
   const f = useFormat()
   const me = useUser()
+  const requester = !isAdmin(me)
+  const reviewing = !!existing && editing && isReviewing(existing)
+  const { data: users = [] } = useUsers(requester)
+  const admins = users.filter((u) => u.role === 'admin' && !u.disabled)
+  const [pickedReviewer, setPickedReviewer] = useState((editing && existing?.reviewed_by) || '')
+  const reviewer = admins.find((u) => u.id === pickedReviewer) ?? (admins.length === 1 ? admins[0] : undefined)
+  const [reviewerMissing, setReviewerMissing] = useState(false)
 
   const { data: targets = [] } = useTargets()
   const { data: tags = [] } = useTags()
@@ -117,7 +139,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   const [meaning, setMeaning] = useState(existing?.meaning ?? '')
   const [rollback, setRollback] = useState(existing?.rollback_minutes ?? 0)
   const [contact, setContact] = useState<PickedPerson | null>(() => {
-    const u = existing ? existing.expand?.contact ?? existing.expand?.creator : me
+    const u = existing && !(requester && copyId) ? existing.expand?.contact ?? existing.expand?.creator : me
     return u ? personFromUser(u) : null
   })
   const [initialStart] = useState<Date>(() => {
@@ -201,11 +223,13 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   const inList = (list: PickedPerson[], gName: string, members: { email: string }[]) =>
     members.length > 0 && members.every((m) => list.some((p) => normalizeEmail(p.email) === normalizeEmail(m.email))) || list.some((p) => p.group === gName)
 
+  const startPassed = useNow(start.toISOString()) >= start.getTime()
   const filled = rows.filter((r) => r.target.trim())
   const needsTarget = (row: AffectedRow) => !!row.note.trim() && !row.target.trim()
   const errors = {
     name: !name.trim() ? t('form.needName') : '',
-    times: !timesTyped ? t('form.enterStart') : !validLength ? t('form.enterLength') : '',
+    times: !timesTyped ? t('form.enterStart') : !validLength ? t('form.enterLength')
+      : startPassed && (requester || reviewing) ? t('req.needFutureStart') : '',
     systems: rows.some(needsTarget) ? t('form.needTarget') : filled.some((r) => !r.severity) ? t('form.needSeverity') : '',
   }
   const isDraft = !editing || existing?.status === 'draft'
@@ -293,6 +317,10 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
       setCurrent(bad)
       return fail(bad)
     }
+    if (requester && !asDraft && !reviewer) {
+      setReviewerMissing(true)
+      return shake(formRef.current?.querySelector<HTMLElement>('#reviewer'))
+    }
     // Keep fast saves quiet. For slower operations show completed stages, not a timer.
     let progress = 0
     let notification: ReturnType<typeof toast.loading> | undefined
@@ -371,15 +399,17 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
       }
 
       report(5)
-      if (isDraft && !asDraft) await pb.collection('downtimes').update(d.id, { status: 'pending' })
+      if (requester && reviewer && !asDraft) await requestReview(d.id, reviewer.id)
+      else if (isDraft && !asDraft) await pb.collection('downtimes').update(d.id, { status: 'pending' })
 
       await qc.invalidateQueries()
-      navigate(`/downtimes/${d.id}`)
+      navigate(`/downtimes/${d.id}`, { replace: editing && requester })
     })
     window.clearTimeout(delay)
     if (!saved) return
-    if (isDraft && !asDraft) celebrate('plan', t('stamp.plan'), name.trim())
-    else toast.success(editing && !asDraft ? t('common.saved') : t('form.drafted'))
+    if (requester && !asDraft) celebrate('review', t('req.sentTo', { name: firstName(reviewer?.name) }), name.trim())
+    else if (isDraft && !asDraft) celebrate('plan', t('stamp.plan'), name.trim())
+    else toast.success((editing && !asDraft) || reviewing ? t('common.saved') : t('form.drafted'))
   }
 
   function submit(e: FormEvent) {
@@ -395,7 +425,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   const total = approvers.length + informedOnly.length
   const triedOn = (s: Step) => tried.has(s)
   const err = (k: keyof typeof errors, s: Step, idAttr: string) => triedOn(s) && errors[k] ? <FieldError id={idAttr}>{errors[k]}</FieldError> : null
-  const title = t(editing ? 'form.editTitle' : copyId ? 'form.copyTitle' : 'form.newTitle')
+  const title = t(requester ? (editing ? 'req.edit' : 'nav.request') : editing ? 'form.editTitle' : copyId ? 'form.copyTitle' : 'form.newTitle')
   const back = editing ? `/downtimes/${id}` : copyId ? `/downtimes/${copyId}` : '/'
   const typedDay = new Date(`${day}T00:00`)
   const scheduleTime = (date: Date) => f.date(date, 'EEE d MMM, HH:mm')
@@ -408,11 +438,15 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   })
   const nameBad = triedOn(0) && !!errors.name
   const timesBad = !!errors.times
-  const peopleLine = editing && existing?.status !== 'draft' ? t('form.summaryEdit')
+  const requestLine = !reviewer ? t('req.summaryPick')
+    : total ? tn('req.summary', total, { name: firstName(reviewer.name) }) : t('req.summaryNobody', { name: firstName(reviewer.name) })
+  const peopleLine = requester ? requestLine : editing && existing?.status !== 'draft' ? t('form.summaryEdit')
     : total === 0 ? t('form.summaryNone')
       : t('form.summary', { total: tn('common.people', total), approve: approvers.length, fresh, inform: informedOnly.length })
   // Editing: saving is always one click away. Planning: the actions come with the last step.
   const showFoot = editing || current === null || current === 3
+  const sendLabel = requester ? <><Icon name="send" />{t('req.send')}</>
+    : editing && existing?.status !== 'draft' ? t('form.submitEdit') : t(reviewing ? 'act.publish' : 'form.submit')
   const sevOf = (sid: string) => severities.find((s) => s.id === sid)
 
   /* ---------------------------------------------------------------- step bodies */
@@ -440,9 +474,9 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
         <span id="contact-label">{t('form.contact')}</span>
         <div className="flex flex-wrap gap-1.5 items-center min-h-10" role="group" aria-labelledby="contact-label">
           {contact && <span className={`${chipStyles} solo-chip px-[0.75rem]`} title={contact.email}><bdi>{contact.name}</bdi></span>}
-          <button type="button" className={textButton} onClick={() => setPicker('contact')}>{t(contact ? 'form.contactChange' : 'form.contactPick')}</button>
+          {!requester && <button type="button" className={textButton} onClick={() => setPicker('contact')}>{t(contact ? 'form.contactChange' : 'form.contactPick')}</button>}
         </div>
-        <p className="hint text-(--mute) text-[0.875rem] mt-1.5 [.f_&]:mt-0">{t('form.contactHint')}</p>
+        <p className="hint text-(--mute) text-[0.875rem] mt-1.5 [.f_&]:mt-0">{t(requester ? 'req.contactHint' : 'form.contactHint')}</p>
       </div>
       <div className={fieldGroup}>
         <span>{t('form.tags')} <small>{t('common.optional')}</small></span>
@@ -752,17 +786,20 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
             {current !== null && current !== 2 && clashes.length > 0 && (
               <p className={overlapWarning} role="status">{clashes[0]}{clashes.length > 1 && <Num> +{clashes.length - 1}</Num>}</p>
             )}
+            {showFoot && requester && (
+              <ReviewerPicker admins={admins} value={reviewer?.id ?? ''} invalid={reviewerMissing && !reviewer} onChange={setPickedReviewer} />
+            )}
             {showFoot && <p className="summary mt-2.5 text-(--mute) flex flex-wrap items-center gap-y-1" aria-live="polite">{peopleLine}</p>}
             {current !== null && triedOn(current) && !valid(current) && <p className="neg [animation:dt-enter_var(--t-page)_var(--ease-enter)] text-(--danger)" role="alert">{t('x.fixErrors')}</p>}
             <div className={buttonRow}>
               {showFoot && (
                 <Button type="submit" data-send variant="default" busy={saving === 'send'} disabled={!!saving}>
-                  {editing && existing?.status !== 'draft' ? t('form.submitEdit') : t('form.submit')}
+                  {sendLabel}
                 </Button>
               )}
               {advance && <Button type="button" className="wnext" variant={showFoot ? 'outline' : 'default'} onClick={next}>{advance}</Button>}
               {showFoot && isDraft && (
-                <Button type="button" busy={saving === 'draft'} disabled={!!saving} onClick={() => save(true)}>{t('form.saveDraft')}</Button>
+                <Button type="button" busy={saving === 'draft'} disabled={!!saving} onClick={() => save(true)}>{t(reviewing ? 'form.submitEdit' : requester ? 'req.saveDraft' : 'form.saveDraft')}</Button>
               )}
               {current !== null && current > 0 && <Button type="button" variant="ghost" onClick={() => go((current - 1) as Step)}>{t('form.prev')}</Button>}
               {showFoot && <Button asChild variant="ghost" className="wcancel [@media(max-width:47.5em)]:[.formfoot_&]:hidden"><Link to={back}>{t('common.cancel')}</Link></Button>}
