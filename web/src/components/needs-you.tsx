@@ -12,6 +12,7 @@ import { Quote } from '@/components/bits'
 import { BusyIcon } from '@/components/busy-icon'
 import { systemsOf, When } from '@/components/downtime-view'
 import { Icon, type IconName } from '@/components/icons'
+import { AllClear } from '@/eggs/uptime/all-clear'
 import { RequestCard, type RequestCardProps } from '@/components/request-card'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { isAdmin, useUser } from '@/lib/auth'
@@ -287,7 +288,7 @@ export function NeedsYou({ data: latest, now }: { data: Downtime[]; now: number 
                 [.deck>&]:outline-none [.deck>&]:flex [.deck>&]:items-center [.deck>&]:gap-2.5 [&_svg]:w-5 [&_svg]:h-5
                 [&_svg]:flex-none [&_svg]:text-(--ok)" tabIndex={-1} data-front="" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, transition: { duration: 0.12 } }} transition={{ delay: LIFT_AT, duration: 0.28, ease: OUT }}>
-                <Icon name="approve" />{t('x.allClear')}
+                <AllClear />
               </motion.li>
             )}
             {shown.map((x, depth) => (

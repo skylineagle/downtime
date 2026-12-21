@@ -3,11 +3,13 @@ import { Input, Select } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { AnimatedNumber } from '@/components/ui/animated-number'
 import { SlidingIndicator } from '@/components/ui/sliding-indicator'
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Link } from 'react-router'
 import { LoadError, SearchIcon, Skel, StatusPill } from '@/components/bits'
 import { When } from '@/components/downtime-view'
 import { NeedsYou } from '@/components/needs-you'
+import { openEgg } from '@/eggs/stage/stage-store'
+import { eggFor } from '@/eggs/triggers/secret-search'
 import { useNow } from '@/hooks/use-now'
 import { useCanCreate } from '@/hooks/use-can-create'
 import { isAdmin, useUser } from '@/lib/auth'
@@ -105,6 +107,13 @@ export default function DashboardPage() {
     listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
+  const answerSearch = (event: KeyboardEvent) => {
+    const egg = event.key === 'Enter' && !list.length && eggFor(q)
+    if (!egg) return
+    event.preventDefault()
+    openEgg(egg)
+  }
+
   let empty
   if (searching) empty = <><p>{t('x.noMatch', { q: q.trim() })}</p><button className={textButton} onClick={() => setQ('')}>{t('x.clearSearch')}</button></>
   else if (system || tag) empty = <><p>{t('dash.empty')}</p><button className={textButton} onClick={() => { setSystem(''); setTag('') }}>{t('x.clearFilters')}</button></>
@@ -135,7 +144,7 @@ export default function DashboardPage() {
       <label className={`${searchField} home-search mt-6 [@media(min-width:61.25em)]:[.home-two>&]:[grid-area:4_/_1] [@media(min-width:61.25em)]:[.home-two>&]:m-0`}>
         <span className="sr absolute w-[1px] h-[1px] overflow-hidden [clip:rect(0_0_0_0)] whitespace-nowrap">{t('common.search')}</span>
         <SearchIcon />
-        <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('dash.searchPh')} aria-label={t('dash.searchPh')} autoComplete="off" />
+        <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={answerSearch} placeholder={t('dash.searchPh')} aria-label={t('dash.searchPh')} autoComplete="off" />
       </label>
 
       {/* Where it sits above the list, it makes way for search results. Hidden, not unmounted: the deck keeps its place. */}

@@ -9,6 +9,8 @@ import hebrew from '@fullcalendar/core/locales/he'
 import { useMemo, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router'
 import { LoadError, Num, SevDot } from '@/components/bits'
+import { openEgg } from '@/eggs/stage/stage-store'
+import { usePresses } from '@/eggs/triggers/use-presses'
 import { useFormat, useI18n } from '@/lib/i18n'
 import { affected, type Downtime } from '@/lib/pb'
 import { useDowntimes, useSeverities } from '@/lib/queries'
@@ -104,7 +106,8 @@ export default function CalendarPage() {
     setAnchor(next)
     if (month) setDay(startOfMonth(next))
   }
-  const today = () => { setAnchor(now); setDay(now) }
+  const fidget = usePresses({ count: 5, within: 3000, onReached: () => openEgg('freeze') })
+  const today = () => { setAnchor(now); setDay(now); fidget() }
   const label = month
     ? f.date(monthStart, 'MMMM yyyy')
     : t('cal.week', { from: f.date(weekStart, 'd MMM'), to: f.date(addDays(weekStart, 6), 'd MMM yyyy') })

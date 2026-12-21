@@ -1,9 +1,16 @@
 import { textButton } from '@/components/ui/control-styles'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { Menu } from '@/components/bits'
 import { SlidingIndicator } from '@/components/ui/sliding-indicator'
 import { ProfilePhoto } from '@/components/profile-photo'
+import { throwConfetti } from '@/eggs/confetti/confetti'
+import { useFinds } from '@/eggs/egg-queries'
+import { EggStage } from '@/eggs/stage/egg-stage'
+import { openEgg } from '@/eggs/stage/stage-store'
+import { listenForCode } from '@/eggs/triggers/konami'
+import { usePresses } from '@/eggs/triggers/use-presses'
+import { useDiscover } from '@/eggs/use-discover'
 import { useCanCreate } from '@/hooks/use-can-create'
 import { isAdmin, logout, updateMe, useUser } from '@/lib/auth'
 import { crossFade } from '@/lib/cross-fade'
@@ -79,6 +86,7 @@ const icons = {
   settings: 'M4 7h6m4 0h6M4 17h10m4 0h2M10 4v6m6 4v6',
   theme: 'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z',
   language: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M2 12h20M12 2q-8 10 0 20 8-10 0-20',
+  breakRoom: 'M7 12h4M9 10v4M15 11h.01M17.5 13.5h.01M6.5 6h11a4.5 4.5 0 0 1 4.3 5.6l-1.2 4.6a2.4 2.4 0 0 1-4.2 1L14.5 15h-5l-1.9 2.2a2.4 2.4 0 0 1-4.2-1l-1.2-4.6A4.5 4.5 0 0 1 6.5 6Z',
   logout: 'M10 4H4v16h6M9 12h12m-5-5 5 5-5 5',
 }
 
@@ -136,10 +144,22 @@ export function AppShell({ children }: { children: ReactNode }) {
     window.scrollTo(0, 0)
   }, [loc.pathname])
   const barRef = useStuck()
+  const logoRef = useRef<HTMLAnchorElement>(null)
+  const discover = useDiscover()
+  const { data: finds = [] } = useFinds()
+  const hasFound = finds.some((find) => find.user === user?.id)
+  const pressLogo = usePresses({ count: 2, within: 400, onReached: () => {
+    const mark = logoRef.current?.querySelector('svg')
+    if (!mark) return
+    throwConfetti(mark)
+    void discover('confetti')
+  } })
+  const flickLight = usePresses({ count: 4, within: 12_000, onReached: () => openEgg('blackout') })
+  const codeRef = useCallback((element: HTMLElement | null) => (element ? listenForCode(() => openEgg('nines')) : undefined), [])
   const onDowntime = loc.pathname.startsWith('/downtimes')
 
   return (
-    <div className="app-shell [&>main]:pt-10
+    <div ref={codeRef} className="app-shell [&>main]:pt-10
       [@media(max-width:61.25em)]:[&>main]:[padding-block:1.875rem_calc(6.875rem_+_env(safe-area-inset-bottom))]
       overflow-x-clip
       [@media(max-width:61.25em)]:[&>main:has(.wiz-page)]:[padding-block:0.875rem_calc(0.875rem_+_env(safe-area-inset-bottom))]
@@ -167,7 +187,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           py-0 px-9 [height:var(--shell-h)] [@media(max-width:61.25em)]:flex [@media(max-width:61.25em)]:justify-between
           [@media(max-width:61.25em)]:[padding:0.875rem_1.125rem_0] [@media(max-width:61.25em)]:h-auto
           [@media(max-width:61.25em)]:gap-2">
-          <Link to="/" className="shell-brand [justify-self:start] text-[1.25rem] font-[650] tracking-[-0.015em] leading-[1] [@media(max-width:61.25em)]:text-[1.125rem]"><Logo className="shell-logo [&_svg]:w-8 [&_svg]:h-8 [&_svg]:[margin-inline:-0.375rem_-0.25em]" /></Link>
+          <Link ref={logoRef} to="/" onClick={pressLogo} className="shell-brand select-none [justify-self:start] text-[1.25rem] font-[650] tracking-[-0.015em] leading-[1] [@media(max-width:61.25em)]:text-[1.125rem]"><Logo className="shell-logo [&_svg]:w-8 [&_svg]:h-8 [&_svg]:[margin-inline:-0.375rem_-0.25em]" /></Link>
           <nav className="switchboard relative isolate flex p-1 bg-(--soft) rounded-(--pill) [&_a]:flex [&_a]:items-center [&_a]:whitespace-nowrap
             [&_a]:justify-center [&_a]:min-h-9.5 [&_a]:px-[1.0625rem] [&_a]:text-(--mute) [&_a]:font-[500]
             [&_a]:rounded-(--pill) [&_a:hover]:text-(--ink) [&_a:not([aria-current]):hover]:bg-(--hover)
@@ -217,7 +237,8 @@ export function AppShell({ children }: { children: ReactNode }) {
               }
               items={[
                 { label: <><ShellIcon name="settings" />{t('nav.settings')}</>, onSelect: () => navigate('/settings') },
-                { label: <><ShellIcon name="theme" />{dark ? t('x.lightMode') : t('x.darkMode')}</>, onSelect: () => crossFade(() => { toggleTheme(); setDark(!dark) }) },
+                { label: <><ShellIcon name="theme" />{dark ? t('x.lightMode') : t('x.darkMode')}</>, onSelect: () => { crossFade(() => { toggleTheme(); setDark(!dark) }); flickLight() } },
+                ...(hasFound ? [{ label: <><ShellIcon name="breakRoom" />{t('egg.breakRoom')}</>, onSelect: () => navigate('/break-room') }] : []),
                 { label: <><ShellIcon name="language" />{lang === 'he' ? 'English' : 'עברית'}</>, onSelect: switchLang },
                 { label: <><ShellIcon name="logout" />{t('nav.logout')}</>, onSelect: () => logout(), sep: true },
               ]}
@@ -232,6 +253,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         [&:has(.detail-page)]:pb-10 [@media(max-width:61.25em)]:[&:has(.detail-page)]:pt-2
         [@media(max-width:61.25em)]:[&:has(.detail-page)]:[padding-bottom:calc(6rem_+_env(safe-area-inset-bottom))]
         [&:has(.wiz-page)]:max-w-[65rem] view enter [animation:dt-enter_var(--t-page)_var(--ease-enter)]">{children}</main>
+      <EggStage />
     </div>
   )
 }

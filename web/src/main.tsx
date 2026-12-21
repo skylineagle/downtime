@@ -1,12 +1,13 @@
 import { MotionConfig } from 'motion/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { toast } from '@yusufceng1z/ding-react'
-import { Fragment, StrictMode, type ReactNode } from 'react'
+import { Fragment, lazy, StrictMode, Suspense, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation } from 'react-router'
 import { AppShell, applyStoredTheme } from '@/components/app-shell'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { AppToaster } from '@/components/ui/toaster'
+import { closeEgg } from '@/eggs/stage/stage-store'
 import { onAccountChange, useUser } from '@/lib/auth'
 import { I18nProvider, storedLang } from '@/lib/i18n'
 import { pb } from '@/lib/pb'
@@ -24,6 +25,8 @@ import './index.css'
 
 applyStoredTheme()
 
+const BreakRoomPage = lazy(() => import('@/eggs/break-room/break-room'))
+
 // networkMode 'always': without it a query started offline waits silently and looks like an empty answer.
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 15_000, retry: 1, networkMode: 'always' } } })
 
@@ -32,6 +35,7 @@ const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 15
 onAccountChange(() => {
   queryClient.clear()
   toast.dismiss()
+  closeEgg()
   void pb.realtime.unsubscribe().catch(() => {})
 })
 
@@ -74,6 +78,7 @@ const router = createBrowserRouter([
       { path: '/downtimes/:id', element: <DowntimePage /> },
       { path: '/downtimes/:id/edit', element: <DowntimeFormPage /> },
       { path: '/settings', element: <SettingsPage /> },
+      { path: '/break-room', element: <Suspense fallback={null}><BreakRoomPage /></Suspense> },
       {
         element: <RequireAdmin />,
         children: [
