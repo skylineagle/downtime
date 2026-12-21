@@ -214,7 +214,7 @@ docker compose logs -f downtime     # wait for "Server started"
 The container serves plain HTTP on port 8090. Put your usual reverse proxy (IIS ARR, nginx, Traefik…) in front of it with your internal certificate, and forward everything to `http://<host>:8090`. The proxy must:
 - allow **Server-Sent Events** for `/api/realtime` (turn off response buffering, e.g. nginx `proxy_buffering off;`), so the app updates live;
 - pass `Host` and `X-Forwarded-*` headers;
-- allow uploads of at least a few MB.
+- allow large uploads. Downtime attachments have no size limit of their own, so the proxy's limit is the one that applies (nginx `client_max_body_size`, IIS `maxAllowedContentLength`).
 
 Then set `APP_URL` (or Settings → App defaults → App URL) to the HTTPS address.
 

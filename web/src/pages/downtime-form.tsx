@@ -9,6 +9,9 @@ import { toast } from '@yusufceng1z/ding-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { AttachmentField } from '@/components/attachments/attachment-field'
+import { FileGrid } from '@/components/attachments/file-grid'
+import { FileTile } from '@/components/attachments/file-tile'
 import { Av, LoadError, Num, SevDot, Skel } from '@/components/bits'
 import { DurationPicker } from '@/components/duration-picker'
 import { Facts, GroupedPeople, InformedChips, Prose, SystemsList, WhenLine } from '@/components/downtime-view'
@@ -17,6 +20,8 @@ import {
 } from '@/components/pickers'
 import { SentencePicker } from '@/components/sentence-picker'
 import { useChangeDirection } from '@/hooks/use-change-direction'
+import { uploadAttachment, useAttachments } from '@/lib/attachment-queries'
+import { savedFile, type AttachmentFile } from '@/lib/attachments'
 import { useUser } from '@/lib/auth'
 import { easeEnter } from '@/lib/motion'
 import { shake } from '@/lib/shake'
@@ -144,6 +149,16 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   const [informed, setInformed] = useState<PickedPerson[]>(() => pickPeople(existing, 'inform'))
   const [picker, setPicker] = useState<null | 'contact'>(null)
   const [openRow, setOpenRow] = useState<string | null>(null)
+  const attachments = useAttachments(id)
+  const [addedFiles, setAddedFiles] = useState<(AttachmentFile & { added: File })[]>([])
+  const [removedFiles, setRemovedFiles] = useState<ReadonlySet<string>>(() => new Set())
+  const savedFiles = attachments.data ?? []
+  const files = [...savedFiles.filter((a) => !removedFiles.has(a.id)).map(savedFile), ...addedFiles]
+  const addFiles = (picked: File[]) => setAddedFiles((cur) => [...cur, ...picked.map((file) => ({ key: uid(), name: file.name, size: file.size, added: file }))])
+  const removeFile = (file: AttachmentFile) => {
+    if (file.saved) setRemovedFiles((cur) => new Set(cur).add(file.key))
+    else setAddedFiles((cur) => cur.filter((x) => x.key !== file.key))
+  }
   const { run, busy: saving } = useAction()
   useEffect(() => {
     if (openRow) formRef.current?.querySelector(`[data-row="${openRow}"]`)?.scrollIntoView({ block: 'nearest' })
@@ -285,7 +300,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
       notification = toast.loading(t('form.saving'), { description: name.trim(), progress })
     }, 450)
     const report = (stage: number) => {
-      progress = stage / 5
+      progress = stage / 6
       if (notification !== undefined) toast.update(notification, { progress })
     }
     const saved = await run(asDraft ? 'draft' : 'send', async () => {
@@ -339,6 +354,22 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
       }
 
       report(4)
+      try {
+        for (const a of savedFiles.filter((x) => removedFiles.has(x.id))) {
+          await pb.collection('downtime_attachments').delete(a.id)
+        }
+        for (const file of addedFiles) {
+          await uploadAttachment(d.id, file.added, me!.id)
+          // A failed save of an existing downtime is retried on the same record.
+          if (editing) removeFile(file)
+        }
+      } catch (error) {
+        // A new downtime is created again on retry, so the half-saved one goes.
+        if (!editing) await pb.collection('downtimes').delete(d.id)
+        throw error
+      }
+
+      report(5)
       if (isDraft && !asDraft) await pb.collection('downtimes').update(d.id, { status: 'pending' })
 
       await qc.invalidateQueries()
@@ -396,11 +427,11 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
       <div className="pair grid [gap:0_1.5rem] [@container(min-width:33.75rem)]:grid-cols-[1fr_1fr]">
       <div className={fieldGroup}>
         <label htmlFor="purpose">{t('form.purpose')} <small>{t('common.optional')}</small></label>
-        <Textarea id="purpose" rows={4} className="h-[5lh] [@media(max-height:45em)]:h-[3lh] [@media(max-width:47.5em)]:h-[3lh]" value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder={t('form.purposePh')} />
+        <Textarea id="purpose" rows={3} className="h-[3lh]" value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder={t('form.purposePh')} />
       </div>
       <div className={fieldGroup}>
         <label htmlFor="meaning">{t('form.meaning')} <small>{t('common.optional')}</small></label>
-        <Textarea id="meaning" rows={4} className="h-[5lh] [@media(max-height:45em)]:h-[3lh] [@media(max-width:47.5em)]:h-[3lh]" value={meaning} onChange={(e) => setMeaning(e.target.value)} placeholder={t('form.meaningPh')} />
+        <Textarea id="meaning" rows={3} className="h-[3lh]" value={meaning} onChange={(e) => setMeaning(e.target.value)} placeholder={t('form.meaningPh')} />
       </div>
       </div>
       <div className="pair grid [gap:0_1.5rem] [@container(min-width:33.75rem)]:grid-cols-[1fr_1fr]">
@@ -417,6 +448,8 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
         <TagInput items={tags} value={tagNames} onChange={setTagNames} />
       </div>
       </div>
+      <LoadError q={attachments} />
+      <AttachmentField files={files} onAdd={addFiles} onRemove={removeFile} />
     </>
   )
 
@@ -466,6 +499,7 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
         [@media(min-width:47.5em)]:text-[2.125rem] [@media(min-width:47.5em)]:leading-[1.15] [.wsum_&]:m-0"><bdi>{name.trim() || t('form.untitled')}</bdi></p>
       <Prose purpose={purpose} meaning={meaning} as="h3" />
       <Facts contact={contact} tags={tagNames.map((n) => ({ key: n, name: n }))} />
+      {files.length > 0 && <FileGrid>{files.map((file) => <FileTile key={file.key} file={file} />)}</FileGrid>}
     </div>
   )
 
