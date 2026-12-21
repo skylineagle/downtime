@@ -27,7 +27,7 @@ export const ScheduleNotes: FC<ScheduleNotesProps> = ({ start, end, passed, erro
   const when = (window: PlannedWindow) => isSameDay(window.start, start) && isSameDay(window.end, start)
     ? `${f.hm(window.start)}–${f.hm(window.end)}` : f.range(window.start, window.end)
   return (
-    <div className="schedule-notes grid gap-1 mt-5 text-[0.9375rem] text-(--ink2) num [&_p]:m-0 [&_p]:wrap-anywhere" aria-live="polite">
+    <div className="schedule-notes grid gap-1 mt-5 first:mt-0 text-[0.9375rem] text-(--ink2) num [&_p]:m-0 [&_p]:wrap-anywhere" aria-live="polite">
       {error && <FieldError id="schedule-error">{error}</FieldError>}
       {passed && !error && <p className="text-(--acc)">{t('form.startPassed')}</p>}
       <LoadError q={planned} text={t('load.planned')} />

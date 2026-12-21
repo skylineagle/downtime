@@ -1,5 +1,5 @@
 import { test, expect, type Page } from './fixtures'
-import { authHeaders, login } from './helpers'
+import { ask, authHeaders, login, pickDay, typeAnswer } from './helpers'
 
 const url = (c: string) => `/api/collections/${c}/records`
 const columns = (page: Page) => page.locator('.d-story, .d-people').evaluateAll(els =>
@@ -114,7 +114,7 @@ test('a postponed downtime shows no date at all, on its page or in the list', as
   await expect(page.locator('.d-head')).not.toContainText(/\d\d:\d\d/)
   // The empty calendar page itself opens the form for a new date.
   await page.locator('.no-date .cal-page').click()
-  await expect(page.getByRole('dialog').getByLabel('New start', { exact: true })).toBeVisible()
+  await expect(page.getByRole('dialog').getByRole('button', { name: /^Start date/ })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await page.goto('/')
@@ -134,25 +134,47 @@ test('a new date keeps the length until the end is changed too', async ({ page }
   await page.getByRole('button', { name: 'More', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Reschedule' }).click()
   const sheet = page.getByRole('dialog')
-  const from = sheet.getByLabel('New start HH:MM')
-  const to = sheet.getByLabel('New end HH:MM')
+  const from = sheet.locator('#schedule-time')
+  const to = sheet.locator('#schedule-endTime')
   const save = sheet.getByRole('button', { name: 'Save & email everyone' })
-  await from.fill('21:30')
-  await from.press('Enter')
-  await expect(to).toHaveValue('22:30')
-  await expect(sheet).toContainText('Length: 1h')
-  await to.fill('21:00')
-  await to.press('Enter')
-  await expect(sheet.getByRole('alert')).toHaveText('The end must be after the start.')
+  const stored = async () => (await page.request.get(url('downtimes') + '/' + id, { headers })).json()
+  await expect(sheet.locator('#schedule-question')).toHaveCount(0)
+  await expect(sheet.locator('.rollback')).toHaveCount(0)
+  await typeAnswer(page, 'time', '21:30')
+  await expect(to).toContainText('22:30')
+  await expect(sheet.locator('#schedule-length')).toContainText('1h')
+  await expect(sheet).not.toContainText('(was 1h)')
+  await typeAnswer(page, 'endTime', '21:00')
+  const refusal = sheet.getByRole('alert')
+  await expect(refusal).toHaveText('Enter a time after the start, like 23:15.')
   await save.click()
-  await expect(sheet).toBeVisible()
-  await to.fill('23:45')
-  await to.press('Enter')
+  await expect(refusal).toBeVisible()
+  await expect(to).toContainText('22:30')
+  await typeAnswer(page, 'endTime', '23:45')
   await expect(sheet).toContainText('(was 1h)')
+
+  // A typed answer is shown as a time before anything can be sent.
+  const before = await stored()
+  await ask(page, 'time')
+  await sheet.locator('#schedule-typed').fill('22:00')
+  await save.click()
+  await expect(from).toContainText('22:00')
+  await expect(to).toContainText('00:15')
+  await expect(sheet.locator('#schedule-question')).toHaveCount(0)
+  expect((await stored()).start).toBe(before.start)
+
+  const day = new Date(start)
+  day.setDate(day.getDate() + 7)
+  await pickDay(page, 'endDay', [day.getFullYear(), day.getMonth() + 1, day.getDate()].map((part) => String(part).padStart(2, '0')).join('-'))
+  await save.click()
+  await expect(refusal).toHaveText('Choose the time it ends.')
+  expect((await stored()).start).toBe(before.start)
+  await typeAnswer(page, 'endTime', '23:45')
   await save.click()
   await expect(sheet).toHaveCount(0)
-  const saved = await (await page.request.get(url('downtimes') + '/' + id, { headers })).json()
-  expect(Date.parse(saved.end) - Date.parse(saved.start)).toBe(135 * 60000)
+  const saved = await stored()
+  expect(new Date(saved.start).getHours()).toBe(22)
+  expect(Date.parse(saved.end) - Date.parse(saved.start)).toBe(105 * 60000)
 })
 
 test('the comment button sits inside its field and works once something is typed', async ({ page }) => {

@@ -21,6 +21,7 @@ import {
   ensureUsers, PeopleChips, PeopleList, PeopleSheet, personFromUser, SystemCombo, TagInput, type CatalogItem, type PickedPerson,
 } from '@/components/pickers'
 import { ReviewerPicker } from '@/components/reviewer-picker'
+import { RollbackPicker } from '@/components/rollback-picker'
 import { SchedulePicker } from '@/components/schedule-picker'
 import { useCanCreate } from '@/hooks/use-can-create'
 import { useChangeDirection } from '@/hooks/use-change-direction'
@@ -469,8 +470,10 @@ function DowntimeForm({ id, copyId, existing, defaultSeverity }: { id?: string; 
   )
 
   const editSchedule = (
-    <SchedulePicker schedule={schedule} rollback={rollback} onRollback={setRollback}
-      passed={startPassed && !(editing && schedule.isUnchanged)} error={schedule.missing ? '' : errors.times} excluded={[id, ...overlaps.map((o) => o.id)]} />
+    <SchedulePicker schedule={schedule}
+      passed={startPassed && !(editing && schedule.isUnchanged)} error={schedule.missing ? '' : errors.times} excluded={[id, ...overlaps.map((o) => o.id)]}>
+      {end && schedule.minutes && <RollbackPicker end={end} minutes={schedule.minutes} rollback={rollback} onChange={setRollback} />}
+    </SchedulePicker>
   )
 
   // Finished steps are drawn with the downtime page's own pieces, so the summary is what the page will show.
