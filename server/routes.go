@@ -70,6 +70,7 @@ func ensurePickedUsers(e *core.RequestEvent, dir directory) error {
 	}
 	users := make(map[string]string, len(body.People))
 	pending := make(map[string]pendingUser)
+	trustsPickedDetails := e.Auth.GetString("role") == "admin"
 	for _, pick := range body.People {
 		email := strings.ToLower(strings.TrimSpace(pick.Email))
 		address, err := mail.ParseAddress(email)
@@ -88,7 +89,7 @@ func ensurePickedUsers(e *core.RequestEvent, dir directory) error {
 
 		person := pick.Person
 		source := "directory"
-		if pick.EmailOnly {
+		if pick.EmailOnly || !trustsPickedDetails {
 			person = Person{Email: email}
 			source = "local"
 			match, err := dir.FindByEmail(email)
@@ -159,11 +160,11 @@ func registerRoutes(app core.App, dir directory) {
 				}
 			}
 			return e.JSON(http.StatusOK, out)
-		}).Bind(apis.RequireAuth("users")).BindFunc(requireAdmin)
+		}).Bind(apis.RequireAuth("users"))
 
 		r.POST("/api/directory/ensure-users", func(e *core.RequestEvent) error {
 			return ensurePickedUsers(e, dir)
-		}).Bind(apis.RequireAuth("users")).BindFunc(requireAdmin)
+		}).Bind(apis.RequireAuth("users"))
 
 		r.POST("/api/settings/smtp-test", sendSMTPTest).
 			Bind(apis.RequireAuth("users")).BindFunc(requireAdmin)

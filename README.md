@@ -28,9 +28,18 @@ The dashboard ring counts people who responded, including those who declined. Ch
 
 Downtime notifications default to Hebrew with right-to-left formatting. A recipient’s saved language takes priority. Admins can change **Settings → App defaults → Default email language** independently of the interface. The SMTP test follows the same preference.
 
+## Requesting a downtime
+
+Users and viewers can open **Request a downtime**, fill in the same form and pick an admin to review it. The requester is the contact. Only that admin is emailed.
+
+- **Publish & send emails** starts the normal approvals. Publishing doesn't count as the admin's own approval.
+- **Send back** returns the request with a note. The requester can fix it and send it again.
+
+Any admin can review a request, not only the one who was picked. Requesters can take a request back until it is published. After that, only admins can change it.
+
 ## Adding someone outside the directory
 
-As an admin, open **Add person or group** under **Needs to approve** or **Keep informed** and paste one email address. You can also type it and choose **Add by email**. The address appears immediately. Saving reuses a matching account or creates a regular user. Drafts send no invitations until published. Approvers can respond from their email. To sign in to the app, an external participant needs an app password. Check the address before publishing, since an external recipient will receive downtime details.
+Open **Add person or group** under **Needs to approve** or **Keep informed** and paste one email address. You can also type it and choose **Add by email**. The address appears immediately. Saving reuses a matching account or creates a regular user. Drafts send no invitations until published. Approvers can respond from their email. To sign in to the app, an external participant needs an app password. Check the address before publishing, since an external recipient will receive downtime details.
 
 ## Connecting an MCP client
 
@@ -311,7 +320,7 @@ It signs in, opens the mailbox and reads the newest message, and names the step 
 ### 9. Admins, roles and defaults
 
 - **Make the first admin:** sign in to the app once, then in the dashboard go to **Collections → users**, open your record and set `role` to `admin`. After that, admins manage roles in the app's **Users** page.
-- Roles: **admin** (plans and manages downtimes, groups, users and defaults), **viewer** (sees everything, and can only answer the downtimes they're asked to approve), **user** (sees and answers the downtimes they're on).
+- Roles: **admin** (plans and manages downtimes, groups, users and defaults), **viewer** (sees everything, can request downtimes, and answers the ones they're asked to approve), **user** (can request downtimes, and sees and answers the ones they're on).
 - Admins set app-wide defaults in the app under **Settings → App defaults**: reminder times, default language (English or Hebrew), app URL and sender name. Severity levels live in the **severities** collection in the dashboard.
 
 ### 10. Backups, updates and monitoring

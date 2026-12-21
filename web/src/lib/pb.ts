@@ -117,10 +117,16 @@ export interface Downtime extends RecordModel {
   attention_reason?: 'declined' | 'unapproved' | ''
   override?: boolean
   creator: string
+  reviewer?: string
+  reviewed_by?: string
+  reviewed_at?: string
+  review_note?: string
   tags: string[]
   expand?: {
     creator?: User
     contact?: User
+    reviewer?: User
+    reviewed_by?: User
     tags?: Tag[]
     downtime_participants_via_downtime?: Participant[]
     downtime_affected_via_downtime?: Affected[]
@@ -138,7 +144,7 @@ export interface Activity extends RecordModel {
 }
 
 export const DOWNTIME_EXPAND =
-  'creator,contact,tags,downtime_participants_via_downtime.user,downtime_participants_via_downtime.recorded_by,' +
+  'creator,contact,reviewer,reviewed_by,tags,downtime_participants_via_downtime.user,downtime_participants_via_downtime.recorded_by,' +
   'downtime_affected_via_downtime.target,downtime_affected_via_downtime.severity'
 
 export interface DirectoryPerson {

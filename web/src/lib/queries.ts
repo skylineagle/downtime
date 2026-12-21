@@ -155,6 +155,15 @@ export const resolve = (downtimeId: string, action: 'proceed' | 'undo_proceed') 
 export const cancelDowntime = (downtimeId: string, reason: string, notify: boolean) =>
   pb.send(`/api/downtimes/${downtimeId}/resolve`, { method: 'POST', body: { action: 'cancel', reason, notify } })
 
+export const requestReview = (downtimeId: string, reviewer: string) =>
+  pb.send(`/api/downtimes/${downtimeId}/request-review`, { method: 'POST', body: { reviewer } })
+
+export const takeBackRequest = (downtimeId: string) =>
+  pb.send(`/api/downtimes/${downtimeId}/take-back`, { method: 'POST' })
+
+export const sendBackRequest = (downtimeId: string, note: string) =>
+  pb.send(`/api/downtimes/${downtimeId}/send-back`, { method: 'POST', body: { note } })
+
 export interface Overlap {
   id: string
   name: string

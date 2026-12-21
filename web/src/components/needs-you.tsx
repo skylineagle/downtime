@@ -12,6 +12,7 @@ import { Quote } from '@/components/bits'
 import { BusyIcon } from '@/components/busy-icon'
 import { systemsOf, When } from '@/components/downtime-view'
 import { Icon, type IconName } from '@/components/icons'
+import { RequestCard, type RequestCardProps } from '@/components/request-card'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { isAdmin, useUser } from '@/lib/auth'
 import { errorText } from '@/lib/errors'
@@ -19,12 +20,13 @@ import { useI18n } from '@/lib/i18n'
 import { easeEnter as OUT } from '@/lib/motion'
 import { firstName } from '@/lib/names'
 import { approvers, participants, windowEnded, type Downtime, type MailReply, type Participant } from '@/lib/pb'
+import { isRequester, isReviewing, isSentBack } from '@/lib/requests'
 import { addReason, decide, handleReply, undoDecision, useMailReplies } from '@/lib/queries'
 import { toastArrived, useToastArriving } from '@/lib/toast-arrival'
 import { undoToast } from '@/lib/undo-toast'
 
 // p: my own pending approval. mail: an approver's emailed answer for an admin to read. Neither: an admin decision.
-type Item = { key: string; d: Downtime; p?: Participant; mail?: { from: Participant; replies: MailReply[] } }
+type Item = { key: string; d: Downtime; p?: Participant; mail?: { from: Participant; replies: MailReply[] }; request?: RequestCardProps['kind'] }
 type Meaning = 'approved' | 'rejected' | 'dismissed'
 
 /* ------------------------------------------------------------------ motion */
@@ -97,6 +99,9 @@ export function NeedsYou({ data: latest, now }: { data: Downtime[]; now: number 
     .filter((d) => ['pending', 'attention'].includes(d.status) && mine(d)?.state === 'pending' && !windowEnded(d, now))
     .sort(soonest).map((d): Item => ({ key: `ask-${d.id}`, d, p: mine(d) }))
   const held = isAdmin(user) ? data.filter((d) => d.status === 'attention').sort(soonest).map((d): Item => ({ key: `held-${d.id}`, d })) : []
+  const requests = data
+    .filter((d) => (isReviewing(d) ? d.reviewer === user?.id && isAdmin(user) : isSentBack(d) && isRequester(d, user)))
+    .sort(soonest).map((d): Item => ({ key: `request-${d.id}-${d.reviewed_at ?? ''}`, d, request: isReviewing(d) ? 'review' : 'sentBack' }))
   // One card per person: what they wrote last can change what they wrote before.
   const mails = data
     .filter((d) => ['pending', 'approved', 'attention', 'started'].includes(d.status) && !windowEnded(d, now))
@@ -104,7 +109,7 @@ export function NeedsYou({ data: latest, now }: { data: Downtime[]; now: number 
       const own = replies.filter((r) => r.participant === from.id)
       return own.length ? [{ key: `mail-${own[own.length - 1].id}`, d, mail: { from, replies: own } }] : []
     }))
-  const waiting = [...mails, ...held, ...asked].filter((x) => !sent.has(x.key) && x.key !== declined?.key)
+  const waiting = [...mails, ...held, ...requests, ...asked].filter((x) => !sent.has(x.key) && x.key !== declined?.key)
   // Forget a sent answer once the list agrees, so the same downtime can ask again later.
   const catching = [...sent].filter(([k]) => [...asked, ...mails].some((x) => x.key === k))
   if (catching.length < sent.size) setSent(new Map(catching))
@@ -239,6 +244,7 @@ export function NeedsYou({ data: latest, now }: { data: Downtime[]; now: number 
   // Read from the latest list, so it is also right when a colleague got there first.
   const outcome = (x: Item): Outcome | null => {
     if (x.mail) return sent.get(x.key) ?? null
+    if (x.request) return null
     const d = data.find((y) => y.id === x.d.id)
     if (x.p) {
       const answer = sent.get(x.key) ?? (d && mine(d)?.state)
@@ -290,6 +296,7 @@ export function NeedsYou({ data: latest, now }: { data: Downtime[]; now: number 
                   ? <AskCard d={x.d} p={x.p} declined={x.key === declined?.key} pending={pendingOn(x)} titleId={`need-${x.key}`}
                       onAnswer={(v) => void answer(x, v)} onUndo={() => void undo(x)} onClose={closeDeclined} />
                   : x.mail ? <MailCard d={x.d} mail={x.mail} pending={pendingOn(x)} titleId={`need-${x.key}`} onFile={(v) => void file(x, v)} />
+                  : x.request ? <RequestCard d={x.d} kind={x.request} titleId={`need-${x.key}`} />
                   : <HeldCard d={x.d} titleId={`need-${x.key}`} tooSoon={tooSoon} onAct={() => setLast({ by: 'handled' })} onSheet={(kind) => setSheet({ kind, d: x.d })} />}
               </Card>
             ))}
@@ -341,7 +348,7 @@ function Card({ x, depth, move, children }: { x: Item; depth: number; move: Move
       [@container_needs_(max-width:38.75rem)]:[.deck>&]:grid-cols-[minmax(0,_1fr)]
       [@container_needs_(max-width:38.75rem)]:[.deck>&]:min-h-58
       [@container_needs_(max-width:38.75rem)]:[.deck>&]:p-4.5
-      [@container_needs_(max-width:38.75rem)]:[.deck>&]:[align-content:space-between] ${x.p || x.mail ? '' : 'attn-card [.need&]:[border-color:color-mix(in_srgb,_var(--acc)_40%,_var(--line))]'} ${x.mail ? 'mail-card' : ''}`} style={{ zIndex: away ? DEPTH + 1 : DEPTH - depth }}
+      [@container_needs_(max-width:38.75rem)]:[.deck>&]:[align-content:space-between] ${x.p || x.mail || x.request ? '' : 'attn-card [.need&]:[border-color:color-mix(in_srgb,_var(--acc)_40%,_var(--line))]'} ${x.mail ? 'mail-card' : ''}`} style={{ zIndex: away ? DEPTH + 1 : DEPTH - depth }}
       custom={deal} variants={cardVariants(x, depth)} initial="enter" animate="rest" exit="leave"
       // The stack moves up as the handled card lifts off it, not while it is still covered.
       transition={{ type: 'spring', duration: 0.45, bounce: 0.12, delay: move.by === 'handled' ? LIFT_AT : 0 }}

@@ -6,6 +6,7 @@ import { useFormat, useI18n } from '@/lib/i18n'
 import type { Downtime, Severity } from '@/lib/pb'
 import { animateHeight } from '@/lib/animate-height'
 import { initials } from '@/lib/names'
+import { isReviewing } from '@/lib/requests'
 import { cn } from '@/lib/utils'
 
 /** Round initials. */
@@ -19,25 +20,27 @@ export const UserAvatar = Av
 export function useStatusText() {
   const { t } = useI18n()
   const f = useFormat()
-  return (d: Pick<Downtime, 'status' | 'attention_reason'>, full = false) => {
+  return (d: Pick<Downtime, 'status' | 'attention_reason' | 'reviewer'>, full = false) => {
+    if (isReviewing(d)) return t('status.review')
     if (d.status !== 'attention') return f.status(d.status)
     const why = t(d.attention_reason === 'unapproved' ? 'attention.unapproved' : 'attention.declined')
     return full ? `${t('status.attention')} · ${why}` : why
   }
 }
 
-export function StatusPill({ d, full }: { d: Pick<Downtime, 'status' | 'attention_reason'>; full?: boolean }) {
+export function StatusPill({ d, full }: { d: Pick<Downtime, 'status' | 'attention_reason' | 'reviewer'>; full?: boolean }) {
   const text = useStatusText()
   return (
     <span className={`st inline-flex items-center gap-[0.4375rem] text-[0.875rem] font-[500] whitespace-nowrap text-(--ink2) [transition:color_0.2s]
       [.st-attention&]:text-(--acc) [.st-attention_&]:text-(--acc) [.st-started&]:text-(--ink)
       [.st-finished&]:text-(--mute) [.st-cancelled&]:text-(--mute) [.st-postponed&]:text-(--mute)
-      [.st-draft&]:text-(--mute) st-${d.status}`} data-status={d.status}>
+      [.st-draft&]:text-(--mute) [.st-review&]:text-(--ink) st-${isReviewing(d) ? 'review' : d.status}`} data-status={d.status}>
       <i className="sdot [transition:background_0.2s,box-shadow_0.2s] motion-reduce:animate-none! w-2 h-2 rounded-[50%] inline-block flex-none bg-(--mute) [.st-pending_&]:[background:none]
         [.st-pending_&]:[box-shadow:inset_0_0_0_1.5px_var(--acc)] [.st-attention_&]:bg-(--acc)
         [.st-approved_&]:bg-(--ok) [.st-started_&]:bg-(--acc)
         [.st-started_&]:[animation:dt-pulse_2s_ease-in-out_infinite] [.st-draft_&]:[background:none]
-        [.st-draft_&]:[box-shadow:inset_0_0_0_1.5px_var(--mute)] [.st-finished_&]:bg-(--line2)
+        [.st-draft_&]:[box-shadow:inset_0_0_0_1.5px_var(--mute)] [.st-review_&]:bg-transparent
+        [.st-review_&]:[box-shadow:inset_0_0_0_2px_var(--ink)] [.st-finished_&]:bg-(--line2)
         [.st-cancelled_&]:bg-(--line2) [.st-postponed_&]:bg-(--line2)" aria-hidden="true" />
       {text(d, full)}
     </span>
@@ -112,7 +115,7 @@ export function LoadError({ q, text }: {
  * A list that may scroll inside itself (the page's CSS decides when). While it does, it takes
  * the keyboard, and `data-more` lets the edge fade to show there is more below.
  */
-export function Scroller({ className, labelledBy, children }: { className?: string; labelledBy: string; children: ReactNode }) {
+export function Scroller({ className, label, children }: { className?: string; label: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   const inner = useRef<HTMLDivElement>(null)
   const measure = () => {
@@ -131,7 +134,7 @@ export function Scroller({ className, labelledBy, children }: { className?: stri
     return () => watch.disconnect()
   }, [])
   return (
-    <div ref={ref} role="group" aria-labelledby={labelledBy} className={cn(`scroller [@media(min-width:62.5em)_and_(min-height:37.5em)]:[.d-sec>&]:[flex:0_1_auto]
+    <div ref={ref} role="group" aria-label={label} className={cn(`scroller [@media(min-width:62.5em)_and_(min-height:37.5em)]:[.d-sec>&]:[flex:0_1_auto]
       [@media(min-width:62.5em)_and_(min-height:37.5em)]:[.d-sec>&]:min-h-0
       [@media(min-width:62.5em)_and_(min-height:37.5em)]:[.d-sec>&]:relative
       [@media(min-width:62.5em)_and_(min-height:37.5em)]:[.d-sec>&]:overflow-y-auto
