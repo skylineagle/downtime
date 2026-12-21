@@ -13,6 +13,7 @@ import { LoadError, Menu, Num, Quote, Scroller, SevDot, Skel, useStatusText, typ
 import { BusyIcon } from '@/components/busy-icon'
 import { IconSwap } from '@/components/icon-swap'
 import { Icon, type IconName } from '@/components/icons'
+import { AttachmentList } from '@/components/attachments/attachment-list'
 import { DowntimeContact } from '@/components/downtime-contact'
 import { MyApproval } from '@/components/my-approval'
 import { OwnerBar } from '@/components/owner-bar'
@@ -196,6 +197,7 @@ function Detail({ d, failed }: { d: Downtime; failed: ReactNode }) {
                 ))}
               </section>
             )}
+            <AttachmentList downtimeId={d.id} />
             <ActivityFeed d={d} activity={activity} />
           </div>
         </div>

@@ -14,12 +14,13 @@ async function formStep(page: Page, name: string) {
   await page.getByRole('navigation', { name: 'Steps' }).getByRole('button', { name: new RegExp('^' + name) }).click()
 }
 
-async function writeRequest(page: Page, name: string, approver?: string) {
+async function writeRequest(page: Page, name: string, approver?: string, attachment?: string) {
   await link(page, 'Request a downtime').first().click()
   await expect(page.getByRole('heading', { name: 'Request a downtime' })).toBeVisible()
   await page.locator('#name').fill(name)
   await page.locator('#purpose').fill('Move the busiest volumes to the new aggregate')
   await expect(button(page, 'Change')).toHaveCount(0)
+  if (attachment) await page.getByTestId('attachment-input').setInputFiles({ name: attachment, mimeType: 'text/plain', buffer: Buffer.from('volumes') })
   await formStep(page, "What's affected")
   await page.locator('.sysrow button.field').first().click()
   await page.getByPlaceholder('Search or type a new one…').fill(`System of ${name}`)
@@ -42,7 +43,7 @@ test('a requester sends a downtime for review, fixes it and an admin publishes i
   await login(page)
   const dana = await extraPage(browser)
   await login(dana, 'dlevi')
-  await writeRequest(dana, 'NetApp aggregate move', 'Avi Friedman')
+  await writeRequest(dana, 'NetApp aggregate move', 'Avi Friedman', 'volumes.txt')
   await chooseReviewer(dana, 'Noa Peretz')
   await expect(dana.getByText('Only Noa is emailed now. The other person hears about it once Noa publishes.')).toBeVisible()
   await shot(dana, 'form')
@@ -75,6 +76,7 @@ test('a requester sends a downtime for review, fixes it and an admin publishes i
   await expect(steps(page).nth(0)).toContainText('Dana asked you to check this and publish it. Nobody else has been emailed yet.')
   await expect(page.getByText('Requested this · Contact')).toBeVisible()
   await expect(button(page, 'Approve')).toHaveCount(0)
+  await expect(page.locator('.d-files li')).toContainText('volumes.txt')
   await shot(page, 'admin-review')
   await page.setViewportSize({ width: 390, height: 844 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
@@ -121,6 +123,9 @@ test('a requester sends a downtime for review, fixes it and an admin publishes i
   await dana.goto(url)
   await expect(steps(dana).nth(0)).toContainText('Published by Noa')
   await expect(link(dana, 'Edit request')).toHaveCount(0)
+  const headers = await authHeaders(dana)
+  const stored = await (await dana.request.get('/api/collections/downtime_attachments/records?filter=name="volumes.txt"', { headers })).json() as { items: { id: string }[] }
+  expect((await dana.request.delete(`/api/collections/downtime_attachments/records/${stored.items[0].id}`, { headers })).status()).toBe(404)
   await dana.getByPlaceholder('Add a comment…').fill('Thank you')
   await button(dana, 'Post').click()
   await expect(dana.locator('.feed')).toContainText('Thank you')

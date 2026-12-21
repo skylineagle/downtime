@@ -146,6 +146,7 @@
 
 @keyframes wopen { from { opacity: 0; transform: translateY(0.5rem); } }
 @keyframes dt-pulse { 50% { opacity: 0.3; } }
+@keyframes dt-breathe { 0%, 100% { transform: scaleY(0.45); opacity: 0.35; } 50% { transform: none; opacity: 1; } }
 @keyframes dt-pop { from { opacity: 0; transform: scale(0.96); } }
 @keyframes dt-pop-out { to { opacity: 0; transform: scale(0.98); } }
 @keyframes dt-fade { from { opacity: 0; } }
@@ -176,6 +177,7 @@
   @keyframes dt-travel { from { opacity: var(--travel-from, 0); } }
   @keyframes dt-draw { from { opacity: 0; } }
   @keyframes dt-arrive { from { opacity: 0; } }
+  @keyframes dt-breathe { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
   *, *::before, *::after {
     transition-property: opacity, color, background-color, border-color, text-decoration-color, box-shadow, filter !important;
     --tw-enter-scale: 1 !important; --tw-enter-translate-x: 0 !important; --tw-enter-translate-y: 0 !important;
