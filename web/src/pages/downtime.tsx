@@ -28,6 +28,8 @@ import { usePublish } from '@/hooks/use-publish'
 import { useRefreshDowntimes } from '@/hooks/use-refresh-downtimes'
 import { isAdmin, useUser } from '@/lib/auth'
 import { useNewest } from '@/hooks/use-newest'
+import { openEgg } from '@/eggs/stage/stage-store'
+import { useHold } from '@/eggs/triggers/use-hold'
 import { useFormat, useI18n, type MessageKey } from '@/lib/i18n'
 import { LIVE, affected, approvers, participants, pb, windowEnded, type Activity, type Downtime, type Participant, type Status } from '@/lib/pb'
 import { fetchOverlaps, resend, useAction, useActivity, useDowntime } from '@/lib/queries'
@@ -245,6 +247,7 @@ function BigStatus({ d }: { d: Downtime }) {
   const { t } = useI18n()
   const f = useFormat()
   const why = useStatusText()
+  const hold = useHold(() => openEgg('trailer', d))
   const reviewing = isReviewing(d)
   const aps = approvers(d)
   const more = d.status === 'pending' && aps.length ? t('detail.ofCount', { ok: aps.filter((p) => p.state === 'approved').length, of: aps.length })
@@ -252,7 +255,7 @@ function BigStatus({ d }: { d: Downtime }) {
     : d.status === 'started' && d.end && new Date(d.end).getTime() > Date.now() ? t('dash.endsRel', { rel: f.relative(d.end) })
     : ''
   return (
-    <p className={`big-st inline-flex items-center [gap:0.1875rem_0.5rem] max-w-full [padding:0.375rem_0.875rem_0.375rem_0.6875rem]
+    <p {...hold} className={`big-st select-none [-webkit-touch-callout:none] inline-flex items-center [gap:0.1875rem_0.5rem] max-w-full [padding:0.375rem_0.875rem_0.375rem_0.6875rem]
       rounded-[1.125rem] bg-(--soft) text-(--ink2) text-[1.0625rem] leading-[1.375rem]
       [transition:background_0.3s_var(--ease-enter),color_0.2s,box-shadow_0.3s_var(--ease-enter)]
       [[dir=rtl]_&]:[padding-inline:0.6875rem_0.875rem] [&_b]:font-[650] [&_.ico]:[stroke-width:2.3]

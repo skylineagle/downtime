@@ -15,6 +15,7 @@ Run `bun run e2e:coverage` from `web/` to build an instrumented app and run Chro
 | Lifecycle | Actual scheduler job for start, finish, missing signoff and personal reminders | Wall-clock scheduling and outages spanning multiple ticks |
 | Discovery | Response ring vs. approval status, calendar week navigation and overlapping windows, dashboard search, system and tag filters, persisted theme | Cross-browser and keyboard-only accessibility |
 | Administration | Group CRUD, import, sync and member expansion, user search, role filters, sorting, pagination, activation, severity CRUD, sender and URL defaults | Live Outlook, scheduled directory sync |
+| Easter eggs | How each one opens, the first find, one full run, the scoreboard as another person sees it | Playing the games well; sound |
 | Preferences | Local password, reminder offsets and defaults, email preferences, Hebrew RTL, English | All combinations of notification preferences and locales |
 
 ## Reading the reports
