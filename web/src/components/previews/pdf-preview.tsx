@@ -15,8 +15,8 @@ const PdfPreview: FC<PreviewProps> = ({ blob }) => {
     const task = getDocument({ data: await blob.arrayBuffer() })
     const pdf = await task.promise
     const width = Math.min(element.clientWidth, 800)
-    const draw = async () => {
-      for (let number = 1; number <= Math.min(pdf.numPages, PAGES) && !signal.aborted; number++) {
+    const draw = async (from: number, to: number) => {
+      for (let number = from; number <= to && !signal.aborted; number++) {
         const page = await pdf.getPage(number)
         const scale = width / page.getViewport({ scale: 1 }).width
         const viewport = page.getViewport({ scale: scale * window.devicePixelRatio })
@@ -29,7 +29,10 @@ const PdfPreview: FC<PreviewProps> = ({ blob }) => {
         await page.render({ canvas, viewport }).promise
       }
     }
-    await draw()
+    await draw(1, 1)
+    draw(2, Math.min(pdf.numPages, PAGES)).catch((error: unknown) => {
+      if (!signal.aborted) console.error(error)
+    })
     return () => void task.destroy()
   }, [blob]))
   return <RenderedPreview {...rendered} className="p-4" />

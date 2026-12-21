@@ -3,7 +3,7 @@ import { fileKind, type FileKind } from '@/lib/attachments'
 import { useI18n } from '@/lib/i18n'
 import { PreviewBoundary } from './preview-boundary'
 import { PreviewNote } from './preview-note'
-import { PreviewSpinner } from './preview-spinner'
+import { PreviewLoader } from './preview-loader'
 
 export type PreviewProps = { blob: Blob; name: string }
 
@@ -24,11 +24,11 @@ export const PreviewBody: FC<PreviewBodyProps> = ({ name, blob, failed }) => {
   const kind = fileKind(name) ?? 'download'
   if (failed) return <PreviewNote>{t('attach.failed')}</PreviewNote>
   if (kind === 'download') return <PreviewNote>{t('attach.noPreview')}</PreviewNote>
-  if (!blob) return <PreviewSpinner />
+  if (!blob) return <PreviewLoader />
   const Preview = PREVIEWS[kind]
   return (
     <PreviewBoundary fallback={<PreviewNote>{t('attach.failed')}</PreviewNote>}>
-      <Suspense fallback={<PreviewSpinner />}><Preview blob={blob} name={name} /></Suspense>
+      <Suspense fallback={<PreviewLoader />}><Preview blob={blob} name={name} /></Suspense>
     </PreviewBoundary>
   )
 }
