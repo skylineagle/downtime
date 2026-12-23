@@ -11,8 +11,8 @@ export interface EggTileProps {
 }
 
 export const EggTile: FC<EggTileProps> = ({ egg, finders, onOpen }) => {
-  const { t, tn } = useI18n()
-  const attach = useCallback((canvas: HTMLCanvasElement | null) => (canvas ? runPreview(canvas, PREVIEWS[egg]) : undefined), [egg])
+  const { t, tn, lang } = useI18n()
+  const attach = useCallback((canvas: HTMLCanvasElement | null) => (canvas ? runPreview(canvas, PREVIEWS[egg], lang) : undefined), [egg, lang])
   return (
     <button type="button" onClick={onOpen} data-tile={egg}
       className="group grid w-full text-start gap-3 active:[transform:scale(0.985)] [transition:transform_0.16s_var(--ease-enter)]">

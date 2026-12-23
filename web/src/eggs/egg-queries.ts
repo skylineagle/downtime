@@ -2,7 +2,8 @@ import { queryOptions, useQuery, type QueryClient } from '@tanstack/react-query'
 import type { RecordModel } from 'pocketbase'
 import { pb, type User } from '@/lib/pb'
 import { useRealtime } from '@/lib/queries'
-import type { EggId, GameId } from './catalog'
+import type { EggId, FeatId, GameId } from './catalog'
+import { dayStamp } from './daily'
 
 export interface GameScore extends RecordModel {
   user: string
@@ -16,6 +17,12 @@ export interface EggFind extends RecordModel {
   egg: EggId
 }
 
+export interface EarnedFeat extends RecordModel {
+  user: string
+  feat: FeatId
+  expand?: { user?: User }
+}
+
 const scoresQuery = queryOptions({
   queryKey: ['game_scores'],
   queryFn: () => pb.collection('game_scores').getFullList<GameScore>({ sort: '-score,updated', expand: 'user' }),
@@ -26,10 +33,27 @@ export const findsQuery = queryOptions({
   queryFn: () => pb.collection('egg_finds').getFullList<EggFind>({ fields: 'id,user,egg' }),
 })
 
+const dailyQuery = (day: string) => queryOptions({
+  queryKey: ['daily_runs', day],
+  queryFn: () => pb.collection('daily_runs').getFullList<GameScore>({ filter: pb.filter('day = {:day}', { day }), sort: '-score,updated', expand: 'user' }),
+})
+
+const featsQuery = queryOptions({
+  queryKey: ['game_feats'],
+  queryFn: () => pb.collection('game_feats').getFullList<EarnedFeat>({ sort: 'created', expand: 'user' }),
+})
+
 export function useScores() {
   useRealtime(['game_scores'], [['game_scores']])
   return useQuery(scoresQuery)
 }
+
+export function useDailyRuns() {
+  useRealtime(['daily_runs'], [['daily_runs']])
+  return useQuery(dailyQuery(dayStamp()))
+}
+
+export const useFeats = () => useQuery(featsQuery)
 
 export const useFinds = () => useQuery(findsQuery)
 
@@ -52,4 +76,24 @@ export async function recordFind(client: QueryClient, egg: EggId, user: string) 
   await pb.collection('egg_finds').create({ user, egg })
   await client.invalidateQueries({ queryKey: findsQuery.queryKey })
   return mine.length + 1
+}
+
+export async function claimDailyRun(client: QueryClient, game: GameId, user: string) {
+  const { id } = await pb.collection('daily_runs').create({ user, game, day: dayStamp(), score: 0 })
+  await client.invalidateQueries({ queryKey: ['daily_runs'] })
+  return id
+}
+
+export async function finishDailyRun(client: QueryClient, run: string, score: number) {
+  if (score < 1) return
+  await pb.collection('daily_runs').update(run, { score })
+  await client.invalidateQueries({ queryKey: ['daily_runs'] })
+}
+
+export async function recordFeat(client: QueryClient, feat: FeatId, user: string) {
+  const earned = await client.ensureQueryData(featsQuery)
+  if (earned.some((row) => row.user === user && row.feat === feat)) return false
+  await pb.collection('game_feats').create({ user, feat })
+  await client.invalidateQueries({ queryKey: featsQuery.queryKey })
+  return true
 }

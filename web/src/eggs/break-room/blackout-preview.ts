@@ -2,7 +2,7 @@ import { drawBreaker, drawBreakerGlow, type Breaker } from '../blackout/breaker'
 import { drawMascot } from '../engine/mascot'
 import type { Scene } from '../engine/scene'
 
-const breaker = (x: number, y: number, on: boolean): Breaker => ({ x, y, on, throwing: on ? 1 : 0, sparkIn: 0, spark: 0 })
+const breaker = (x: number, y: number, on: boolean): Breaker => ({ x, y, on, throwing: on ? 1 : 0, sparkIn: 0, spark: 0, flash: 0 })
 
 export class BlackoutPreview implements Scene {
   private width = 1

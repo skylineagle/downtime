@@ -1,7 +1,9 @@
 import { prefersReducedMotion } from '@/lib/motion'
+import { ledgeBoxes, type Ledge } from '../engine/ledges'
 import { between, clamp, pick, TAU } from '../engine/math'
 import { pagePalette, type Palette } from '../engine/palette'
 import { runScene, type Scene } from '../engine/scene'
+import { MascotPile } from './mascot-pile'
 import { drawPiece, SHAPES, type PieceLook } from './piece'
 
 interface Piece extends PieceLook {
@@ -19,16 +21,11 @@ interface Piece extends PieceLook {
   passes: number
 }
 
-interface Ledge {
-  left: number
-  right: number
-  y: number
-}
-
-const LEDGES = 'main .row, main button, main input, main select, main h1, main article, main .needs li, .shell-in > nav, .shell-plan, .fc-month, .switchboard'
 const PIECES_PER_BURST = 130
 const CALM_PIECES = 40
-const MOST_PIECES = 520
+const MOST_PIECES = 900
+const FULL_CHARGE = 0.98
+const PILED_MASCOTS = 14
 const GRAVITY = 1150
 const DRAG = 1.7
 const FADE_SECONDS = 0.6
@@ -40,6 +37,7 @@ const colorsOf = (palette: Palette) => [palette.accent, palette.accent, palette.
 class Confetti implements Scene {
   private pieces: Piece[] = []
   private ledges: Ledge[] = []
+  private readonly pile = new MascotPile()
   private width = 0
   private height = 0
   private scrollY = window.scrollY
@@ -57,16 +55,17 @@ class Confetti implements Scene {
     this.ledges = this.findLedges()
   }
 
-  burst(x: number, y: number) {
+  burst(x: number, y: number, power: number) {
     this.ledges = this.findLedges()
     const colors = colorsOf(this.palette)
-    const count = Math.min(this.calm ? CALM_PIECES : PIECES_PER_BURST, MOST_PIECES - this.pieces.length)
+    const count = Math.min(Math.round((this.calm ? CALM_PIECES : PIECES_PER_BURST) * (1 + power * 2)), MOST_PIECES - this.pieces.length)
+    if (power >= FULL_CHARGE && !this.calm) this.pile.drop(PILED_MASCOTS, this.width)
     const heading = x < this.width / 2 ? 0.72 : Math.PI - 0.72
     for (let index = 0; index < count; index++) {
       const direction = heading + between(-0.8, 0.7)
-      const force = between(380, 2500) * clamp(this.width / 1200, 0.5, 1.4)
+      const force = between(380, 2500) * clamp(this.width / 1200, 0.5, 1.4) * (1 + power * 0.5)
       this.pieces.push({
-        shape: pick(SHAPES), size: between(12, 24), color: pick(colors),
+        shape: pick(SHAPES), size: between(12, 24) * (1 + power * 0.3), color: pick(colors),
         x: this.calm ? between(0, this.width) : x,
         y: this.calm ? between(0, this.height * 0.7) : y,
         velocityX: Math.cos(direction) * force,
@@ -79,6 +78,7 @@ class Confetti implements Scene {
 
   blow(event: PointerEvent) {
     if (this.calm) return
+    this.pile.push(event)
     for (const piece of this.pieces) {
       if (Math.hypot(piece.x - event.clientX, piece.y - event.clientY) > BREEZE_REACH) continue
       piece.ledge = false
@@ -98,12 +98,14 @@ class Confetti implements Scene {
       if (piece.ledge) this.rest(piece, scrolled)
       else this.fly(piece, seconds)
     }
+    this.pile.update(seconds, this.ledges, this.width, this.height, scrolled)
     const lifetime = this.calm ? CALM_SECONDS : Infinity
     this.pieces = this.pieces.filter((piece) => piece.y < this.height + 60 && piece.age < lifetime)
-    if (!this.pieces.length) this.finished()
+    if (!this.pieces.length && this.pile.empty) this.finished()
   }
 
   draw(context: CanvasRenderingContext2D) {
+    this.pile.draw(context, this.palette)
     for (const piece of this.pieces) {
       context.save()
       context.translate(piece.x, piece.y)
@@ -149,13 +151,7 @@ class Confetti implements Scene {
   }
 
   private findLedges(): Ledge[] {
-    const boxes = [...document.querySelectorAll(LEDGES)].map((element) => {
-      if (element.tagName !== 'H1') return element.getBoundingClientRect()
-      const words = document.createRange()
-      words.selectNodeContents(element)
-      return words.getBoundingClientRect()
-    })
-    const visible = boxes.filter((box) => box.width > 40 && box.top > 40 && box.top < this.height)
+    const visible = ledgeBoxes().filter((box) => box.width > 40 && box.top > 40 && box.top < this.height)
     return [...visible.map(({ left, right, top }) => ({ left, right, y: top })), { left: 0, right: this.width, y: this.height - 1 }]
   }
 }
@@ -170,7 +166,7 @@ function celebrateLogo(logo: Element) {
   )
 }
 
-export function throwConfetti(logo: Element) {
+export function throwConfetti(logo: Element, power = 0) {
   const box = logo.getBoundingClientRect()
   celebrateLogo(logo)
   if (!active) {
@@ -190,5 +186,5 @@ export function throwConfetti(logo: Element) {
     window.addEventListener('pointermove', breeze)
     const stop = runScene(canvas, scene)
   }
-  active.burst(box.left + box.width / 2, box.top + box.height / 2)
+  active.burst(box.left + box.width / 2, box.top + box.height / 2, power)
 }

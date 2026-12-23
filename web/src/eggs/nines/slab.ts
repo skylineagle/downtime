@@ -8,6 +8,7 @@ export interface Slab {
   depth: number
   level: number
   color: string
+  golden?: boolean
 }
 
 export interface Camera {

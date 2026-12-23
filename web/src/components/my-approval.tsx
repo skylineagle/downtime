@@ -1,9 +1,11 @@
-import { useState, type FC, type FormEvent } from 'react'
+import { useState, type FC, type FormEvent, type MouseEvent } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Icon } from '@/components/icons'
 import { PersonRow } from '@/components/person-row'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { openEgg } from '@/eggs/stage/stage-store'
+import { usePresses } from '@/eggs/triggers/use-presses'
 import { useNow } from '@/hooks/use-now'
 import { useI18n } from '@/lib/i18n'
 import { firstName } from '@/lib/names'
@@ -27,6 +29,7 @@ export const MyApproval: FC<MyApprovalProps> = ({ p, d }) => {
   const pending = !p.state || p.state === 'pending'
   const asking = open && (pending || changing)
   const needsReason = open && p.state === 'rejected' && !p.reason
+  const pressAnswer = usePresses({ count: 5, within: 3000, onReached: () => openEgg('board') })
   const planner = firstName(d.expand?.creator?.name)
 
   const refresh = () => {
@@ -49,8 +52,13 @@ export const MyApproval: FC<MyApprovalProps> = ({ p, d }) => {
     if (await run('reason', () => addReason(p.id, reason.trim()), t('ap.reasonSaved'))) refresh()
   }
 
+  const poke = ({ target }: MouseEvent<HTMLElement>) => {
+    const onControl = target instanceof Element && target.closest('button, a, input')
+    if (!pending && !asking && !onControl) pressAnswer()
+  }
+
   return (
-    <ul className={`[transition:padding_0.24s_var(--ease-enter),margin_0.24s_var(--ease-enter),border-color_0.2s] border-b ${asking ? 'pb-4 mb-4 border-(--line2)' : 'mb-[calc(0.875rem-1px)] border-transparent'}`}>
+    <ul onClick={poke} className={`${pending || asking ? '' : 'select-none '}[transition:padding_0.24s_var(--ease-enter),margin_0.24s_var(--ease-enter),border-color_0.2s] border-b ${asking ? 'pb-4 mb-4 border-(--line2)' : 'mb-[calc(0.875rem-1px)] border-transparent'}`}>
       <PersonRow p={p} d={d} asking={asking} onChange={open && !pending ? () => setChanging(true) : undefined}>
         {asking ? (
           <div role="group" aria-label={t('detail.canGoAhead')} className="flex flex-wrap gap-2 [@media(min-width:47.5em)]:max-w-96">

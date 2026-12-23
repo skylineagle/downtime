@@ -8,6 +8,7 @@ export interface Breaker {
   throwing: number
   sparkIn: number
   spark: number
+  flash: number
 }
 
 export const BREAKER_WIDTH = 46
@@ -50,7 +51,15 @@ export function drawBreaker(context: CanvasRenderingContext2D, { x, y, throwing 
 }
 
 export function drawBreakerGlow(context: CanvasRenderingContext2D, breaker: Breaker, time: number) {
-  const { x, y, on, spark } = breaker
+  const { x, y, on, spark, flash } = breaker
+  if (flash > 0) {
+    const light = context.createRadialGradient(x, y, 0, x, y, 78)
+    light.addColorStop(0, fade('#ffe2a8', 0.95 * flash))
+    light.addColorStop(0.35, fade('#ffb84d', 0.6 * flash))
+    light.addColorStop(1, fade('#ffb84d', 0))
+    context.fillStyle = light
+    context.fillRect(x - 78, y - 78, 156, 156)
+  }
   if (on) {
     const glow = context.createRadialGradient(x, y, 0, x, y, 46)
     glow.addColorStop(0, fade('#5fc28d', 0.4))
@@ -65,10 +74,10 @@ export function drawBreakerGlow(context: CanvasRenderingContext2D, breaker: Brea
   }
   if (spark <= 0) return
   const strength = clamp(spark * 4)
-  const flash = context.createRadialGradient(x, y - 30, 0, x, y - 30, 60)
-  flash.addColorStop(0, fade('#ffd9a8', 0.5 * strength))
-  flash.addColorStop(1, fade('#ffd9a8', 0))
-  context.fillStyle = flash
+  const arc = context.createRadialGradient(x, y - 30, 0, x, y - 30, 60)
+  arc.addColorStop(0, fade('#ffd9a8', 0.5 * strength))
+  arc.addColorStop(1, fade('#ffd9a8', 0))
+  context.fillStyle = arc
   context.fillRect(x - 60, y - 90, 120, 120)
   context.strokeStyle = fade('#fff1d6', strength)
   context.lineWidth = 1.6

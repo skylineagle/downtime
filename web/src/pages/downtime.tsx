@@ -289,6 +289,7 @@ function Window({ start, end, rollback }: { start: string; end: string; rollback
   const { t } = useI18n()
   const f = useFormat()
   const stop = new Date(end).getTime()
+  const hold = useHold(() => openEgg('rollback'))
   return (
     <span className={windowLayout}>
       <CalendarPage at={start} label={t('form.starts')} />
@@ -298,7 +299,7 @@ function Window({ start, end, rollback }: { start: string; end: string; rollback
           <i className={windowArrow} />
           <b>{f.duration((stop - new Date(start).getTime()) / 60000)}</b>
           {rollback > 0 && (
-            <small className="win-back" title={t('detail.rollbackBy', { time: f.hm(new Date(stop - rollback * 60000)) })}>
+            <small {...hold} className="win-back select-none [-webkit-touch-callout:none]" title={t('detail.rollbackBy', { time: f.hm(new Date(stop - rollback * 60000)) })}>
               {t('detail.rollbackTime', { time: f.duration(rollback) })}
             </small>
           )}

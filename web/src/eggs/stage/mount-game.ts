@@ -1,8 +1,14 @@
+import type { FeatId } from '../catalog'
 import { controlFor } from '../engine/controls'
 import type { Game, PointerInput } from '../engine/game'
 import { runScene } from '../engine/scene'
 
-export function mountGame(canvas: HTMLCanvasElement, game: Game, onFinish: (score: number) => void) {
+export interface GameEvents {
+  onFinish: (score: number) => void
+  onFeat: (feat: FeatId) => void
+}
+
+export function mountGame(canvas: HTMLCanvasElement, game: Game, { onFinish, onFeat }: GameEvents) {
   const listeners = new AbortController()
   const { signal } = listeners
   const isPlaying = () => game.status.get().phase === 'playing'
@@ -28,9 +34,14 @@ export function mountGame(canvas: HTMLCanvasElement, game: Game, onFinish: (scor
   canvas.addEventListener('pointerup', point('up'), { signal })
   canvas.addEventListener('pointercancel', point('up'), { signal })
 
+  const earned = new Set<FeatId>()
   let previous = game.status.get().phase
   const unsubscribe = game.status.subscribe(() => {
-    const { phase, score } = game.status.get()
+    const { phase, score, feat } = game.status.get()
+    if (feat && !earned.has(feat)) {
+      earned.add(feat)
+      onFeat(feat)
+    }
     if (phase === 'over' && previous !== 'over') onFinish(score)
     previous = phase
   })

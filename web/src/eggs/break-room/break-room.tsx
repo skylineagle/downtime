@@ -3,25 +3,28 @@ import { LoadError, Skel } from '@/components/bits'
 import { pageHeading } from '@/components/ui/control-styles'
 import { useUser } from '@/lib/auth'
 import { useI18n } from '@/lib/i18n'
+import type { Lang } from '@/lib/pb'
 import { EGGS, type EggId } from '../catalog'
 import { throwConfetti } from '../confetti/confetti'
 import { useFinds } from '../egg-queries'
 import '../eggs.css'
+import { callIntern } from '../intern/call-intern'
+import { INTERN_WORDS } from '../intern/words'
 import { openEgg } from '../stage/stage-store'
 import { EggTile } from './egg-tile'
 import { HiddenTile } from './hidden-tile'
 import { Scoreboard } from './scoreboard'
 
-const FALLBACK_TILES = 6
-
-function replay(egg: EggId) {
-  if (egg !== 'confetti') return openEgg(egg)
+function replay(egg: EggId, lang: Lang) {
+  if (egg !== 'confetti' && egg !== 'intern') return openEgg(egg)
   const logo = document.querySelector('.shell-logo svg')
-  if (logo) throwConfetti(logo)
+  if (!logo) return
+  if (egg === 'intern') callIntern(logo, INTERN_WORDS[lang])
+  else throwConfetti(logo)
 }
 
 export const BreakRoom: FC = () => {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const me = useUser()?.id
   const finds = useFinds()
   const { data = [], isPending } = finds
@@ -35,14 +38,14 @@ export const BreakRoom: FC = () => {
         <p className="muted text-(--mute)">{found.size === EGGS.length ? t('egg.allFound') : t('egg.progress', { n: found.size, total: EGGS.length })}</p>
       </header>
       <LoadError q={finds} />
-      <div className="grid gap-12 [@media(min-width:61.25em)]:grid-cols-[minmax(0,1fr)_clamp(20rem,30%,26rem)] [@media(min-width:61.25em)]:gap-14">
+      <div className="grid grid-cols-1 gap-12 [@media(min-width:61.25em)]:grid-cols-[minmax(0,1fr)_clamp(20rem,30%,26rem)] [@media(min-width:61.25em)]:gap-14">
         <ul className="grid content-start gap-x-6 gap-y-8 grid-cols-[repeat(auto-fill,minmax(min(15rem,100%),1fr))]">
           {isPending
-            ? Array.from({ length: FALLBACK_TILES }, (_, index) => <li key={index}><Skel h={190} /></li>)
+            ? EGGS.map((egg) => <li key={egg}><Skel h={190} /></li>)
             : EGGS.map((egg, index) => (
               <li key={egg}>
                 {found.has(egg)
-                  ? <EggTile egg={egg} finders={findersOf(egg)} onOpen={() => replay(egg)} />
+                  ? <EggTile egg={egg} finders={findersOf(egg)} onOpen={() => replay(egg, lang)} />
                   : <HiddenTile egg={egg} finders={findersOf(egg)} order={index} />}
               </li>
             ))}
