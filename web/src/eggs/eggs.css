@@ -1,6 +1,7 @@
 @keyframes egg-stamp { from { opacity: 0; transform: scale(1.5); } }
 @keyframes egg-title { from { opacity: 0; transform: scale(0.94); filter: blur(0.5rem); } }
 @keyframes egg-slam { 0% { opacity: 0; transform: scale(1.9); filter: blur(0.75rem); } 55% { opacity: 1; filter: blur(0); } 100% { transform: scale(1); } }
+@keyframes egg-rise { from { opacity: 0; transform: translateY(0.75rem); } }
 @keyframes egg-push { to { transform: scale(1.07); } }
 @keyframes egg-bars { from { transform: scaleY(0); } }
 @keyframes egg-cursor { 0%, 14% { transform: translate(34vw, 26vh); } 55%, 70% { transform: translate(-6.5rem, 0.75rem); } 92%, 100% { transform: none; } }
@@ -12,6 +13,7 @@
   @keyframes egg-stamp { from { opacity: 0; } }
   @keyframes egg-title { from { opacity: 0; } }
   @keyframes egg-slam { from { opacity: 0; } }
+  @keyframes egg-rise { from { opacity: 0; } }
   @keyframes egg-push { to { opacity: 1; } }
   @keyframes egg-bars { from { opacity: 0; } }
   @keyframes egg-shine { to { opacity: 1; } }

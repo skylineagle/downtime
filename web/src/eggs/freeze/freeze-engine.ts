@@ -1,12 +1,16 @@
 import { prefersReducedMotion } from '@/lib/motion'
+import { Chance } from '../engine/chance'
 import type { Control, Game, GameStatus, PointerInput } from '../engine/game'
-import { approach, between, clamp, easeOut, lerp, pick, progress, TAU } from '../engine/math'
+import { approach, clamp, easeOut, lerp, progress, TAU } from '../engine/math'
 import { drawMascot } from '../engine/mascot'
 import { fade, pagePalette } from '../engine/palette'
 import { Particles } from '../engine/particles'
 import { Soundboard } from '../engine/soundboard'
 import { createStore } from '../engine/store'
-import { brickBox, drawBrick, drawPower, POWERS, type Brick, type CalendarMonth, type Power } from './brick'
+import { Boss } from './boss'
+import { brickBox, drawBrick, drawPower, POWERS, type Box, type Brick, type CalendarMonth, type Power } from './brick'
+import { drawIce, REFREEZE_SECONDS } from './ice'
+import type { FreezeWords } from './words'
 
 interface Ball {
   x: number
@@ -21,6 +25,13 @@ interface Drop {
   power: Power
   x: number
   y: number
+}
+
+interface NameTag {
+  text: string
+  x: number
+  y: number
+  age: number
 }
 
 const LIVES = 3
@@ -41,6 +52,13 @@ const MOST_BALLS = 8
 const NEARLY_CLEAR = 5
 const HOMING = 0.55
 const WIDEST_ANGLE = 1.08
+const BOSS_EVERY = 3
+const BOSS_POINTS = 600
+const INKED_SECONDS = 4
+const INKED_SIZE = 0.6
+const LONG_COMBO = 10
+const NAME_SECONDS = 1.7
+const ICE = ['#e6f6ff', '#a8d6ef', '#ffffff']
 const NOTES = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23, 24]
 
 export class FreezeGame implements Game {
@@ -49,6 +67,12 @@ export class FreezeGame implements Game {
   private readonly particles = new Particles()
   private readonly calm = prefersReducedMotion()
   private readonly monthAt: (offset: number) => CalendarMonth
+  private readonly words: FreezeWords
+  private chance = new Chance()
+  private boss: Boss | undefined
+  private names: NameTag[] = []
+  private inkedFor = 0
+  private flawless = true
   private width = 900
   private height = 600
   private time = 0
@@ -73,7 +97,8 @@ export class FreezeGame implements Game {
   private backdrop = 0
   private readonly held = new Set<Control>()
 
-  constructor(monthAt: (offset: number) => CalendarMonth) {
+  constructor(monthAt: (offset: number) => CalendarMonth, words: FreezeWords) {
+    this.words = words
     this.monthAt = monthAt
     this.month = monthAt(0)
   }
@@ -87,7 +112,12 @@ export class FreezeGame implements Game {
     else this.fill()
   }
 
-  start() {
+  start(seed?: number) {
+    this.chance = new Chance(seed)
+    this.boss = undefined
+    this.names = []
+    this.inkedFor = 0
+    this.flawless = true
     this.status.set({ phase: 'playing', score: 0 })
     this.lives = LIVES
     this.farewell = 0
@@ -95,7 +125,7 @@ export class FreezeGame implements Game {
     this.drops = []
     this.calmPowers()
     this.particles.clear()
-    if (this.monthOffset > 0 || this.bricks.length < this.month.days.length) {
+    if (this.monthOffset > 0 || this.bricks.length < this.month.days.length || this.bricks.some(({ hits, strength, ice }) => hits < strength || ice !== this.month.frozen)) {
       this.monthOffset = 0
       this.month = this.monthAt(0)
       this.arrival = 0
@@ -129,6 +159,8 @@ export class FreezeGame implements Game {
     this.shake = Math.max(0, this.shake - seconds * 3)
     this.squash = approach(this.squash, 0, 12, seconds)
     this.particles.update(seconds)
+    for (const name of this.names) name.age += seconds
+    this.names = this.names.filter(({ age }) => age < NAME_SECONDS)
     for (const brick of this.bricks) brick.flash = Math.max(0, brick.flash - seconds * 5)
 
     if (this.farewell > 0) {
@@ -140,6 +172,9 @@ export class FreezeGame implements Game {
     this.movePaddle(seconds)
     this.wideFor = Math.max(0, this.wideFor - seconds)
     this.slowFor = Math.max(0, this.slowFor - seconds)
+    this.inkedFor = Math.max(0, this.inkedFor - seconds)
+    this.refreeze(seconds)
+    this.moveBoss(seconds)
     if (this.cleared > 0) {
       this.cleared -= seconds
       if (this.cleared <= 0) this.nextMonth()
@@ -171,7 +206,12 @@ export class FreezeGame implements Game {
     context.fillText(this.month.label, this.width / 2, TOP - 26)
     context.globalAlpha = 1
 
-    for (const brick of this.bricks) drawBrick(context, palette, brick, brickBox(brick, this.arrival))
+    for (const brick of this.bricks) {
+      const box = brickBox(brick, this.arrival)
+      drawBrick(context, palette, brick, box)
+      if (this.month.frozen) drawIce(context, box, brick.ice, brick.thawed, brick.day.number)
+    }
+    this.boss?.draw(context, palette, this.words.declined)
     for (const drop of this.drops) drawPower(context, palette, drop.power, drop.x, drop.y + Math.sin(this.time * 6) * 2, 30)
     if (this.net) {
       context.strokeStyle = palette.accent
@@ -189,6 +229,7 @@ export class FreezeGame implements Game {
       this.drawLives(context)
     }
     this.particles.draw(context)
+    this.drawNames(context)
     context.restore()
   }
 
@@ -203,8 +244,8 @@ export class FreezeGame implements Game {
 
   private fill() {
     this.bricks = this.month.days.map((day) => {
-      const strength = 1 + Math.min(3, day.downtimes)
-      return { x: 0, y: 0, width: 0, height: 0, day, from: { x: 0, y: 0, width: 0, height: 0 }, delay: 0, strength, hits: strength, flash: 0 }
+      const strength = 1 + Math.min(3, day.downtimes.length)
+      return { x: 0, y: 0, width: 0, height: 0, day, from: { x: 0, y: 0, width: 0, height: 0 }, delay: 0, strength, hits: strength, flash: 0, ice: this.month.frozen, thawed: 0 }
     })
     this.place()
   }
@@ -246,7 +287,7 @@ export class FreezeGame implements Game {
     for (const ball of this.balls) {
       if (!ball.held) continue
       ball.held = false
-      const angle = -Math.PI / 2 + between(-0.35, 0.35)
+      const angle = -Math.PI / 2 + this.chance.between(-0.35, 0.35)
       ball.velocityX = Math.cos(angle)
       ball.velocityY = Math.sin(angle)
       this.sound.tone({ frequency: 330, slideTo: 660, duration: 0.12, wave: 'triangle', gain: 0.24 })
@@ -257,7 +298,7 @@ export class FreezeGame implements Game {
     const direction = Number(this.held.has('right')) - Number(this.held.has('left'))
     if (direction) this.aim = this.paddle + direction * KEY_SPEED * seconds * 1.6
     const base = clamp(this.width * 0.13, 78, 136)
-    this.paddleWidth = approach(this.paddleWidth, this.wideFor > 0 ? base * 1.65 : base, 10, seconds)
+    this.paddleWidth = approach(this.paddleWidth, base * (this.wideFor > 0 ? 1.65 : 1) * (this.inkedFor > 0 ? INKED_SIZE : 1), 10, seconds)
     const half = this.paddleWidth / 2
     this.aim = clamp(this.aim, half, this.width - half)
     this.paddle = approach(this.paddle, this.aim, 30, seconds)
@@ -282,6 +323,7 @@ export class FreezeGame implements Game {
       }
       this.bouncePaddle(ball)
       this.bounceBricks(ball)
+      this.bounceBoss(ball)
       if (this.net && ball.y > this.height - 18 - RADIUS && ball.velocityY > 0) {
         ball.velocityY *= -1
         this.net = false
@@ -296,7 +338,7 @@ export class FreezeGame implements Game {
 
   private homeIn(ball: Ball, angle: number) {
     if (!this.bricks.length || this.bricks.length > NEARLY_CLEAR) return angle
-    const target = pick(this.bricks)
+    const target = this.chance.pick(this.bricks)
     const direct = Math.atan2(target.y + target.height / 2 - ball.y, target.x + target.width / 2 - ball.x)
     return clamp(lerp(angle, direct, HOMING), -Math.PI / 2 - WIDEST_ANGLE, -Math.PI / 2 + WIDEST_ANGLE)
   }
@@ -317,32 +359,95 @@ export class FreezeGame implements Game {
   private bounceBricks(ball: Ball) {
     if (this.arrival < ARRIVAL_SECONDS) return
     for (const brick of this.bricks) {
-      const nearestX = clamp(ball.x, brick.x, brick.x + brick.width)
-      const nearestY = clamp(ball.y, brick.y, brick.y + brick.height)
-      const gapX = ball.x - nearestX
-      const gapY = ball.y - nearestY
-      if (gapX ** 2 + gapY ** 2 > RADIUS ** 2) continue
-      const depthX = Math.min(ball.x + RADIUS - brick.x, brick.x + brick.width - ball.x + RADIUS)
-      const depthY = Math.min(ball.y + RADIUS - brick.y, brick.y + brick.height - ball.y + RADIUS)
-      if (depthX < depthY) {
-        ball.velocityX = Math.abs(ball.velocityX) * (ball.x < brick.x + brick.width / 2 ? -1 : 1)
-      } else {
-        ball.velocityY = Math.abs(ball.velocityY) * (ball.y < brick.y + brick.height / 2 ? -1 : 1)
-      }
-      if (Math.abs(ball.velocityY) < 0.18) {
-        ball.velocityY = 0.18 * (Math.sign(ball.velocityY) || 1)
-        ball.velocityX = Math.sign(ball.velocityX) * Math.sqrt(1 - ball.velocityY ** 2)
-      }
+      if (!this.bounceOff(ball, brick)) continue
       this.strike(brick)
       return
     }
   }
 
+  private bounceOff(ball: Ball, { x, y, width, height }: Box) {
+    const gapX = ball.x - clamp(ball.x, x, x + width)
+    const gapY = ball.y - clamp(ball.y, y, y + height)
+    if (gapX ** 2 + gapY ** 2 > RADIUS ** 2) return false
+    const depthX = Math.min(ball.x + RADIUS - x, x + width - ball.x + RADIUS)
+    const depthY = Math.min(ball.y + RADIUS - y, y + height - ball.y + RADIUS)
+    if (depthX < depthY) ball.velocityX = Math.abs(ball.velocityX) * (ball.x < x + width / 2 ? -1 : 1)
+    else ball.velocityY = Math.abs(ball.velocityY) * (ball.y < y + height / 2 ? -1 : 1)
+    if (Math.abs(ball.velocityY) < 0.18) {
+      ball.velocityY = 0.18 * (Math.sign(ball.velocityY) || 1)
+      ball.velocityX = Math.sign(ball.velocityX) * Math.sqrt(1 - ball.velocityY ** 2)
+    }
+    return true
+  }
+
+  private bounceBoss(ball: Ball) {
+    const { boss } = this
+    if (!boss?.arrived || !this.bounceOff(ball, boss)) return
+    ball.y = ball.velocityY > 0 ? Math.max(ball.y, boss.y + boss.height + RADIUS + 1) : Math.min(ball.y, boss.y - RADIUS - 1)
+    this.extendCombo()
+    this.addScore(HIT_POINTS * 2)
+    this.shake = Math.max(this.shake, 0.4)
+    this.sound.tone({ frequency: 150, slideTo: 90, duration: 0.14, wave: 'square', gain: 0.18 })
+    this.particles.burst({ x: ball.x, y: ball.y, count: 8, colors: [pagePalette().accent], speed: 260, size: 6, life: 0.5 })
+    if (!boss.hit()) return
+    this.particles.burst({ x: boss.x + boss.width / 2, y: boss.y + boss.height / 2, count: 90, colors: [pagePalette().accent, pagePalette().ink, pagePalette().panel], speed: 620, size: 11, life: 1.3 })
+    this.boss = undefined
+    this.shake = 1
+    this.addScore(BOSS_POINTS)
+    this.status.set({ feat: 'freeze.boss' })
+    this.clearMonth()
+  }
+
+  private moveBoss(seconds: number) {
+    const { boss } = this
+    if (!boss) return
+    if (boss.update(seconds * (this.slowFor > 0 ? 0.62 : 1), this.width, TOP)) {
+      this.shake = Math.max(this.shake, 0.35)
+      this.sound.tone({ frequency: 90, slideTo: 40, duration: 0.25, gain: 0.5 })
+    }
+    boss.inks = boss.inks.filter((ink) => {
+      const splashed = Math.abs(ink.y - this.paddleY) < 18 && Math.abs(ink.x - this.paddle) < this.paddleWidth / 2 + 10
+      if (splashed) this.ink(ink.x)
+      return !splashed && ink.y < this.height + 30
+    })
+  }
+
+  private ink(x: number) {
+    this.inkedFor = INKED_SECONDS
+    this.shake = 0.7
+    this.particles.burst({ x, y: this.paddleY, count: 22, colors: [pagePalette().accent], speed: 300, direction: -Math.PI / 2, spread: 2.6, size: 7, life: 0.6, shape: 'dot' })
+    this.sound.tone({ frequency: 220, slideTo: 80, duration: 0.3, wave: 'sawtooth', gain: 0.2 })
+  }
+
+  private refreeze(seconds: number) {
+    if (!this.month.frozen) return
+    for (const brick of this.bricks) {
+      if (brick.ice) continue
+      brick.thawed += seconds
+      if (brick.thawed < REFREEZE_SECONDS) continue
+      brick.ice = true
+      this.sound.tone({ frequency: 1900, slideTo: 2500, duration: 0.08, gain: 0.05, pan: (brick.x / this.width) * 1.4 - 0.7 })
+    }
+  }
+
+  private extendCombo() {
+    this.combo++
+    if (this.combo === LONG_COMBO) this.status.set({ feat: 'freeze.combo' })
+  }
+
+  private crackIce(brick: Brick) {
+    brick.ice = false
+    brick.thawed = 0
+    this.sound.noise({ filter: 'highpass', frequency: 3600, slideTo: 1800, duration: 0.12, gain: 0.24, pan: (brick.x / this.width) * 1.4 - 0.7 })
+    this.particles.burst({ x: brick.x + brick.width / 2, y: brick.y + brick.height / 2, count: 9, colors: ICE, speed: 240, size: 6, life: 0.6 })
+  }
+
   private strike(brick: Brick) {
     const palette = pagePalette()
+    this.extendCombo()
+    if (brick.ice) return this.crackIce(brick)
     brick.hits--
     brick.flash = 1
-    this.combo++
     const note = NOTES[Math.min(this.combo - 1, NOTES.length - 1)]
     this.sound.tone({ frequency: 392 * 2 ** (note / 12), duration: 0.14, wave: brick.hits ? 'square' : 'triangle', gain: brick.hits ? 0.09 : 0.24, pan: (brick.x / this.width) * 1.4 - 0.7 })
     const x = brick.x + brick.width / 2
@@ -358,9 +463,16 @@ export class FreezeGame implements Game {
     if (brick.strength > 1) {
       this.shake = Math.max(this.shake, 0.5)
       this.sound.noise({ frequency: 1800, slideTo: 200, duration: 0.2, gain: 0.3 })
+      brick.day.downtimes.slice(0, 3).forEach((text, line) => this.names.push({ text, x, y: y + line * 24, age: -line * 0.12 }))
     }
-    if (brick.strength > 1 || Math.random() < DROP_CHANCE) this.drops.push({ power: pick(POWERS), x, y })
+    if (brick.strength > 1 || this.chance.happens(DROP_CHANCE)) this.drops.push({ power: this.chance.pick(POWERS), x, y })
     if (this.bricks.length) return
+    if ((this.monthOffset + 1) % BOSS_EVERY === 0) this.boss = new Boss((this.monthOffset + 1) / BOSS_EVERY, this.chance)
+    else this.clearMonth()
+  }
+
+  private clearMonth() {
+    if (this.flawless) this.status.set({ feat: 'freeze.month' })
     this.cleared = CLEARED_SECONDS
     this.addScore(MONTH_POINTS)
     this.sound.chord([392, 494, 587, 784], { duration: 0.9, wave: 'triangle', gain: 0.18 })
@@ -394,6 +506,9 @@ export class FreezeGame implements Game {
 
   private loseBall() {
     this.lives--
+    this.flawless = false
+    this.inkedFor = 0
+    if (this.boss) this.boss.inks = []
     this.shake = 1
     this.drops = []
     this.calmPowers()
@@ -405,6 +520,7 @@ export class FreezeGame implements Game {
 
   private nextMonth() {
     this.monthOffset++
+    this.flawless = true
     this.month = this.monthAt(this.monthOffset)
     this.arrival = 0
     this.drops = []
@@ -418,6 +534,27 @@ export class FreezeGame implements Game {
 
   private tick() {
     this.sound.tone({ frequency: 294, duration: 0.05, gain: 0.12 })
+  }
+
+  private drawNames(context: CanvasRenderingContext2D) {
+    const palette = pagePalette()
+    context.font = '700 18px "Assistant Variable", sans-serif'
+    context.textAlign = 'center'
+    context.textBaseline = 'middle'
+    for (const { text, x, y, age } of this.names) {
+      if (age < 0) continue
+      const wide = Math.min(context.measureText(text).width + 24, this.width - 24)
+      const middle = clamp(x, wide / 2 + 12, this.width - wide / 2 - 12)
+      const top = y - (this.calm ? 0 : easeOut(age / NAME_SECONDS) * 34)
+      context.globalAlpha = clamp((NAME_SECONDS - age) * 3)
+      context.fillStyle = palette.accent
+      context.beginPath()
+      context.roundRect(middle - wide / 2, top - 15, wide, 30, 8)
+      context.fill()
+      context.fillStyle = palette.bg
+      context.fillText(text, middle, top + 1, wide - 16)
+    }
+    context.globalAlpha = 1
   }
 
   private drawBalls(context: CanvasRenderingContext2D, accent: string, ink: string) {

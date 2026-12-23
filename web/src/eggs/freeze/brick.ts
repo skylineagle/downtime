@@ -12,13 +12,14 @@ export interface Box {
 
 export interface CalendarDay {
   number: number
-  downtimes: number
+  downtimes: string[]
   today: boolean
   origin?: Box
 }
 
 export interface CalendarMonth {
   label: string
+  frozen: boolean
   leading: number
   days: CalendarDay[]
 }
@@ -30,6 +31,8 @@ export interface Brick extends Box {
   strength: number
   hits: number
   flash: number
+  ice: boolean
+  thawed: number
 }
 
 export const POWERS: readonly Power[] = ['multiply', 'widen', 'slow', 'net']

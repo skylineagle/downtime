@@ -8,8 +8,11 @@ import { Link } from 'react-router'
 import { LoadError, SearchIcon, Skel, StatusPill } from '@/components/bits'
 import { When } from '@/components/downtime-view'
 import { NeedsYou } from '@/components/needs-you'
+import { callIntern } from '@/eggs/intern/call-intern'
+import { INTERN_WORDS } from '@/eggs/intern/words'
 import { openEgg } from '@/eggs/stage/stage-store'
 import { eggFor } from '@/eggs/triggers/secret-search'
+import { useDiscover } from '@/eggs/use-discover'
 import { useNow } from '@/hooks/use-now'
 import { useCanCreate } from '@/hooks/use-can-create'
 import { isAdmin, useUser } from '@/lib/auth'
@@ -48,7 +51,8 @@ const twoColumns = `home-two [@media(min-width:61.25em)]:max-w-none [@media(min-
 
 export default function DashboardPage() {
   const user = useUser()
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
+  const discover = useDiscover()
   const downtimes = useDowntimes()
   const { data = [] } = downtimes
   const known = !!downtimes.data // counts and "all clear" need an answer from the server
@@ -107,11 +111,12 @@ export default function DashboardPage() {
     listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
-  const answerSearch = (event: KeyboardEvent) => {
-    const egg = event.key === 'Enter' && !list.length && eggFor(q)
-    if (!egg) return
+  const answerSearch = (event: KeyboardEvent<HTMLElement>) => {
+    const egg = event.key === 'Enter' && eggFor(q)
+    if (!egg || (list.length && egg !== 'intern')) return
     event.preventDefault()
-    openEgg(egg)
+    if (egg !== 'intern') return openEgg(egg)
+    if (callIntern(event.currentTarget, INTERN_WORDS[lang])) void discover('intern')
   }
 
   let empty

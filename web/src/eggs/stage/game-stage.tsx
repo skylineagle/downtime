@@ -21,6 +21,8 @@ const LOOKS: Record<GameId, string> = {
   uptime: '[animation:dt-fade_0.25s_ease-out]',
   blackout: 'dark',
   freeze: '',
+  rollback: '[animation:dt-fade_0.25s_ease-out]',
+  board: '[animation:dt-fade_0.25s_ease-out]',
   nines: '[animation:dt-fade_0.25s_ease-out] [&:has(canvas[data-phase=over])_.stage-card]:[@media(min-width:56.25em)]:[inset:0_8vw_0_auto]',
 }
 
@@ -32,7 +34,7 @@ export const GameStage: FC<GameStageProps> = ({ id, create, onClosed }) => {
   const [game] = useState(create)
   const [open, setOpen] = useState(true)
   const { phase, score } = useStore(game.status)
-  const { attach, previousBest } = useRun(id, game)
+  const { attach, previousBest, kind, play, playToday } = useRun(id, game)
   const playing = phase === 'playing'
   const close = () => setOpen(false)
 
@@ -50,8 +52,8 @@ export const GameStage: FC<GameStageProps> = ({ id, create, onClosed }) => {
       {!playing && (
         <div key={phase} className="stage-card absolute inset-0 grid place-items-center p-4 pt-17 pointer-events-none">
           {phase === 'ready'
-            ? <GameIntro game={id} onPlay={() => game.start()} />
-            : <GameResult game={id} score={score} previousBest={previousBest} onPlay={() => game.start()} onClose={close} />}
+            ? <GameIntro game={id} onPlay={play} onPlayToday={playToday} />
+            : <GameResult game={id} kind={kind} score={score} previousBest={previousBest} onPlay={play} onClose={close} />}
         </div>
       )}
     </StageShell>

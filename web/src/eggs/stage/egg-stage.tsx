@@ -10,6 +10,8 @@ const EGG_SCREENS = {
   blackout: lazy(() => import('../blackout/blackout')),
   freeze: lazy(() => import('../freeze/freeze')),
   nines: lazy(() => import('../nines/nines')),
+  rollback: lazy(() => import('../rollback/rollback')),
+  board: lazy(() => import('../board/board')),
   trailer: lazy(() => import('../trailer/trailer')),
 } satisfies Record<StagedEgg, unknown>
 

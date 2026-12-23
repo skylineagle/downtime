@@ -34,7 +34,7 @@ export class FreezePreview implements Scene {
       if (BROKEN.includes(index)) continue
       const box = { x: 20 + (index % COLUMNS) * (brickWidth + GAP), y: 20 + Math.floor(index / COLUMNS) * (brickHeight + GAP), width: brickWidth, height: brickHeight }
       const strength = BUSY.includes(index) ? 3 : 1
-      const brick: Brick = { ...box, from: box, delay: 0, strength, hits: strength, flash: 0, day: { number: index + 1, downtimes: strength - 1, today: index === 10 } }
+      const brick: Brick = { ...box, from: box, delay: 0, strength, hits: strength, flash: 0, ice: false, thawed: 0, day: { number: index + 1, downtimes: [], today: index === 10 } }
       drawBrick(context, palette, brick, box)
     }
     const swing = Math.sin(time * 1.1)

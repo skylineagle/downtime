@@ -1,12 +1,16 @@
 import { prefersReducedMotion } from '@/lib/motion'
+import { Chance } from '../engine/chance'
 import type { Control, Game, GameStatus, PointerInput } from '../engine/game'
-import { approach, clamp, easeInOut, overshoot, TAU } from '../engine/math'
+import { approach, between, clamp, easeInOut, overshoot, TAU } from '../engine/math'
 import { fade, isDark, mix } from '../engine/palette'
 import { Particles } from '../engine/particles'
 import { Soundboard } from '../engine/soundboard'
 import { createStore } from '../engine/store'
 import { drawAltitude, inkAt } from './altitude'
+import type { Rival } from '../stage/use-rivals'
+import { drawRecords } from './records'
 import { drawSlab, project, SLAB_HEIGHT, type Camera, type Slab } from './slab'
+import { Wind } from './wind'
 
 const FULL_SIZE = 108
 const REACH = 158
@@ -17,6 +21,10 @@ const FULL_RACK = 42
 const FAREWELL_SECONDS = 2.1
 const FALL = 900
 const NIGHT_START = 26
+const GOLD = '#e8b32c'
+const GOLDEN_FROM = 4
+const GOLDEN_ODDS = 1 / 9
+const GOLDEN_BONUS = 2
 const NINES = ['90%', '99%', '99.9%', '99.99%', '99.999%']
 const COLORS = ['#b4441f', '#c8642f', '#d08b3e', '#a3924c', '#6f8a5c', '#4d8073', '#4a6f8a', '#5e5c8c', '#7f527f', '#9c4a60']
 const SCALE_STEPS = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24]
@@ -45,6 +53,10 @@ export class NinesGame implements Game {
   private readonly particles = new Particles()
   private readonly calm = prefersReducedMotion()
   private readonly startLevel = isDark() ? NIGHT_START : 0
+  private readonly rivals: readonly Rival[]
+  private readonly wind = new Wind()
+  private chance = new Chance()
+  private bonus = 0
   private width = 800
   private height = 600
   private time = 0
@@ -60,7 +72,8 @@ export class NinesGame implements Game {
   private farewell = 0
   private shake = 0
 
-  constructor() {
+  constructor(rivals: readonly Rival[] = []) {
+    this.rivals = rivals
     this.reset(5)
   }
 
@@ -69,7 +82,8 @@ export class NinesGame implements Game {
     this.height = height
   }
 
-  start() {
+  start(seed?: number) {
+    this.chance = new Chance(seed)
     this.reset(1)
     this.cameraLevel = 0
     this.farewell = 0
@@ -113,6 +127,8 @@ export class NinesGame implements Game {
     }
     if (this.moving) {
       this.travel += seconds * this.pace
+      this.wind.update(seconds)
+      if (this.moving.golden) this.glitter(this.moving)
       this.steer(this.moving)
     }
     if (this.status.get().phase === 'playing') this.cameraLevel = approach(this.cameraLevel, this.tower.length, 5, seconds)
@@ -123,6 +139,10 @@ export class NinesGame implements Game {
     drawAltitude(context, { width: this.width, height: this.height, level, rise: this.cameraLevel * 26, time: this.time })
 
     const camera = this.camera()
+    const ink = inkAt(level)
+    if (this.moving) this.wind.draw(context, { width: this.width, height: this.height, time: this.time, color: ink })
+    const { phase, score } = this.status.get()
+    if (phase !== 'ready') drawRecords(context, this.rivals, { width: this.width, height: this.height, color: ink, score, heightOf: (record) => project(camera, 0, (record - this.bonus + 1) * SLAB_HEIGHT, 0).y })
     this.drawGround(context, camera)
     const hidden = Math.max(0, Math.floor((camera.baseY - this.height) / (SLAB_HEIGHT * camera.zoom)) - 3)
     const last = this.tower.length - 1
@@ -160,6 +180,7 @@ export class NinesGame implements Game {
     this.debris = []
     this.moving = undefined
     this.nines = 0
+    this.bonus = 0
     this.banner = undefined
     this.particles.clear()
   }
@@ -167,12 +188,14 @@ export class NinesGame implements Game {
   private launch() {
     const level = this.tower.length
     this.travel = this.tower.length % 4 < 2 ? -Math.PI / 2 : Math.PI / 2
-    this.moving = { ...this.top, level, color: colorAt(level) }
+    const golden = this.chance.happens(GOLDEN_ODDS) && level > GOLDEN_FROM
+    this.wind.turn(level - 1, this.chance)
+    this.moving = { ...this.top, level, golden, color: golden ? GOLD : colorAt(level) }
     this.steer(this.moving)
   }
 
   private steer(slab: Slab) {
-    const offset = Math.sin(this.travel) * REACH
+    const offset = Math.sin(this.travel) * REACH + this.wind.push
     if (this.alongX) slab.x = this.top.x + offset
     else slab.z = this.top.z + offset
   }
@@ -203,9 +226,9 @@ export class NinesGame implements Game {
     }
     this.tower.push(slab)
     this.settle = 1
-    const score = this.tower.length - 1
-    this.status.set({ score })
-    if (score === FULL_RACK) this.fullRack()
+    const height = this.tower.length - 1
+    this.status.set({ score: height + this.bonus })
+    if (height === FULL_RACK) this.fullRack()
     this.launch()
   }
 
@@ -215,6 +238,8 @@ export class NinesGame implements Game {
     this.sound.tone({ frequency: 392 * 2 ** (step / 12), duration: 0.42, wave: 'triangle', gain: 0.3 })
     this.sound.tone({ frequency: 784 * 2 ** (step / 12), duration: 0.3, gain: 0.12 })
     this.banner = { text: NINES[Math.min(this.nines, NINES.length) - 1], age: 0, strong: this.nines % NINES_FOR_REPAIR === 0 }
+    if (this.nines === NINES_FOR_REPAIR) this.status.set({ feat: 'nines.five' })
+    if (slab.golden) this.strikeGold()
     if (this.nines % NINES_FOR_REPAIR) return
     slab.width = Math.min(FULL_SIZE, slab.width + REPAIR)
     slab.depth = Math.min(FULL_SIZE, slab.depth + REPAIR)
@@ -222,7 +247,22 @@ export class NinesGame implements Game {
     this.sound.chord([523, 659, 784, 1047], { delay: 0.06, duration: 0.9, wave: 'triangle', gain: 0.16 })
   }
 
+  private strikeGold() {
+    this.bonus += GOLDEN_BONUS
+    this.banner = { text: '×3', age: 0, strong: true }
+    this.status.set({ feat: 'nines.golden' })
+    this.fireworks(60)
+    this.sound.chord([784, 988, 1175, 1568], { delay: 0.05, duration: 0.7, wave: 'triangle', gain: 0.14 })
+  }
+
+  private glitter(slab: Slab) {
+    if (this.calm || Math.random() > 0.25) return
+    const point = project(this.camera(), slab.x + between(-0.5, 0.5) * slab.width, (slab.level + 1) * SLAB_HEIGHT, slab.z + between(-0.5, 0.5) * slab.depth)
+    this.particles.burst({ x: point.x, y: point.y, count: 1, colors: ['#fff3c4', GOLD], speed: 60, gravity: -60, size: 4, life: 0.6, shape: 'dot' })
+  }
+
   private fullRack() {
+    this.status.set({ feat: 'nines.rack' })
     this.banner = { text: '42U', age: -0.6, strong: true }
     this.fireworks(120)
     this.sound.chord([392, 494, 587, 784], { delay: 0.1, duration: 1.4, wave: 'triangle', gain: 0.18 })

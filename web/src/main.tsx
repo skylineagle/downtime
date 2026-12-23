@@ -7,6 +7,7 @@ import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation } fr
 import { AppShell, applyStoredTheme } from '@/components/app-shell'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { AppToaster } from '@/components/ui/toaster'
+import { sendInternHome } from '@/eggs/intern/call-intern'
 import { closeEgg } from '@/eggs/stage/stage-store'
 import { onAccountChange, useUser } from '@/lib/auth'
 import { I18nProvider, storedLang } from '@/lib/i18n'
@@ -36,6 +37,7 @@ onAccountChange(() => {
   queryClient.clear()
   toast.dismiss()
   closeEgg()
+  sendInternHome()
   void pb.realtime.unsubscribe().catch(() => {})
 })
 

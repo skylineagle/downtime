@@ -4,15 +4,17 @@ import { useI18n } from '@/lib/i18n'
 import type { GameId } from '../catalog'
 import { GAME_CONTROLS } from './game-controls'
 import { stageCard } from './hud-styles'
+import { DailyButton } from './daily-button'
 import { KeyCap } from './key-cap'
 import { Standings } from './standings'
 
 export interface GameIntroProps {
   game: GameId
   onPlay: () => void
+  onPlayToday: () => Promise<void>
 }
 
-export const GameIntro: FC<GameIntroProps> = ({ game, onPlay }) => {
+export const GameIntro: FC<GameIntroProps> = ({ game, onPlay, onPlayToday }) => {
   const { t } = useI18n()
   return (
     <div className={stageCard}>
@@ -28,6 +30,7 @@ export const GameIntro: FC<GameIntroProps> = ({ game, onPlay }) => {
         ))}
       </ul>
       <Button variant="default" size="wide" className="mt-6" autoFocus onClick={onPlay}>{t('egg.play')}</Button>
+      <DailyButton game={game} onPlay={onPlayToday} />
       <div className="mt-5 -mx-2.5 [@media(max-height:36rem)]:hidden"><Standings game={game} limit={3} /></div>
     </div>
   )

@@ -4,6 +4,7 @@ import { useDowntimes } from '@/lib/queries'
 import type { Box, CalendarDay, CalendarMonth } from './brick'
 
 const IGNORED = ['draft', 'cancelled', 'postponed']
+const DECEMBER = 11
 
 function cellOf(date: string): Box | undefined {
   const box = document.querySelector(`.fc-month [data-date="${date}"]`)?.getBoundingClientRect()
@@ -27,10 +28,10 @@ export function useCalendarMonths() {
       return {
         number: index + 1,
         today: isSameDay(date, new Date()),
-        downtimes: planned.filter((downtime) => new Date(downtime.start) < next && new Date(downtime.end) > date).length,
+        downtimes: planned.filter((downtime) => new Date(downtime.start) < next && new Date(downtime.end) > date).map(({ name }) => name),
         origin: cellOf(format.date(date, 'yyyy-MM-dd')),
       }
     })
-    return { label: format.date(start, 'LLLL yyyy'), leading: (start.getDay() - firstWeekday + 7) % 7, days }
+    return { label: format.date(start, 'LLLL yyyy'), frozen: start.getMonth() === DECEMBER, leading: (start.getDay() - firstWeekday + 7) % 7, days }
   }
 }

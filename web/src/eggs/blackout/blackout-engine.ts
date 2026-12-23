@@ -1,4 +1,5 @@
 import { prefersReducedMotion } from '@/lib/motion'
+import { Chance } from '../engine/chance'
 import type { Control, Game, GameStatus, PointerInput } from '../engine/game'
 import { approach, between, clamp, progress, TAU } from '../engine/math'
 import { drawMascot } from '../engine/mascot'
@@ -7,6 +8,9 @@ import { Particles } from '../engine/particles'
 import { Soundboard, type Hum } from '../engine/soundboard'
 import { createStore } from '../engine/store'
 import { BREAKER_HEIGHT, BREAKER_WIDTH, drawBreaker, drawBreakerGlow, type Breaker } from './breaker'
+import { MainSwitch } from './main-switch'
+import { Moths } from './moths'
+import type { BlackoutWords } from './words'
 
 const NIGHT = '#07070a'
 const FULL_BATTERY = 100
@@ -23,6 +27,13 @@ const KEY_SPEED = 560
 const PITCH_DARK = 0.9
 const TOP_MARGIN = 96
 const BOTTOM_MARGIN = 96
+const MAIN_EVERY = 3
+const MAIN_BREAKERS = 3
+const MOST_MAIN_BREAKERS = 7
+const WRONG_ORDER_COST = 9
+const MOTHS_FROM = 2
+const FRIENDSHIP = 3
+const ROOM = 210
 
 interface Friend {
   x: number
@@ -46,6 +57,13 @@ export class BlackoutGame implements Game {
   private readonly calm = prefersReducedMotion()
   private readonly darkness = document.createElement('canvas')
   private readonly held = new Set<Control>()
+  private readonly words: BlackoutWords
+  private readonly moths = new Moths()
+  private readonly whims = new Chance()
+  private chance = new Chance()
+  private main: MainSwitch | undefined
+  private clean = true
+  private friendships = 0
   private hum: Hum | undefined
   private width = 800
   private height = 600
@@ -61,6 +79,10 @@ export class BlackoutGame implements Game {
   private farewell = 0
   private jolt = 0
 
+  constructor(words: BlackoutWords) {
+    this.words = words
+  }
+
   resize(width: number, height: number) {
     this.width = width
     this.height = height
@@ -73,7 +95,9 @@ export class BlackoutGame implements Game {
     if (this.status.get().phase === 'ready') this.torch = { x: width / 2, y: height / 2 }
   }
 
-  start() {
+  start(seed?: number) {
+    this.chance = new Chance(seed)
+    this.friendships = 0
     this.battery = FULL_BATTERY
     this.shownBattery = FULL_BATTERY
     this.farewell = 0
@@ -126,9 +150,13 @@ export class BlackoutGame implements Game {
       if (this.powerOn <= 0) this.nextRound()
       return
     }
-    this.battery -= (DRAIN + this.round * DRAIN_PER_ROUND) * seconds
-    this.sparkle(seconds)
-    this.moveFriend(seconds)
+    if (!this.main?.showing) this.battery -= (DRAIN + this.round * DRAIN_PER_ROUND) * seconds
+    if (this.main) this.main.update(seconds)
+    else {
+      this.sparkle(seconds)
+      this.moveFriend(seconds)
+      this.moveMoths(seconds)
+    }
     this.listen()
     if (this.battery <= 0) this.lose()
   }
@@ -141,14 +169,18 @@ export class BlackoutGame implements Game {
     if (!this.calm) context.translate(Math.sin(this.time * 80) * this.jolt * 3, 0)
     if (phase === 'playing') {
       for (const breaker of this.breakers) if (dark < PITCH_DARK || this.inTorchlight(breaker)) drawBreaker(context, breaker)
-      if (this.inTorchlight(this.friend) && this.friend.hidden <= 0 && !lit && !this.farewell) this.drawFriend(context)
+      if (this.inTorchlight(this.friend) && this.friend.hidden <= 0 && !lit && !this.farewell && !this.main) this.drawFriend(context)
     }
+    const mothsOut = phase === 'playing' && !lit && !this.farewell && !this.main
+    if (mothsOut) this.moths.drawLoose(context, this.lamp)
     this.drawDarkness(context, dark)
+    if (mothsOut) this.moths.drawLanded(context, this.lamp)
     if (phase === 'playing') {
       for (const breaker of this.breakers) drawBreakerGlow(context, breaker, this.time)
-      if (!lit && !this.farewell && this.friend.hidden <= 0) this.drawEyes(context, this.friend.x, this.friend.y, this.friend.fear)
+      if (!lit && !this.farewell && !this.main && this.friend.hidden <= 0) this.drawEyes(context, this.friend.x, this.friend.y, this.friend.fear)
       this.particles.draw(context)
       if (!this.farewell) this.drawBattery(context, lit)
+      if (!this.farewell && !lit) this.drawAdvice(context)
     }
     if (this.farewell > 0 && this.farewell < 2.1) this.drawEyes(context, this.torch.x, this.torch.y, 0, 1.6)
     context.restore()
@@ -159,7 +191,11 @@ export class BlackoutGame implements Game {
     if (this.farewell > 0) return Math.max(0, (this.farewell - 2.4) / 0.8) * 70
     const strength = this.battery / FULL_BATTERY
     const failing = this.battery < 22 && !this.calm ? 0.9 + 0.1 * Math.sin(this.time * 9) : 1
-    return (92 + 92 * clamp(strength)) * failing * Math.min(1.25, Math.max(0.85, this.width / 1100))
+    return (92 + 92 * clamp(strength)) * failing * (this.main ? 1 : this.moths.dimming) * Math.min(1.25, Math.max(0.85, this.width / 1100))
+  }
+
+  private get lamp() {
+    return { ...this.torch, radius: this.radius }
   }
 
   private inTorchlight({ x, y }: { x: number; y: number }) {
@@ -187,40 +223,66 @@ export class BlackoutGame implements Game {
 
   private nextRound() {
     this.round++
-    const count = Math.min(MOST_BREAKERS, 2 + this.round, Math.floor((this.width * this.height) / 34_000))
+    this.clean = true
+    const mains = this.round % MAIN_EVERY === 0 ? this.round / MAIN_EVERY : 0
+    const wanted = mains ? Math.min(MAIN_BREAKERS + mains, MOST_MAIN_BREAKERS) : Math.min(MOST_BREAKERS, 2 + this.round - Math.floor(this.round / MAIN_EVERY))
+    const count = Math.min(wanted, Math.floor((this.width * this.height) / 34_000))
     this.breakers = []
     for (let index = 0; index < count; index++) {
-      const spot = this.freeSpot()
-      this.breakers.push({ ...spot, on: false, throwing: 0, sparkIn: between(1, 6), spark: 0 })
+      const spot = this.freeSpot(this.chance, this.breakers)
+      this.breakers.push({ ...spot, on: false, throwing: 0, sparkIn: between(1, 6), spark: 0, flash: 0 })
     }
+    this.main = mains ? new MainSwitch(this.chance.shuffle(this.breakers), (breaker, position) => this.chime(breaker, position)) : undefined
+    if (this.main) this.hum?.set(0, 0)
+    this.moths.arrive(this.round - MOTHS_FROM + 1, this.width, this.height, this.whims)
     this.placeFriend()
     if (this.round > 1) this.sound.tone({ frequency: 160, slideTo: 42, duration: 0.7, wave: 'sawtooth', gain: 0.26 })
   }
 
-  private freeSpot() {
+  private freeSpot(chance: Chance, taken: readonly { x: number; y: number }[]) {
     let best = { x: this.width / 2, y: this.height / 2 }
     let bestRoom = -1
     for (let attempt = 0; attempt < 24; attempt++) {
-      const spot = { x: between(44, this.width - 44), y: between(TOP_MARGIN, this.height - BOTTOM_MARGIN) }
-      const room = Math.min(...this.breakers.map((other) => Math.hypot(other.x - spot.x, other.y - spot.y)), Math.hypot(spot.x - this.torch.x, spot.y - this.torch.y) + 60)
-      if (room > 210) return spot
+      const spot = { x: chance.between(44, this.width - 44), y: chance.between(TOP_MARGIN, this.height - BOTTOM_MARGIN) }
+      const room = Math.min(...taken.map((other) => Math.hypot(other.x - spot.x, other.y - spot.y)))
+      if (room > ROOM) return spot
       if (room > bestRoom) [best, bestRoom] = [spot, room]
     }
     return best
   }
 
   private placeFriend() {
-    this.friend = { ...this.freeSpot(), fear: 0, moveIn: between(4, 8), hidden: this.friend.hidden }
+    this.friend = { ...this.freeSpot(this.whims, [...this.breakers, this.torch]), fear: 0, moveIn: between(4, 8), hidden: this.friend.hidden }
   }
 
   private click(x: number, y: number) {
     if (this.status.get().phase !== 'playing' || this.powerOn > 0 || this.farewell > 0) return
+    if (this.main?.showing) return
     const breaker = this.breakers.find((item) => !item.on && Math.abs(item.x - x) < BREAKER_WIDTH / 2 + 9 && Math.abs(item.y - y) < BREAKER_HEIGHT / 2 + 9)
+    if (breaker && this.main?.try(breaker) === 'wrong') return this.refuse()
     if (breaker) return this.flip(breaker)
-    if (this.friend.hidden <= 0 && Math.hypot(this.friend.x - x, this.friend.y - 18 - y) < 40) return this.meetFriend()
+    if (!this.main && this.friend.hidden <= 0 && Math.hypot(this.friend.x - x, this.friend.y - 18 - y) < 40) return this.meetFriend()
+    this.clean = false
     this.battery -= MISS_COST
     this.jolt = 1
     this.sound.tone({ frequency: 110, duration: 0.09, wave: 'square', gain: 0.12 })
+  }
+
+  private refuse() {
+    this.clean = false
+    this.battery -= WRONG_ORDER_COST
+    this.jolt = 1
+    this.sound.tone({ frequency: 150, slideTo: 70, duration: 0.4, wave: 'sawtooth', gain: 0.26 })
+  }
+
+  private chime(breaker: Breaker, position: number) {
+    this.sound.tone({ frequency: 330 * 2 ** (position / 6), duration: 0.34, wave: 'triangle', gain: 0.26, pan: this.panOf(breaker.x) })
+  }
+
+  private moveMoths(seconds: number) {
+    if (!this.moths.update(seconds, this.lamp, this.whims)) return
+    this.jolt = 0.6
+    this.sound.noise({ filter: 'bandpass', frequency: 1800, slideTo: 3600, sharpness: 3, duration: 0.35, gain: 0.3 })
   }
 
   private flip(breaker: Breaker) {
@@ -235,6 +297,8 @@ export class BlackoutGame implements Game {
     this.sound.tone({ frequency: 120, slideTo: 70, duration: 0.12, wave: 'square', gain: 0.24, pan })
     this.sound.tone({ frequency: 440 * 2 ** (done / 6), delay: 0.07, duration: 0.3, wave: 'triangle', gain: 0.18, pan })
     if (this.breakers.some((item) => !item.on)) return
+    if (this.main?.mistakes === 0) this.status.set({ feat: 'blackout.main' })
+    if (this.clean) this.status.set({ feat: 'blackout.clean' })
     this.powerOn = POWER_ON_SECONDS
     this.battery = Math.min(FULL_BATTERY, this.battery + ROUND_CHARGE)
     this.hum?.set(0, 0)
@@ -244,6 +308,8 @@ export class BlackoutGame implements Game {
   private meetFriend() {
     this.battery = Math.min(FULL_BATTERY, this.battery + FRIEND_CHARGE)
     this.friend.hidden = 14
+    this.friendships++
+    if (this.friendships === FRIENDSHIP) this.status.set({ feat: 'blackout.friend' })
     this.particles.burst({ x: this.friend.x, y: this.friend.y - 20, count: 16, colors: ['#5fc28d', '#9ff0c0'], speed: 200, gravity: -120, size: 5, life: 0.8, shape: 'dot' })
     this.sound.tone({ frequency: 700, slideTo: 1100, duration: 0.09, gain: 0.25 })
     this.sound.tone({ frequency: 900, slideTo: 1500, delay: 0.1, duration: 0.12, gain: 0.25 })
@@ -275,6 +341,7 @@ export class BlackoutGame implements Game {
   }
 
   private listen() {
+    if (this.main) return
     const waiting = this.breakers.filter((item) => !item.on)
     const nearest = waiting.reduce<Breaker | undefined>((best, item) => {
       const distance = Math.hypot(item.x - this.torch.x, item.y - this.torch.y)
@@ -352,6 +419,16 @@ export class BlackoutGame implements Game {
       context.roundRect(x + side * 6 * scale - 2.6 * scale, y - 26 * scale - height / 2, 5.2 * scale, height, 2 * scale)
       context.fill()
     }
+  }
+
+  private drawAdvice(context: CanvasRenderingContext2D) {
+    const text = this.main ? (this.main.showing ? this.words.watch : this.words.repeat) : this.moths.landed ? this.words.shake : ''
+    if (!text) return
+    context.font = '650 19px "Assistant Variable", sans-serif'
+    context.textAlign = 'center'
+    context.textBaseline = 'middle'
+    context.fillStyle = fade('#ffe2b8', 0.92)
+    context.fillText(text, this.width / 2, this.height - 88, this.width - 32)
   }
 
   private drawBattery(context: CanvasRenderingContext2D, lit: boolean) {

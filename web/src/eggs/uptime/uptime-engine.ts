@@ -1,29 +1,35 @@
 import { prefersReducedMotion } from '@/lib/motion'
 import type { Control, Game, GameStatus, PointerInput } from '../engine/game'
+import { Chance } from '../engine/chance'
 import { approach, between, clamp, easeOut, progress } from '../engine/math'
 import { dayPalette, fade, isDark, mixPalette, nightPalette, type Palette } from '../engine/palette'
 import { Particles } from '../engine/particles'
 import { Soundboard } from '../engine/soundboard'
 import { createStore } from '../engine/store'
+import type { Rival } from '../stage/use-rivals'
 import { nextStretch, type Approval, type Obstacle } from './obstacles'
 import { drawWorld, GROUND, type HourMark, type WorldView } from './uptime-world'
+import { Incident } from './incident'
+import { CREEP, CRUISE_SPEED, MINUTES_PER_SECOND, paceAt, START_SPEED, TOP_SPEED, WARM_UP } from './pace'
+import { drawFlag } from './rival'
+import type { UptimeWords } from './words'
 
 const VIEW_HEIGHT = 380
 const NARROWEST_VIEW = 560
 const JUMP = 760
 const FALL = 3000
 const FLOAT = 1850
-const START_SPEED = 330
-const CRUISE_SPEED = 780
-const TOP_SPEED = 1080
-const WARM_UP = 6.2
-const CREEP = 1.3
-const MINUTES_PER_SECOND = 12
+const FIRST_STRETCH = 680
 const APPROVALS_PER_WINDOW = 5
 const MOST_WINDOWS = 3
 const WINDOW_SECONDS = 2.8
 const FAREWELL_SECONDS = 1.3
 const SWIPE = 26
+const FIRST_INCIDENT = 170
+const INCIDENT_EVERY = 480
+const INCIDENT_BONUS = 60
+const NIGHT_SHIFT = 8 * 60
+const BUGS_FOR_FEAT = 5
 
 interface FloatingText {
   x: number
@@ -73,6 +79,19 @@ export class UptimeGame implements Game {
   private texts: FloatingText[] = []
   private touchStart: PointerInput | undefined
   private streak = 0
+  private incident: Incident | undefined
+  private incidentAt = FIRST_INCIDENT
+  private readonly rivals: readonly Rival[]
+  private readonly words: UptimeWords
+  private chance = new Chance()
+  private bugs = 0
+  private helped = false
+  private flags: { rival: Rival; x: number; passed: boolean }[] = []
+
+  constructor(words: UptimeWords, rivals: readonly Rival[] = []) {
+    this.words = words
+    this.rivals = rivals
+  }
 
   resize(width: number, height: number) {
     this.scale = Math.min(height / VIEW_HEIGHT, width / NARROWEST_VIEW)
@@ -81,7 +100,9 @@ export class UptimeGame implements Game {
     this.viewTop = Math.max(0, (this.screenHeight - VIEW_HEIGHT) * 0.55)
   }
 
-  start() {
+  start(seed?: number) {
+    this.chance = new Chance(seed)
+    this.bugs = 0
     this.distance = 0
     this.speed = START_SPEED
     this.minutes = 0
@@ -89,7 +110,7 @@ export class UptimeGame implements Game {
     this.obstacles = []
     this.approvals = []
     this.hours = []
-    this.nextSpawn = this.viewWidth * 0.9
+    this.nextSpawn = FIRST_STRETCH
     this.lastHour = Math.floor(hourOf(this.startMinute))
     this.height = 0
     this.velocity = 0
@@ -99,6 +120,9 @@ export class UptimeGame implements Game {
     this.farewell = 0
     this.texts = []
     this.streak = 0
+    this.incident = undefined
+    this.incidentAt = FIRST_INCIDENT
+    this.flags = []
     this.particles.clear()
     this.status.set({ phase: 'playing', score: 0 })
     this.sound.chord([392, 523], { duration: 0.16, wave: 'triangle', gain: 0.25 })
@@ -177,6 +201,8 @@ export class UptimeGame implements Game {
     const view = this.view(darkness)
     drawWorld(context, world, view)
     if (this.windowOpenness > 0.01) this.drawWindow(context, view, darkness)
+    for (const flag of this.flags) drawFlag(context, world, flag.rival, flag.x - this.distance + this.playerX, GROUND, this.time, flag.passed)
+    this.incident?.draw(context, world, { playerX: this.playerX, width: this.viewWidth, ground: GROUND, time: this.time })
     this.particles.draw(context)
     this.drawTexts(context, world)
     this.drawCharges(context, world)
@@ -197,11 +223,15 @@ export class UptimeGame implements Game {
     if (!playing) return
 
     this.speed = Math.min(TOP_SPEED, this.speed + seconds * (this.speed < CRUISE_SPEED ? WARM_UP : CREEP))
+    const before = this.minutes
     this.minutes += seconds * MINUTES_PER_SECOND
+    if (before < NIGHT_SHIFT && this.minutes >= NIGHT_SHIFT) this.status.set({ feat: 'uptime.night' })
     this.windowLeft = Math.max(0, this.windowLeft - seconds)
     this.spawn()
     this.move(seconds)
     this.collide()
+    if (!this.farewell) this.face(seconds)
+    this.pass()
     const score = Math.floor(this.minutes + this.bonus)
     if (score !== this.status.get().score) this.status.set({ score })
   }
@@ -213,8 +243,10 @@ export class UptimeGame implements Game {
       this.lastHour = hour
       this.hours.push({ x: edge, label: `${String((hour + 1) % 24).padStart(2, '0')}:00` })
     }
-    if (edge + 80 > this.nextSpawn) {
-      const stretch = nextStretch(this.nextSpawn + 80, this.speed, this.minutes)
+    this.plant(edge)
+    if (!this.incident && edge + 80 > this.nextSpawn) {
+      const { speed, minutes } = paceAt(this.nextSpawn)
+      const stretch = nextStretch(this.chance, this.nextSpawn + 80, speed, minutes)
       this.obstacles.push(...stretch.obstacles)
       this.approvals.push(...stretch.approvals)
       this.nextSpawn += stretch.length
@@ -223,6 +255,56 @@ export class UptimeGame implements Game {
     this.obstacles = this.obstacles.filter((item) => item.x + item.width > behind)
     this.approvals = this.approvals.filter((item) => item.x > behind && !item.taken)
     this.hours = this.hours.filter((item) => item.x > behind)
+  }
+
+  private plant(edge: number) {
+    const ahead = this.minutes + this.bonus + ((this.viewWidth - this.playerX) / this.speed) * MINUTES_PER_SECOND
+    for (const rival of this.rivals) {
+      if (rival.score > ahead || rival.score < this.minutes + this.bonus || this.flags.some((flag) => flag.rival === rival)) continue
+      this.flags.push({ rival, x: edge, passed: false })
+    }
+  }
+
+  private pass() {
+    for (const flag of this.flags) {
+      if (flag.passed || flag.x > this.distance) continue
+      flag.passed = true
+      this.texts.push({ x: this.playerX + 16, y: GROUND - this.height - 104, age: 0, text: this.words.passed(flag.rival.name) })
+      this.sound.chord([523, 659, 784], { duration: 0.35, wave: 'triangle', gain: 0.18 })
+    }
+    this.flags = this.flags.filter((flag) => flag.x > this.distance - this.playerX - 200)
+  }
+
+  private face(seconds: number) {
+    if (!this.incident) {
+      if (this.minutes < this.incidentAt) return
+      this.incident = new Incident({ edge: this.viewWidth - this.playerX, sound: this.sound, chance: this.chance, title: this.words.incident })
+      this.helped = this.windowLeft > 0
+      this.shake = 0.6
+      return
+    }
+    const { incident } = this
+    incident.update(seconds, this.viewWidth - this.playerX)
+    for (const thrown of incident.takeThrown()) this.obstacles.push({ ...thrown, x: this.distance + thrown.x })
+    const contact = incident.touch(this.height, this.velocity)
+    if (contact === 'stomp') {
+      this.velocity = 700
+      this.height = Math.max(this.height, 60)
+      this.freeze = 0.09
+      this.shake = 0.8
+      this.particles.burst({ x: this.playerX, y: GROUND - 60, count: 30, colors: [dayPalette.accent, nightPalette.accent, dayPalette.ink], speed: 460, direction: -Math.PI / 2, spread: 3, size: 7, life: 0.9 })
+      this.reward(20, 90)
+    } else if (contact === 'hit' && !this.windowLeft) return this.crash(false)
+    if (!incident.over) return
+    if (!this.helped) this.status.set({ feat: 'uptime.incident' })
+    this.incident = undefined
+    this.incidentAt = this.minutes + INCIDENT_EVERY
+    this.nextSpawn = this.distance + this.viewWidth + this.speed * 0.9
+    this.approvals.push(...Array.from({ length: 10 }, (_, index) => ({ x: this.distance + this.viewWidth * 0.7 + index * 34, height: 24 + Math.sin(index * 0.7) * 34 + 30, taken: false })))
+    this.bonus += INCIDENT_BONUS
+    this.texts.push({ x: this.playerX + 16, y: GROUND - 130, age: -0.8, text: this.words.closed(INCIDENT_BONUS) })
+    this.particles.burst({ x: this.viewWidth * 0.7, y: GROUND - 60, count: 70, colors: [dayPalette.accent, dayPalette.ok, nightPalette.ink], speed: 620, size: 9, life: 1.3 })
+    this.sound.chord([392, 494, 587, 784], { duration: 0.9, wave: 'triangle', gain: 0.2 })
   }
 
   private move(seconds: number) {
@@ -261,6 +343,7 @@ export class UptimeGame implements Game {
     if (this.windowLeft > 0 || this.collected < APPROVALS_PER_WINDOW) return
     this.collected -= APPROVALS_PER_WINDOW
     this.windowLeft = WINDOW_SECONDS
+    this.helped = true
     this.sound.chord([330, 415, 494, 659], { duration: 0.7, wave: 'triangle', gain: 0.17, attack: 0.03 })
     this.sound.noise({ filter: 'bandpass', frequency: 300, slideTo: 3200, duration: 0.35, gain: 0.14 })
   }
@@ -293,6 +376,8 @@ export class UptimeGame implements Game {
 
   private squish(item: Obstacle) {
     item.squashed = true
+    this.bugs++
+    if (this.bugs === BUGS_FOR_FEAT) this.status.set({ feat: 'uptime.bugs' })
     this.velocity = this.holding ? 640 : 430
     this.freeze = 0.045
     this.reward(30, 40)

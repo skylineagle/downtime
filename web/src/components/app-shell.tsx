@@ -9,6 +9,7 @@ import { useFinds } from '@/eggs/egg-queries'
 import { EggStage } from '@/eggs/stage/egg-stage'
 import { openEgg } from '@/eggs/stage/stage-store'
 import { listenForCode } from '@/eggs/triggers/konami'
+import { useCharge } from '@/eggs/triggers/use-charge'
 import { usePresses } from '@/eggs/triggers/use-presses'
 import { useDiscover } from '@/eggs/use-discover'
 import { useCanCreate } from '@/hooks/use-can-create'
@@ -148,12 +149,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   const discover = useDiscover()
   const { data: finds = [] } = useFinds()
   const hasFound = finds.some((find) => find.user === user?.id)
-  const pressLogo = usePresses({ count: 2, within: 400, onReached: () => {
+  const celebrate = (power?: number) => {
     const mark = logoRef.current?.querySelector('svg')
     if (!mark) return
-    throwConfetti(mark)
+    throwConfetti(mark, power)
     void discover('confetti')
-  } })
+  }
+  const pressLogo = usePresses({ count: 2, within: 400, onReached: celebrate })
+  const chargeLogo = useCharge(celebrate)
   const flickLight = usePresses({ count: 4, within: 12_000, onReached: () => openEgg('blackout') })
   const codeRef = useCallback((element: HTMLElement | null) => (element ? listenForCode(() => openEgg('nines')) : undefined), [])
   const onDowntime = loc.pathname.startsWith('/downtimes')
@@ -187,7 +190,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           py-0 px-9 [height:var(--shell-h)] [@media(max-width:61.25em)]:flex [@media(max-width:61.25em)]:justify-between
           [@media(max-width:61.25em)]:[padding:0.875rem_1.125rem_0] [@media(max-width:61.25em)]:h-auto
           [@media(max-width:61.25em)]:gap-2">
-          <Link ref={logoRef} to="/" onClick={pressLogo} className="shell-brand select-none [justify-self:start] text-[1.25rem] font-[650] tracking-[-0.015em] leading-[1] [@media(max-width:61.25em)]:text-[1.125rem]"><Logo className="shell-logo [&_svg]:w-8 [&_svg]:h-8 [&_svg]:[margin-inline:-0.375rem_-0.25em]" /></Link>
+          <Link ref={logoRef} to="/" onClick={pressLogo} {...chargeLogo} className="shell-brand select-none [-webkit-touch-callout:none] [justify-self:start] text-[1.25rem] font-[650] tracking-[-0.015em] leading-[1] [@media(max-width:61.25em)]:text-[1.125rem]"><Logo className="shell-logo [&_svg]:w-8 [&_svg]:h-8 [&_svg]:[margin-inline:-0.375rem_-0.25em]" /></Link>
           <nav className="switchboard relative isolate flex p-1 bg-(--soft) rounded-(--pill) [&_a]:flex [&_a]:items-center [&_a]:whitespace-nowrap
             [&_a]:justify-center [&_a]:min-h-9.5 [&_a]:px-[1.0625rem] [&_a]:text-(--mute) [&_a]:font-[500]
             [&_a]:rounded-(--pill) [&_a:hover]:text-(--ink) [&_a:not([aria-current]):hover]:bg-(--hover)

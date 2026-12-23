@@ -1,4 +1,5 @@
 import { prefersReducedMotion } from '@/lib/motion'
+import type { Lang } from '@/lib/pb'
 import { runScene, type Scene } from '../engine/scene'
 import type { Preview } from './preview-scenes'
 
@@ -22,4 +23,4 @@ function scaled(scene: Scene, virtualWidth: number): Scene {
   }
 }
 
-export const runPreview = (canvas: HTMLCanvasElement, { width, create }: Preview) => runScene(canvas, scaled(create(), width))
+export const runPreview = (canvas: HTMLCanvasElement, { width, create }: Preview, lang: Lang) => runScene(canvas, scaled(create(lang), width))
